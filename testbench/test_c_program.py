@@ -14,6 +14,11 @@ modular_sim_top), e o mesmo programa roda nos dois:
   externo sdram_*, cuja escrita termina quando sdram_ready e mem_advance
   estão altos na borda do clock do núcleo.
 
+Um topo com dois relógios defasados e sem gerador próprio (o do alvo
+ASIC) recebe o segundo de SIM_DELAYED_CLOCK, atrasado de
+SIM_DELAYED_CLOCK_NS, e com SIM_UART_BIT_CYCLES o testbench decodifica a
+UART pelos pinos e a compara com o stdout da RAM.
+
 Os dois são vigiados ao mesmo tempo, porque o núcleo só aciona o que
 corresponde à região do endereço. Para um teste do tipo "memory"
 (GOLDEN_PATH definido, ver sim_runner.run_test) um PASS em tohost também
@@ -31,9 +36,9 @@ from typing import Any
 
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import ClockCycles, RisingEdge
+from cocotb.triggers import ClockCycles, RisingEdge, Timer
 from riscv_tools.mem_validator import compare_bytes, load_golden
-from testbench import peripheral_models
+from testbench import peripheral_models, uart_monitor
 
 LOG = logging.getLogger("cocotb.testbench")
 
@@ -54,7 +59,10 @@ GOLDEN_PATH = Path(_golden_path_env) if _golden_path_env else None
 TEST_NAME = os.environ.get("TEST_NAME", "?")
 
 SIM_CLOCK = os.environ.get("SIM_CLOCK", "i_clk")
-SIM_CLOCK_PERIOD_NS = int(os.environ.get("SIM_CLOCK_PERIOD_NS", "10"))
+SIM_CLOCK_PERIOD_NS = float(os.environ.get("SIM_CLOCK_PERIOD_NS", "10"))
+SIM_DELAYED_CLOCK = os.environ.get("SIM_DELAYED_CLOCK", "")
+SIM_DELAYED_CLOCK_NS = float(os.environ.get("SIM_DELAYED_CLOCK_NS", "0"))
+STDOUT_ADDR = int(os.environ.get("STDOUT_ADDR", "0"), 0)
 SIM_RESET = os.environ.get("SIM_RESET", "i_rst")
 # O clock dos estágios é o base dividido por três: o reset precisa durar
 # várias bordas dele para zerar também os periféricos (o PLIC e o
@@ -63,8 +71,9 @@ RESET_CYCLES = int(os.environ.get("SIM_RESET_CYCLES", "30"))
 SIM_RESET_ACTIVE = int(os.environ.get("SIM_RESET_ACTIVE", "1"))
 SIM_SAMPLE_CLOCK = os.environ.get("SIM_SAMPLE_CLOCK", "pll_clk_idexmem")
 TIMEOUT_CYCLES = int(os.environ.get("SIM_TIMEOUT_CYCLES", "2000000"))
-# O clock base é dividido por três para os estágios do núcleo.
-TICKS_PER_CORE_CYCLE = 3
+# O clock base é dividido por três para os estágios do núcleo, salvo num
+# topo que recebe os relógios prontos.
+TICKS_PER_CORE_CYCLE = int(os.environ.get("SIM_TICKS_PER_CORE_CYCLE", "3"))
 
 
 def check(condition: bool, message: str) -> None:
@@ -208,6 +217,18 @@ def finish_pass(image: RamImage, core_cycles: int, retired: int) -> None:
     )
 
 
+def clock_of(signal: Any) -> Clock:
+    """Cria o relógio de um sinal com o período da simulação."""
+    return Clock(signal, round(SIM_CLOCK_PERIOD_NS * 1000), unit="ps")
+
+
+async def delayed_clock(signal: Any) -> None:
+    """Começa o segundo relógio depois da defasagem pedida."""
+    signal.value = 0
+    await Timer(round(SIM_DELAYED_CLOCK_NS * 1000), unit="ps")
+    await clock_of(signal).start()
+
+
 @cocotb.test()
 async def test_program(dut: Any) -> None:
     """Roda o programa até ele escrever o resultado em tohost."""
@@ -215,7 +236,9 @@ async def test_program(dut: Any) -> None:
 
     clock = getattr(dut, SIM_CLOCK)
     sample_clock = getattr(dut, SIM_SAMPLE_CLOCK)
-    cocotb.start_soon(Clock(clock, SIM_CLOCK_PERIOD_NS, unit="ns").start())
+    cocotb.start_soon(clock_of(clock).start())
+    if SIM_DELAYED_CLOCK:
+        cocotb.start_soon(delayed_clock(getattr(dut, SIM_DELAYED_CLOCK)))
     reset = getattr(dut, SIM_RESET)
     reset.value = SIM_RESET_ACTIVE
     await ClockCycles(clock, RESET_CYCLES)
@@ -223,6 +246,7 @@ async def test_program(dut: Any) -> None:
 
     image = RamImage(dut)
     image.host = peripheral_models.start(dut)
+    uart = uart_monitor.start(dut, SIM_CLOCK_PERIOD_NS)
     core_cycles = 0
     retired = 0
     while core_cycles < TIMEOUT_CYCLES:
@@ -235,6 +259,12 @@ async def test_program(dut: Any) -> None:
             continue
         if tohost == TOHOST_PASS:
             finish_pass(image, core_cycles, retired)
+            if uart is not None:
+                await uart.drain(
+                    uart_monitor.stdout_bytes(
+                        image.ram_bytes, STDOUT_ADDR - RAM_BASE
+                    )
+                )
             return
         message = f"test signalled FAIL via RV32_FAIL(), code {tohost >> 1}"
         raise AssertionError(message)

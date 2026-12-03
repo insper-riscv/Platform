@@ -1,0 +1,38 @@
+# Projeto ASIC: GHDL e cocotb no topo gerado, com os modelos das macros, e o Spike. O projeto acrescenta o topo, as
+# fontes (sim.targets e sim.variant), os relógios e o stdio do console. Os dois .mif têm os nomes que as ROMs de
+# máscara da boot_memory e da flash pedem.
+toolchain:
+  gcc: riscv32-unknown-elf-gcc
+  objcopy: riscv32-unknown-elf-objcopy
+isa:
+  base: i
+  default_ext: ""
+  canonical_order: "MAFDQLCBJTPVNH"
+paths:
+  build_dir: build
+  c_dir: tests/c
+  asm_dir: tests/asm
+  sources:
+    - Platform/runtime/_exit.c
+emulator:
+  sources:
+    - Platform/runtime/spike_exit.S
+  gcc_flags:
+    - -DRV32_SPIKE
+sim:
+  test_module: testbench.test_c_program
+  python_path:
+    - Platform
+  ghdl_std: "08"
+  image: mif
+  run_files:
+    boot_memory_init.mif: "{boot_memory_mif_path}"
+    init.mif: "{mif_path}"
+  env:
+    SIM_CLOCK: i_clk_fetch
+    SIM_DELAYED_CLOCK: i_clk_core
+    SIM_SAMPLE_CLOCK: i_clk_core
+    SIM_TICKS_PER_CORE_CYCLE: "1"
+    SIM_TIMEOUT_CYCLES: "2000000"
+    # O divisor da UART é fixo em hardware: 115200 baud com o núcleo a 50 MHz.
+    SIM_UART_BIT_CYCLES: "434"
