@@ -2,34 +2,102 @@
 
 🌐 [Português](README.md) · [English](README.en.md)
 
-Templates and support to write the programs of a project made by `riscv-tools new-project`. This folder is `hardware/Platform/sdk` inside the project.
+SDK for the programs of a project made by `riscv-tools new-project`. It sits in `hardware/Platform/sdk` inside the project, generates the drivers of the peripherals in `platform.yaml`, and builds, runs and programs the application.
 
 ## 1. Layout
 
+| Folder | Contents |
+| :--- | :--- |
+| `scripts/` | The `rv32-new`, `rv32-project` and `rv32-drivers` commands, and the Dev Container steps |
+| `rv32_sdk/` | Code shared by the three languages |
+| `common/` | Editor and Dev Container setup of every program |
+| [`c/`](c/README.en.md) | C template and examples |
+| [`cpp/`](cpp/README.en.md) | C++ template |
+| [`rust/`](rust/README.en.md) | Rust template, examples and the `rv32-runtime` crate |
+| `tests/` | SDK tests |
+
+The shared C runtime (`_exit.c`, the `stdio.c` of each console and `spike_exit.S`) is in [`../runtime`](../runtime).
+
+## 2. Environment
+
+The commands run in the `ghcr.io/insper-riscv/dev_tools:latest` image, with the project folder mounted. To open a program in VS Code, use **Dev Containers: Reopen in Container**. Rust also needs `cargo`, `clang` and `libclang`, which the Dev Container installs. Simulation and Spike need no board.
+
+## 3. Create a program
+
+The program lives inside the project folder, the one with `project.yaml`. It can be the project folder itself or a subfolder.
+
+```bash
+SDK=hardware/Platform/sdk/scripts
+$SDK/rv32-new c apps/my-program
+$SDK/rv32-new cpp apps/another
+$SDK/rv32-new rust apps/one-more
+$SDK/rv32-new c apps/gpio --example gpio
 ```
-sdk/
-├── c/
-│   └── template/src.c       example program
-├── cpp/
-│   └── template/src.cpp     example program
-└── rust/
-    ├── runtime/             rv32-runtime crate (println!, alloc, panic)
-    └── template/            Cargo project and the src.c that goes with it
+
+## 4. Commands
+
+All of them read `rv32-project --project <folder> <command>`.
+
+| Command | What it does | Where it applies |
+| :--- | :--- | :--- |
+| `setup` | Generates drivers, configures the editor and checks the environment | Every project |
+| `doctor` | Checks tools and platform | Every project |
+| `drivers` | Regenerates `vendor/` after `platform.yaml` changes | Every project |
+| `build` | Builds the images in `build/` | Every project |
+| `spike` | Runs on Spike | Programs or paths without peripherals |
+| `simulate` | Runs on the VHDL and shows `stdout` | Simulation and ASIC |
+| `fpga --mode full` | Synthesises, programs the board and runs | Board |
+| `fpga --mode fast` | Loads only the program into the programmed board | Board |
+| `fpga --mode reprogram` | Programs the existing `.sof` and runs | Board |
+| `stdout` | Reads the `stdout` of the board RAM over JTAG | Board |
+
+The standard output is only the program's. The rest goes to `logs/rv32/`, or to the screen with `--debug`. The `fast` mode does not check which bitstream is on the board. If the hardware changed or something else programmed the board, use `full`.
+
+## 5. Drivers
+
+With `generate_drivers = true`, the SDK reads the descriptors in `Peripherals/src/*/driver` and generates in `vendor/` only the drivers of the peripherals in `platform.yaml`, with the addresses, widths and interrupts of the project.
+
+1. In C and C++, include `rv32_drivers.h`. The `RV32_HAS_<DRIVER>` macro says the driver exists.
+2. In Rust, the `insper-riscv-<driver>` crates enter `Cargo.toml`, and `cfg(rv32_has_<driver>)` says they exist.
+3. Spike has no peripherals. Under `spike`, the `RV32_SPIKE` macro applies in C and C++ and `cfg(rv32_spike)` in Rust.
+4. With `generate_driver_examples = true`, `vendor/<DRIVER>/example/` is a complete program.
+
+Generated files that were edited are not overwritten: generation stops and says so.
+
+## 6. `rv32.toml`
+
+| Key | Meaning | Default |
+| :--- | :--- | :--- |
+| `name` | Name of the images | `app` |
+| `language` | `c`, `cpp` or `rust` | required |
+| `source` | Main C or C++ source | `src/main.c` or `src/main.cpp` |
+| `sources`, `include_dirs` | Other sources and headers | empty |
+| `exceptions` | C++ exceptions and RTTI | `false` |
+| `manifest` | Rust manifest | `Cargo.toml` |
+| `timeout_seconds` | Wait on the board | the project's |
+| `simulation_timeout_cycles` | Simulation limit | `2000000` |
+| `generate_drivers`, `generate_driver_examples` | Section 5 | `true` |
+| `jtag_hardware` | JTAG cable, with several equal boards | detected |
+| `config` | Platform `config.yaml`, without `project.yaml` | the project's |
+
+The core, the map and the board come from `platform.yaml`. The SDK requires an RV32I core, one instruction region, one data region and `reserved.stdout`, `tohost` and `fromhost`.
+
+## 7. VS Code
+
+The `RV32:` tasks call the commands of section 4. The extension of the [insper-riscv/Live](https://github.com/insper-riscv/Live) repository is installed in the Dev Container and offers the same commands. Its commands that **create** projects use the old format: create with `rv32-new`.
+
+To program boards from inside the container, set `RV32_QUARTUS_DIR` on the computer to the Quartus `25.1std` folder before opening the container.
+
+## 8. Verification
+
+```bash
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -w /w \
+  ghcr.io/insper-riscv/dev_tools:latest bash tool/check.sh
 ```
 
-The C code shared by the three languages (`_exit.c`, the `stdio.c` of each console and `spike_exit.S`) is in [`../runtime`](../runtime).
+## 9. Origin
 
-## 2. Languages
-
-| Language | What a new project already has | Compiler | Guide |
-| :--- | :--- | :--- | :--- |
-| C | Everything | `gcc` of `dev_tools` | [c](c/README.en.md) |
-| C++ | C++ must be turned on in the project | `g++` of `dev_tools` | [cpp](cpp/README.en.md) |
-| Rust | A configuration of its own is missing | `cargo`, in the `rust` image | [rust](rust/README.en.md) |
-
-## 3. Limits
-
-The peripheral drivers (in `Peripherals/src/<peripheral>/.../driver`) and the VS Code extension are not part of this folder.
+The SDK was written by [Artur Cruz](https://github.com/arturacruz) in the Insper-RISC-V repository, under the Apache License 2.0, and adapted to `Platform`.
 
 ---
 

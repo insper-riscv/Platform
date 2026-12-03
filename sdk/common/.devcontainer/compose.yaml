@@ -1,0 +1,28 @@
+services:
+  rv32-app:
+    # A imagem de desenvolvimento do projeto. O container começa como root só
+    # para instalar o clangd (e o libclang, em Rust); o editor usa o `dev`.
+    image: "${RV32_DEV_IMAGE:-ghcr.io/insper-riscv/dev_tools:latest}"
+    mem_limit: 8g
+    memswap_limit: 8g
+    cpus: 2
+    user: root
+    command: ["/bin/bash", "/opt/rv32-sdk/scripts/container-start.sh"]
+    # A JTAG (jtagd) do computador fica acessível ao container.
+    network_mode: host
+    security_opt:
+      - label=disable
+    environment:
+      RV32_SDK_ROOT: /opt/rv32-sdk
+      RV32_PROJECT_ROOT: "@FOLDER@"
+    volumes:
+      - "@PROJECT@:/workspaces/project:cached"
+      - "@SDK@:/opt/rv32-sdk:ro"
+      # Para gravar placas, defina RV32_QUARTUS_DIR com a pasta 25.1std do
+      # Quartus do computador.
+      - "${RV32_QUARTUS_DIR:-./empty-quartus}:/opt/altera_lite/25.1std:ro"
+      - rv32-rustup:/home/dev/.rustup
+      - rv32-cargo:/home/dev/.cargo
+volumes:
+  rv32-rustup:
+  rv32-cargo:

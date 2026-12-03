@@ -217,6 +217,29 @@ def finish_pass(image: RamImage, core_cycles: int, retired: int) -> None:
     )
 
 
+def export_stdout(image: RamImage) -> None:
+    """Grava o stdout da RAM no arquivo de RV32_SIM_STDOUT_FILE.
+
+    O SDK define a variável para mostrar a saída do programa; sem ela
+    nada é gravado. Se algum byte não coube no buffer, um segundo
+    arquivo com o sufixo `.truncated` é criado.
+
+    Parameters
+    ----------
+    image : RamImage
+        Conteúdo da RAM reconstruído dos barramentos.
+    """
+    target = os.environ.get("RV32_SIM_STDOUT_FILE")
+    if target:
+        offset = STDOUT_ADDR - RAM_BASE
+        Path(target).write_bytes(
+            uart_monitor.stdout_bytes(image.ram_bytes, offset)
+        )
+        # A palavra seguinte ao comprimento marca o buffer cheio.
+        if image.ram_bytes.get(offset + 4, 0):
+            Path(f"{target}.truncated").touch()
+
+
 def clock_of(signal: Any) -> Clock:
     """Cria o relógio de um sinal com o período da simulação."""
     return Clock(signal, round(SIM_CLOCK_PERIOD_NS * 1000), unit="ps")
@@ -257,6 +280,7 @@ async def test_program(dut: Any) -> None:
         tohost = image.tohost_write()
         if tohost is None:
             continue
+        export_stdout(image)
         if tohost == TOHOST_PASS:
             finish_pass(image, core_cycles, retired)
             if uart is not None:
@@ -269,5 +293,6 @@ async def test_program(dut: Any) -> None:
         message = f"test signalled FAIL via RV32_FAIL(), code {tohost >> 1}"
         raise AssertionError(message)
 
+    export_stdout(image)
     message = f"timed out after {TIMEOUT_CYCLES} cycles without a result"
     raise AssertionError(message)

@@ -1,0 +1,22 @@
+{
+  "C_Cpp.intelliSenseEngine": "disabled",
+  "clangd.arguments": [
+    "--background-index",
+    "-j=2"
+  ],
+  "files.associations": {
+    "*.S": "asm"
+  },
+  "files.exclude": {
+    "**/.rv32": true,
+    "**/build": true,
+    "**/logs": true
+  },
+  "terminal.integrated.scrollback": 100000,
+  "rust-analyzer.cargo.targetDir": true,
+  "rust-analyzer.cargo.allTargets": false,
+  "rust-analyzer.check.allTargets": false,
+  "rust-analyzer.cfg.setTest": false,
+  "rust-analyzer.check.extraArgs": ["--release", "--lib"],
+  "rust-analyzer.numThreads": 2
+}

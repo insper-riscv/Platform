@@ -1,0 +1,17 @@
+[project]
+name = "app"
+language = "c"
+source = "src/main.c"
+# Outras fontes e pastas de cabeçalhos, relativas a esta pasta.
+sources = []
+include_dirs = ["include"]
+
+# Segundos de espera na placa.
+timeout_seconds = 15
+# Ciclos máximos da simulação, independentes do tempo na placa.
+simulation_timeout_cycles = 2000000
+
+# Gera os drivers dos periféricos do platform.yaml em vendor/.
+generate_drivers = true
+# Um projeto de exemplo por driver em vendor/<DRIVER>/example.
+generate_driver_examples = true

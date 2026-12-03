@@ -13,7 +13,7 @@ Base comum dos projetos do Insper-RISC-V: o que o `riscv-tools` e o PlatformApp 
 | `src/boot/boot_core.S` | Código comum de inicialização |
 | `src/simulation/`, `testbench/` | Topo de simulação e testes cocotb |
 | `runtime/` | Suporte de execução dos programas em C, com um `stdio.c` por console (`jtag/` e `pinos/`) |
-| `sdk/` | Modelos e guias dos programas em [C, C++ e Rust](sdk/README.md) |
+| `sdk/` | SDK dos programas em [C, C++ e Rust](sdk/README.md), com os drivers dos periféricos |
 | `config/` | Configurações de ferramentas que um projeto estende |
 | `targets/` | Padrões de um projeto novo para cada alvo |
 | `paths.yaml` | Componentes e suas fontes |

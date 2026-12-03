@@ -2,30 +2,32 @@
 
 🌐 [Português](README.md) · [English](README.en.md)
 
-## 1. Steps
+C23 on picolibc, with the `gcc` of `dev_tools`. `riscv-tools` compiles with `-Werror`.
 
-In the `hardware/` folder of the project, inside `dev_tools`. Replace `<config>` with the platform's `config.yaml`, such as `src/simulation/my-project/config.yaml`.
+## 1. Create and run
 
-1. Copy the template:
-
-```bash
-mkdir -p tests/c/my-program
-cp Platform/sdk/c/template/src.c tests/c/my-program/
-```
-
-2. Compile and check on Spike:
+In the project folder:
 
 ```bash
-riscv-tools --config <config> compile --emit mif --only my-program
-riscv-tools --config <config> spike-run --only my-program
+SDK=hardware/Platform/sdk/scripts
+$SDK/rv32-new c apps/my-program
+$SDK/rv32-project --project apps/my-program spike
+$SDK/rv32-project --project apps/my-program simulate
 ```
 
-3. In a simulation project, run on the VHDL:
+`simulate` applies to a simulation project. In a board project, use `build` and `fpga --mode full`. The commands are in the [SDK guide](../README.en.md).
 
-```bash
-riscv-tools --config <config> compile --emit hex --only my-program
-riscv-tools --config <config> sim --only my-program
-```
+## 2. Memory
+
+The picolibc `printf` takes about 12 KB, and on a board the program must fit in one FLASH bank. In the 8 KB banks of the MKR Vidor 4000, use `puts` or create the program with a larger FLASH.
+
+## 3. Examples
+
+| Example | What it shows | Peripherals of the project |
+| :--- | :--- | :--- |
+| `gpio` | Pins and events | `sw,key` |
+| `peripherals` | TIMER, UART, DISPLAY, CLINT and PLIC | `clint,plic,timer,sw,key,display` |
+| `stepper` | Stepper motor on a board | `clint,gpio` |
 
 ---
 

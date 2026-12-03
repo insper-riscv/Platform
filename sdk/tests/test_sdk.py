@@ -1,0 +1,222 @@
+"""Testes do SDK que não compilam nada.
+
+Rodam na dev_tools, com o Python do riscv-tools:
+`PYTHONPATH=sdk <python> -m pytest sdk/tests`.
+"""
+
+import io
+import tomllib
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from rv32_sdk import (
+    build,
+    driver_metadata,
+    drivers,
+    editor,
+    new,
+    run,
+    rust_support,
+)
+from rv32_sdk.project import SDK
+
+
+def project(tmp_path: Path) -> Path:
+    """Uma pasta de projeto vazia."""
+    (tmp_path / "project.yaml").write_text("name: p\n")
+    return tmp_path
+
+
+@pytest.mark.parametrize(
+    ("instance", "expected"),
+    [
+        ({"name": "TIMER0", "kind": "timer"}, "TIMER"),
+        ({"name": "HEX", "kind": "seg_display"}, "DISPLAY"),
+        ({"name": "DISPLAY"}, "DISPLAY"),
+        ({"name": "LEDR", "kind": "gpio"}, "GPIO"),
+        ({"name": "SWITCHES"}, "GPIO"),
+        ({"name": "SERIAL", "kind": "uart"}, "UART"),
+    ],
+)
+def test_blocks_of_new_projects_find_their_driver(instance, expected):
+    specs = [
+        {"name": "TIMER", "instances": ["TIMER"]},
+        {"name": "DISPLAY", "instances": ["DISPLAY"]},
+        {"name": "GPIO", "kinds": ["gpio"], "instances": ["SWITCHES"]},
+        {"name": "UART", "kinds": ["uart"], "instances": ["UART"]},
+    ]
+    found = [
+        spec["name"]
+        for spec in specs
+        if driver_metadata.matches(spec, instance)
+    ]
+    assert found == [expected]
+
+
+def test_gpio_group_indexes_follow_the_flattened_order():
+    groups = [("LEDR", 0, 1), ("LEDR", 1, 1), ("GPIO", 0, 8)]
+    assert drivers.group_indexes(groups) == {"LEDR": 0, "GPIO": 2}
+
+
+def test_driver_paths_cannot_escape():
+    for value in ("../x.c", "/etc/passwd", ""):
+        with pytest.raises(SystemExit):
+            drivers.relative_file(value)
+
+
+def test_edited_generated_files_are_preserved(tmp_path):
+    metadata = {"schema": 1, "umbrella": []}
+    drivers.install(tmp_path, {"A/a.h": b"one"}, metadata)
+    (tmp_path / "vendor/A/a.h").write_bytes(b"mine")
+    with pytest.raises(SystemExit, match="edited"):
+        drivers.install(tmp_path, {"A/a.h": b"two"}, metadata)
+    assert (tmp_path / "vendor/A/a.h").read_bytes() == b"mine"
+
+
+@pytest.mark.parametrize("language", ["c", "cpp", "rust"])
+def test_new_program_in_a_project_folder(tmp_path, language):
+    folder = project(tmp_path)
+    (folder / "README.md").write_text("projeto")
+    new.create(language, folder)
+    assert (folder / "README.md").read_text() == "projeto"
+    assert (folder / "SOFTWARE.md").is_file()
+    options = tomllib.loads((folder / "rv32.toml").read_text())["project"]
+    assert options["language"] == language
+    compose = (folder / ".devcontainer/compose.yaml").read_text()
+    assert "@" not in compose.replace("@FOLDER@", "")
+    assert '"/workspaces/project"' in compose
+    with pytest.raises(SystemExit):
+        new.create(language, folder)
+
+
+def test_new_program_never_overwrites(tmp_path):
+    folder = project(tmp_path) / "app"
+    (folder / "src").mkdir(parents=True)
+    (folder / "src/main.c").write_text("meu")
+    with pytest.raises(SystemExit, match="src/main.c"):
+        new.create("c", folder)
+    assert (folder / "src/main.c").read_text() == "meu"
+    assert not (folder / "rv32.toml").exists()
+
+
+def test_new_program_needs_a_project(tmp_path):
+    with pytest.raises(SystemExit, match="projeto"):
+        new.create("c", tmp_path / "solto")
+
+
+@pytest.mark.parametrize(
+    ("language", "example"),
+    [
+        (language, folder.name)
+        for language in ("c", "cpp", "rust")
+        for folder in sorted((SDK / language / "examples").glob("*"))
+    ],
+)
+def test_every_example_creates(tmp_path, language, example):
+    folder = project(tmp_path) / example
+    written = new.create(language, folder, example)
+    assert "rv32.toml" in written
+
+
+def test_managed_cargo_dependencies_keep_the_users_ones(tmp_path):
+    app = SimpleNamespace(root=tmp_path, options={})
+    manifest = tmp_path / "Cargo.toml"
+    manifest.write_text('[dependencies]\nmine = "1"\n')
+    rust_support.install_dependencies(app, {"a": "vendor/a"})
+    assert 'a = { path = "vendor/a" }' in manifest.read_text()
+    rust_support.install_dependencies(app, {})
+    assert manifest.read_text() == '[dependencies]\nmine = "1"\n'
+
+
+def test_editor_settings_accept_comments(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_text('{\n // a\n "url": "http://x",\n}\n')
+    assert editor.read_settings(path) == {"url": "http://x"}
+
+
+def test_stdio_follows_the_stdout_size(tmp_path):
+    source = tmp_path / "runtime/stdio.c"
+    source.parent.mkdir()
+    source.write_text(build.STDOUT_LINE + "\n")
+    app = SimpleNamespace(
+        stdout_capacity=2048, hardware=tmp_path, work=tmp_path / "work"
+    )
+    result = build.runtime_sources(app, ["runtime/stdio.c"])
+    assert "2048u" in Path(result[0]).read_text()
+    app.stdout_capacity = 1024
+    assert build.runtime_sources(app, ["runtime/stdio.c"]) == [
+        "runtime/stdio.c"
+    ]
+
+
+def board_app(tmp_path, **options):
+    """Um programa de placa sem o projeto em disco."""
+    return SimpleNamespace(
+        root=tmp_path,
+        options=options,
+        board="de0-cv",
+        name="app",
+        hardware=tmp_path,
+        work=tmp_path / "work",
+        stdout_capacity=1024,
+        platform={"reserved": {"stdout": {"base": 0x1100, "size": "1K+8"}}},
+    )
+
+
+@pytest.mark.parametrize(
+    ("mode", "flags"),
+    [
+        ("full", []),
+        ("fast", ["--skip-reconfigure"]),
+        ("reprogram", ["--skip-recompile"]),
+    ],
+)
+def test_fpga_runs_the_tools_under_the_board_lock(
+    tmp_path, monkeypatch, mode, flags
+):
+    commands = []
+    monkeypatch.setattr(run.build, "build", lambda *_: None)
+    monkeypatch.setattr(run.build, "publish", lambda *_: None)
+    monkeypatch.setattr(run.build, "run", lambda c, _: commands.append(c))
+    monkeypatch.setattr(run, "read_stdout", lambda *_: None)
+    run.fpga(board_app(tmp_path), mode, None)
+    command = commands[0]
+    lock = command[3 : command.index("--")]
+    assert lock == ["board", "lock", "--board", "de0-cv", "--wait"]
+    assert command[command.index("run") :] == ["run", "--only", "app", *flags]
+
+
+def test_stdout_is_read_from_the_reserved_region(tmp_path, monkeypatch):
+    from riscv_tools import ram_target
+    from riscv_tools.cli import common
+
+    app = board_app(tmp_path)
+    app.work.mkdir()
+    (app.work / "config.yaml").write_text("")
+    reads = []
+
+    def read_words(_link, _target, offset, count):
+        reads.append((offset, count))
+        if count == 2 and len(reads) == 1:
+            return [5, 0]
+        return [int.from_bytes(b"ola\n", "little"), ord("!")]
+
+    monkeypatch.setattr(
+        run, "load_config", lambda _: {"memory": {"ram_base": 0x1000}}
+    )
+    monkeypatch.setattr(common, "jtag_link", lambda _: "link")
+    monkeypatch.setattr(ram_target, "target_from_config", lambda *_: "ram")
+    monkeypatch.setattr(ram_target, "read_words", read_words)
+    sink = io.TextIOWrapper(io.BytesIO())
+    run.read_stdout(app, sink)
+    assert sink.buffer.getvalue() == b"ola\n!"
+    assert reads == [(64, 2), (66, 2)]
+
+
+def test_a_board_platform_refuses_to_simulate(tmp_path):
+    app = board_app(tmp_path)
+    app.target = "fpga"
+    with pytest.raises(SystemExit, match="não tem simulação"):
+        run.simulate(app, None)

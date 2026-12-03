@@ -1,0 +1,21 @@
+{
+  "name": "RV32",
+  "dockerComposeFile": "compose.yaml",
+  "service": "rv32-app",
+  "workspaceFolder": "@FOLDER@",
+  "remoteUser": "dev",
+  "updateRemoteUserUID": true,
+  "remoteEnv": {
+    "PATH": "/home/dev/.cargo/bin:/opt/rv32-sdk/scripts:${containerEnv:PATH}:/opt/altera_lite/25.1std/quartus/bin"
+  },
+  "postCreateCommand": "bash /opt/rv32-sdk/scripts/bootstrap-external.sh \"$RV32_PROJECT_ROOT\"",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "llvm-vs-code-extensions.vscode-clangd",
+        "rust-lang.rust-analyzer"
+      ]
+    }
+  },
+  "postAttachCommand": "bash /opt/rv32-sdk/scripts/install-vscode-extension.sh"
+}
