@@ -1,0 +1,5 @@
+# Memórias de um projeto novo na placa (riscv-tools new-project).
+board: mkr-vidor-4000
+memory:
+  instructions: {type: emulated, size: 12K}
+  data: {type: emulated, size: 8K}

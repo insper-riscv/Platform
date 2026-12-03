@@ -1,0 +1,12 @@
+[submodule "Common-Components"]
+	path = Common-Components
+	url = https://github.com/insper-riscv/Common-Components.git
+[submodule "Core"]
+	path = Core
+	url = https://github.com/insper-riscv/Core.git
+[submodule "Memory"]
+	path = Memory
+	url = https://github.com/insper-riscv/Memory.git
+[submodule "Peripherals"]
+	path = Peripherals
+	url = https://github.com/insper-riscv/Peripherals.git

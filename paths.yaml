@@ -1,0 +1,23 @@
+repository: Platform
+provides:
+  interconnect_pkg:
+    requires: [Common-Components/config]
+    sources: [src/interconnect/interconnect_pkg.vhd]
+  ext_interconnect:
+    requires: [interconnect_pkg]
+    sources: [src/interconnect/ext_interconnect.vhd]
+  axi_interconnect:
+    requires: [interconnect_pkg, Memory/axi_master_bridge, Memory/dcache]
+    sources:
+      - src/interconnect/axi_router.vhd
+      - src/interconnect/axi_slave_periph_bank.vhd
+      - src/interconnect/ext_axi_interconnect.vhd
+  soc:
+    requires: [ext_interconnect, Common-Components/utils, Core/core, Memory/dcache, Memory/icache, Memory/flash_arbiter, Memory/mem_region_router, Memory/ifetch_bridge, Peripherals/CLINT, Peripherals/PLIC, Peripherals/TIMER, Peripherals/GPIO, Peripherals/display, Peripherals/console, Peripherals/flash-controller]
+    sources: [src/soc/soc.vhd]
+  clk_gen_3way:
+    requires: []
+    sources: [src/simulation/clk_gen_3way.vhd]
+  modular_sim_top:
+    requires: [soc, clk_gen_3way, Memory/onchip_ram, Memory/ram_simulation, Memory/rom_simulation, Memory/flash_chip]
+    sources: [src/simulation/modular_sim_top.vhd]

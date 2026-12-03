@@ -1,0 +1,5 @@
+# Memórias de um projeto novo na placa (riscv-tools new-project).
+board: de0-nano
+memory:
+  instructions: {type: emulated, size: 28K}
+  data: {type: sdram, size: 32M}

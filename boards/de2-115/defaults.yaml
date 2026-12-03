@@ -1,0 +1,5 @@
+# Memórias de um projeto novo na placa (riscv-tools new-project).
+board: de2-115
+memory:
+  instructions: {type: emulated, size: 124K}
+  data: {type: sdram, size: 128M}

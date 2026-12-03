@@ -1,0 +1,32 @@
+# Projeto simulado: GHDL e cocotb no `modular_sim_top`, e o Spike. O projeto acrescenta sim.targets, os parâmetros dos
+# periféricos e o stdio do console.
+toolchain:
+  gcc: riscv32-unknown-elf-gcc
+  objcopy: riscv32-unknown-elf-objcopy
+isa:
+  base: i
+  default_ext: ""
+  canonical_order: "MAFDQLCBJTPVNH"
+paths:
+  build_dir: build
+  c_dir: tests/c
+  asm_dir: tests/asm
+  sources:
+    - Platform/runtime/_exit.c
+emulator:
+  sources:
+    - Platform/runtime/spike_exit.S
+  gcc_flags:
+    - -DRV32_SPIKE
+sim:
+  toplevel: modular_sim_top
+  test_module: testbench.test_c_program
+  python_path:
+    - Platform
+  ghdl_std: "08"
+  env:
+    SIM_SAMPLE_CLOCK: pll_clk_idexmem
+    SIM_TIMEOUT_CYCLES: "2000000"
+  parameters:
+    BOOT_MEMORY_FILE: "{boot_memory_hex_path}"
+    ROM_FILE: "{hex_path}"

@@ -1,0 +1,61 @@
+# Pacote da Terasic DE10-Nano. Esquema: docs/pt-br/boards/formato.md.
+# O cabo e o USB-Blaster II e nao enumera hoje em nenhuma estacao; este pacote nao foi validado em hardware.
+board: de10-nano
+name: Terasic DE10-Nano
+family: cyclone-v-soc
+device: 5CSEBA6U23I7
+speed_grade: I7
+target_level: N2
+jtag:
+  cable: usb-blaster-ii
+  cable_name: "DE-SoC [USB-1]"
+  usb:
+    - {id: "09fb:6010", state: "antes da carga do firmware do cabo", confirmed: inferred}
+    - {id: "09fb:6810", state: "depois da carga do firmware do cabo", confirmed: inferred}
+  chain:
+    - {name: "SOCVHPS", idcode: "4BA00477", hps: true, confirmed: inferred}
+    - {name: "5CSE(BA6|MA6)/..", idcode: "02D020DD", fpga: true,  confirmed: manual}
+resources:
+  logic:       {unit: alm, total: 41910}
+  block_ram:   {kind: m10k, blocks: 557, bits_per_block: 10240}
+  multipliers: {kind: dsp_block, total: 112}
+  plls: 6
+  user_pins: null
+clocks:
+  inputs:
+    - {name: fpga_clk1_50, signal: FPGA_CLK1_50, mhz: 50}
+    - {name: fpga_clk2_50, signal: FPGA_CLK2_50, mhz: 50}
+    - {name: fpga_clk3_50, signal: FPGA_CLK3_50, mhz: 50}
+  reference: fpga_clk1_50
+  reset: {signal: "KEY[0]", active: low}
+io:
+  leds:     {signals: "LED[7:0]", active: high}
+  switches: {signals: "SW[3:0]",  active: high}
+  keys:     {signals: "KEY[1:0]", active: low}
+  gpio:
+    signals: ["GPIO_0[35:0]", "GPIO_1[35:0]", "ARDUINO_IO[15:0]"]
+    bidirectional: true
+  clock_extra:
+    signals: ["FPGA_CLK2_50", "FPGA_CLK3_50"]
+  video:    {kind: hdmi, channel_bits: 8, signals: HDMI_TX, default_mode: 640x480@60, modes: [640x480@60, 1024x768@60, 1280x1024@60, 1920x1080@60]}
+# Papeis de pino dos perifericos externos (secao `buses`), so do lado FPGA; ETH, UART, SD, USB e G-sensor ficam no HPS.
+buses:
+  hdmi: {d: "HDMI_TX_D[23:0]", clk: HDMI_TX_CLK, de: HDMI_TX_DE, hs: HDMI_TX_HS, vs: HDMI_TX_VS, int: HDMI_TX_INT, scl: I2C_SCL, sda: I2C_SDA}
+  hdmi_audio: {mclk: HDMI_MCLK, sclk: HDMI_SCLK, lrclk: HDMI_LRCLK, i2s0: HDMI_I2S0}
+  adc: {chip: ltc2308, convst: ADC_CONVST, sck: ADC_SCK, sdi: ADC_SDI, sdo: ADC_SDO}
+console:
+  default: jtag
+pins: pins.yaml
+notes:
+  - "A cadeia JTAG tem dois dispositivos, o HPS (DAP do ARM) e o FPGA, e precisa formar um laco fechado para o Quartus ver o FPGA. O erro 209025 (silicon ID) reportado em foruns e tratado removendo o HPS da cadeia no programador; o doctor do Tools so sugere, nunca aplica."
+  - "O IDCODE 02D020DD do 5CSEBA6 vem do banco de dispositivos do Quartus 25.1 (pgm_parts.txt) e o do HPS (4BA00477) e o padrao do DAP do ARM; os IDs USB do cabo II sao inferidos, e nada foi lido do cabo nesta placa. O nome do FPGA na cadeia e o padrao que o jtagconfig imprime, inferido do exemplo do Quartus."
+  - "Sem memoria ligada ao fabric: a DDR3 pertence ao HPS e so serve ao fabric depois do preloader (decisao DM4: limitar a placa a memoria emulada). Nao ha SDRAM, SRAM nem FLASH de usuario."
+  - "A UART USB e do HPS, nao do fabric; o console do SoC e a JTAG UART. ARDUINO_IO[0] (RXD) e ARDUINO_IO[1] (TXD) servem a um adaptador externo."
+  - "O MSEL de fabrica (FPPx32) delega a configuracao ao HPS a partir do cartao SD; a carga por JTAG continua sendo o caminho de desenvolvimento."
+  - "Os multiplicadores sao contados em 18x18 (112 blocos DSP). O total de ALMs (41910) e o maximo da familia no membro A6; o numero exato do 5CSEBA6 nao foi aberto."
+  - "O manual nao informa os bancos de E/S dos tres relogios de 50 MHz; FPGA_CLK3_50 compartilha o sinal de FPGA_CLK1_50 segundo a tabela 3-5."
+  - "A configuracao persistente usa o EPCS64 (modo AS, MSEL = 10010; secoes 2.1, 2.2 e 3.2 do manual, e o historico V1.7 registra a troca de EPCS128 por EPCS64); ele nao e memoria de usuario neste pacote."
+  - "Polaridades lidas no manual (secao 3.6.1): o botao da nivel baixo ao ser apertado, o LED acende em nivel alto e a chave da nivel alto na posicao de cima."
+  - "Expansao (secoes 3.6.2 e 3.6.3): dois cabecalhos de 40 pinos, GPIO_0 e GPIO_1, com 36 pinos de E/S cada (mais VCC5, VCC3P3 e dois GND), e o cabecalho Arduino Uno R3 com ARDUINO_IO[15:0]. O papel gpio numera GPIO_0 de 0 a 35, GPIO_1 de 36 a 71 e o Arduino de 72 a 87. ARDUINO_RESET_N fica fora do papel. O ADC LTC2308 (secao 3.6.4) e o HDMI ADV7513 (secao 3.6.5) estao em pins.yaml sem papel de E/S."
+  - "O video sai pelo ADV7513 (HDMI), que recebe RGB de 24 bits em HDMI_TX_D, DE, HS, VS e CLK. A configuracao do chip e feita por I2C_SCL e I2C_SDA (pins.yaml), que nao fazem parte do prefixo HDMI_TX. O manual so diz que o chip aceita ate 165 MHz de clock de pixel, sem tabela de modos."
+  - "O papel hdmi_audio liga HDMI_MCLK, HDMI_SCLK, HDMI_LRCLK e HDMI_I2S0 (secao 3.6.5, tabela 3-13) do ADV7513, que leva o audio I2S de um canal junto do video; o papel hdmi usa I2C_SCL e I2C_SDA para configurar os registradores de video e de audio do chip."

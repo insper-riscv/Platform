@@ -1,0 +1,31 @@
+# RAM e FLASH emuladas em blocos do FPGA.
+toolchain:
+  gcc: riscv32-unknown-elf-gcc
+  objcopy: riscv32-unknown-elf-objcopy
+isa:
+  base: i
+  default_ext: ""
+  canonical_order: "MAFDQLCBJTPVNH"
+paths:
+  build_dir: build
+  c_dir: tests/c
+  asm_dir: tests/asm
+  # O projeto acrescenta o stdio do console dele: Platform/runtime/jtag/stdio.c ou
+  # Platform/runtime/pinos/stdio.c, conforme o `console` do platform.yaml.
+  sources:
+    - Platform/runtime/_exit.c
+emulator:
+  sources:
+    - Platform/runtime/spike_exit.S
+  gcc_flags:
+    - -DRV32_SPIKE
+quartus:
+  rom_mif_target: init.mif
+  boot_memory_mif_target: boot_memory_init.mif
+  rom_write_method: jtag_loader
+  rom_mem_instances: []
+  program_wait_seconds: 15
+  poll_interval_seconds: 2.5
+  default_timeout_s: 15
+  ram_backend: ismce
+  ram_mem_instance: 0
