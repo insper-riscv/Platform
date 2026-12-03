@@ -78,4 +78,36 @@ new asic --target asic
     riscv-tools --root . asic check --platform src/asic/asic/platform.yaml
 )
 
+new sdk --target simulation --peripherals clint,plic,timer,sw,key,display
+
+# O SDK usa o Python do riscv-tools, que tem o pytest.
+echo "==> sdk: testes"
+python=$(head -n 1 "$(command -v riscv-tools)")
+(cd "$root" && PYTHONPATH=sdk PYTHONDONTWRITEBYTECODE=1 \
+    "${python#\#!}" -m pytest -q -p no:cacheprovider sdk/tests)
+
+# app <projeto> <linguagem> <comandos>
+app() {
+    local project=$work/$1 language=$2 sdk
+    sdk=$project/hardware/Platform/sdk/scripts
+    shift 2
+    "$sdk/rv32-new" "$language" "$project/apps/$language"
+    local command
+    for command in "$@"; do
+        echo "==> sdk: $language $command"
+        "$sdk/rv32-project" --project "$project/apps/$language" --debug \
+            "$command" >"$work/sdk.log" 2>&1 ||
+            { cat "$work/sdk.log"; return 1; }
+    done
+}
+
+app sdk c spike simulate
+app sdk cpp spike simulate
+app de0-cv c build
+if command -v cargo >/dev/null && command -v clang >/dev/null; then
+    app sdk rust spike simulate
+else
+    echo "==> sdk: rust não conferido, faltam cargo e clang"
+fi
+
 echo "==> tudo passou"
