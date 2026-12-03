@@ -9,7 +9,25 @@
 3. O caminho `src/boot/boot_core.S` é fixo, porque o código gerado nos projetos o inclui.
 4. Os submódulos usam URL `https`.
 
-## 2. Pull Requests
+## 2. Verificação
+
+Antes de abrir um PR, rode na `dev_tools`, na raiz do repositório e com os submódulos inicializados:
+
+```bash
+git submodule update --init
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -w /w \
+  ghcr.io/insper-riscv/dev_tools:latest bash tool/check.sh
+```
+
+| Conferência | O que passa |
+| :--- | :--- |
+| Placas | `new-project` em cada pasta de `boards/` |
+| Simulação | `new-project`, um programa em C no `sim` e no `spike-run` |
+| ASIC | `new-project`, o programa no `sim` e `asic check` |
+
+Nenhuma conferência usa o Quartus nem uma placa.
+
+## 3. Pull Requests
 
 Um assunto por PR, sempre para a `main`, com commits assinados.
 
