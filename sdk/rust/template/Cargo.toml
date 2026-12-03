@@ -1,0 +1,22 @@
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2024"
+
+# O programa vira uma biblioteca estática, que o gcc do projeto liga com o
+# runtime em C da plataforma.
+[lib]
+crate-type = ["staticlib"]
+path = "src/main.rs"
+
+[profile.release]
+opt-level = "s"
+panic = "abort"
+lto = true
+codegen-units = 1
+
+# O projeto continua independente dentro de outra árvore Cargo.
+[workspace]
+
+[dependencies]
+rv32-runtime = { path = "../../Platform/sdk/rust/runtime" }
