@@ -2,12 +2,21 @@
 name = "app"
 version = "0.1.0"
 edition = "2024"
+# O src/main.rs é a biblioteca: sem o binário que o Cargo descobriria.
+autobins = false
 
 # O programa vira uma biblioteca estática, que o gcc do projeto liga com o
 # runtime em C da plataforma.
 [lib]
+name = "app"
 crate-type = ["staticlib"]
 path = "src/main.rs"
+test = false
+bench = false
+doctest = false
+
+[profile.dev]
+panic = "abort"
 
 [profile.release]
 opt-level = "s"
@@ -19,4 +28,4 @@ codegen-units = 1
 [workspace]
 
 [dependencies]
-rv32-runtime = { path = "../../Platform/sdk/rust/runtime" }
+rv32-runtime = { path = "vendor/rv32-runtime" }

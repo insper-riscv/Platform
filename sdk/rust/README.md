@@ -4,54 +4,37 @@
 
 Rust `no_std` com `println!` e `alloc`, sobre o runtime em C da plataforma. O programa vira uma biblioteca estática que o `riscv-tools` liga ao compilar.
 
-## 1. Copiar o modelo
+## 1. Ambiente
 
-Na pasta `hardware/` do projeto:
+O Dev Container do programa instala o Rust estável (`rustup`), o `clang` e o `libclang`, que os crates dos drivers usam. Fora dele, instale os três na mesma imagem `dev_tools`.
 
-```bash
-mkdir -p rust tests/c/rust
-cp -r Platform/sdk/rust/template rust/app
-mv rust/app/src.c tests/c/rust/
-```
+## 2. Criar e rodar
 
-## 2. Compilar a biblioteca
-
-Ainda na pasta `hardware/`, no computador (a `dev_tools` não traz o Rust):
+Na pasta do projeto:
 
 ```bash
-docker run --rm -v "$PWD":/w -w /w/rust/app rust:1.85-slim sh -c \
-  'rustup target add riscv32i-unknown-none-elf &&
-   cargo build --release --target riscv32i-unknown-none-elf &&
-   chown -R '"$(id -u):$(id -g)"' target Cargo.lock'
+hardware/Platform/sdk/scripts/rv32-new rust apps/meu-programa
 ```
 
-## 3. Criar a configuração
-
-Crie `config.rust.yaml` ao lado do `config.yaml` da plataforma. A lista `paths.sources` substitui a do `config.yaml`, então repita o `_exit.c` e o `stdio.c` do console do projeto:
-
-```yaml
-extends: config.yaml
-paths:
-  sources:
-    - Platform/runtime/_exit.c
-    - Platform/runtime/jtag/stdio.c
-    - rust/app/target/riscv32i-unknown-none-elf/release/libapp.a
-```
-
-## 4. Rodar
-
-Na `dev_tools`, com `<pasta>` igual à pasta da plataforma:
+Abra `apps/meu-programa` no VS Code, use **Dev Containers: Reopen in Container** e rode:
 
 ```bash
-riscv-tools --config <pasta>/config.rust.yaml compile --emit mif --only rust
-riscv-tools --config <pasta>/config.rust.yaml spike-run --only rust
+rv32-project --project . spike
+rv32-project --project . simulate
 ```
 
-Depois de mudar o código em Rust, repita a seção 2 antes de compilar.
+O SDK acrescenta ao `Cargo.toml` os crates dos drivers do projeto. Dependências escritas à mão ficam como estão.
 
-## 5. Origem do runtime
+## 3. Exemplos
 
-O crate `runtime/` veio de `.sdk/rust/rv32-runtime` do Insper-RISC-V (versão 0.10.0, Apache 2.0).
+| Exemplo | O que mostra | Periféricos do projeto |
+| :--- | :--- | :--- |
+| `peripherals` | `Vec`, `String` e os drivers | `clint,plic,timer,sw,key,display` |
+| `stepper` | Motor de passo numa placa | `clint,gpio` |
+
+## 4. Runtime
+
+O crate `runtime/` (`rv32-runtime`) dá o `entry!`, o alocador sobre o `malloc` da picolibc, `print!`, `println!` e o `panic_handler`, que imprime a mensagem e fica em laço. Numa simulação, um `panic` aparece como tempo esgotado.
 
 ---
 

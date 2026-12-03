@@ -1,0 +1,14 @@
+[project]
+name = "peripherals"
+language = "rust"
+manifest = "Cargo.toml"
+
+# Segundos de espera na placa.
+timeout_seconds = 15
+# Ciclos máximos da simulação, independentes do tempo na placa.
+simulation_timeout_cycles = 4000000
+
+# Gera o runtime e os drivers dos periféricos do platform.yaml em vendor/.
+generate_drivers = true
+# Um projeto de exemplo por driver em vendor/<DRIVER>/example.
+generate_driver_examples = false
