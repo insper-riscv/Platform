@@ -25,7 +25,7 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -w /w \
 | Simulação | `new-project`, um programa em C no `sim` e no `spike-run` |
 | ASIC | `new-project`, o programa no `sim` e `asic check` |
 
-Nenhuma conferência usa o Quartus nem uma placa.
+Nenhuma conferência usa o Quartus nem uma placa. O workflow `check` roda o mesmo script em todo Pull Request.
 
 ## 3. Pull Requests
 
