@@ -122,8 +122,9 @@ end entity ext_interconnect;
 
 architecture rtl of ext_interconnect is
 
-    -- Estados do decodificador: livre e acesso concluído aguardando o avanço do pipeline.
-    type state_t is (ST_IDLE, ST_DONE);
+    -- Estados do decodificador: livre, pedido registrado a caminho do periférico e acesso concluído aguardando o avanço
+    -- do pipeline.
+    type state_t is (ST_IDLE, ST_SEL, ST_DONE);
 
     -- Bases da tabela, com a faixa normalizada de zero a periph_count - 1.
     constant BASES : addr_array_t(0 to periph_count - 1) := periph_bases;
@@ -160,6 +161,20 @@ architecture rtl of ext_interconnect is
     signal pending   : word_t                       := (others => '0');
     -- Pulso de leitura ou escrita do periférico neste ciclo.
     signal pulse     : std_logic;
+    -- Janelas acertadas pelo pedido registrado.
+    signal hit_q     : std_logic_vector(periph_count - 1 downto 0) := (others => '0');
+    -- Registradores de cada janela acertados pelo pedido registrado.
+    signal in_reg_q  : std_logic_vector(periph_count - 1 downto 0) := (others => '0');
+    -- Deslocamento de palavra do pedido registrado.
+    signal p_addr_q  : std_logic_vector(periph_addr_width - 1 downto 0) := (others => '0');
+    -- Dado de escrita do pedido registrado.
+    signal p_wdata_q : word_t                       := (others => '0');
+    -- Habilita de bytes do pedido registrado.
+    signal p_be_q    : std_logic_vector(3 downto 0) := (others => '0');
+    -- O pedido registrado é de leitura.
+    signal p_re_q    : std_logic                    := '0';
+    -- O pedido registrado é de escrita.
+    signal p_we_q    : std_logic                    := '0';
 
     -- O endereço a está entre lo e hi, inclusive.
     function in_range (
@@ -191,7 +206,7 @@ begin
 
     end generate gen_window_check;
 
-    p_index : process (hit) is
+    p_index : process (hit_q) is
 
         -- Índice da janela acertada, zero sem janela acertada.
         variable v_idx : natural range 0 to last_index(periph_count);
@@ -205,7 +220,7 @@ begin
 
         for i in 0 to periph_count - 1 loop
 
-            if hit(i) = '1' then
+            if hit_q(i) = '1' then
                 v_idx := i;
                 v_any := '1';
             end if;
@@ -218,7 +233,7 @@ begin
     end process p_index;
 
     active    <= i_rden or i_wren;
-    is_periph <= '1' when any_hit = '1' and (not strict_periph or in_reg(idx) = '1') else '0';
+    is_periph <= '1' when any_hit = '1' and (not strict_periph or in_reg_q(idx) = '1') else '0';
     is_dec <= '1' when (flash_on_bus and in_range(i_addr, flash_base, flash_last)) or
                          (ram_on_bus and in_range(i_addr, ram_base, ram_last)) else '0';
     is_mem <= i_is_mem when mem_flag else is_dec;
@@ -246,21 +261,23 @@ begin
     o_m_rden    <= i_rden and is_mem;
     o_m_wren    <= i_wren and is_mem;
 
-    o_p_addr    <= i_addr(periph_addr_width + 1 downto 2);
-    o_p_wdata   <= i_wdata;
-    o_p_byteena <= i_byteena;
+    -- O pedido a um periférico sai registrado: a decodificação do endereço termina nos registradores e o periférico
+    -- recebe endereço, dado e pulso no ciclo seguinte (um ciclo a mais por acesso a periférico).
+    o_p_addr    <= p_addr_q;
+    o_p_wdata   <= p_wdata_q;
+    o_p_byteena <= p_be_q;
 
-    pulse <= '1' when st = ST_IDLE and is_periph = '1' and active = '1' else '0';
+    pulse <= '1' when st = ST_SEL and is_periph = '1' else '0';
 
-    p_decode : process (pulse, idx, i_rden, i_wren) is
+    p_decode : process (pulse, idx, p_re_q, p_we_q) is
     begin
 
         o_p_we <= (others => '0');
         o_p_re <= (others => '0');
 
         if pulse = '1' then
-            o_p_we(idx) <= i_wren;
-            o_p_re(idx) <= i_rden;
+            o_p_we(idx) <= p_we_q;
+            o_p_re(idx) <= p_re_q;
         end if;
 
     end process p_decode;
@@ -287,16 +304,28 @@ begin
 
                     when ST_IDLE =>
 
+                        -- o pedido é registrado inteiro a cada ciclo livre; só o estado depende dele
+                        hit_q     <= hit;
+                        in_reg_q  <= in_reg;
+                        p_addr_q  <= i_addr(periph_addr_width + 1 downto 2);
+                        p_wdata_q <= i_wdata;
+                        p_be_q    <= i_byteena;
+                        p_re_q    <= i_rden;
+                        p_we_q    <= i_wren;
                         if is_mem = '0' and active = '1' then
-                            if is_periph = '1' then
-                                pending <= i_p_rdata(XLEN * idx + XLEN - 1 downto XLEN * idx);
-                                err_q   <= '0';
-                            else
-                                pending <= (others => '0');
-                                err_q   <= '1';
-                            end if;
-                            st <= ST_DONE;
+                            st <= ST_SEL;
                         end if;
+
+                    when ST_SEL =>
+
+                        if is_periph = '1' then
+                            pending <= i_p_rdata(XLEN * idx + XLEN - 1 downto XLEN * idx);
+                            err_q   <= '0';
+                        else
+                            pending <= (others => '0');
+                            err_q   <= '1';
+                        end if;
+                        st <= ST_DONE;
 
                     when ST_DONE =>
 
