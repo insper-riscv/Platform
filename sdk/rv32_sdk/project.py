@@ -163,11 +163,11 @@ def validate(platform: dict[str, Any]) -> None:
     if core.get("type") != 32 or str(core.get("base", "")).upper() != "I":
         raise SystemExit("O SDK exige um núcleo RV32I (com ou sem extensões)")
     memory = platform.get("memory", {})
-    if any(
-        len(memory.get(side, [])) != 1 for side in ("instructions", "data")
-    ):
+    # Cada lado é uma lista de memórias, que o Tools confere e o núcleo vê
+    # como uma só faixa (FLASH e RAM).
+    if not all(memory.get(side) for side in ("instructions", "data")):
         raise SystemExit(
-            "O SDK exige uma região de instruções e uma região de dados"
+            "O SDK exige memory.instructions e memory.data no platform.yaml"
         )
     if not {"stdout", "tohost", "fromhost"} <= set(
         platform.get("reserved", {})
