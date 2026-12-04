@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from riscv_tools.mem_validator import parse_mif_words
 from riscv_tools.settings import load_config
 
 from rv32_sdk import drivers, editor
@@ -366,7 +367,43 @@ def build(app: App, emit: str, *, spike: bool = False) -> dict[str, Any]:
     shutil.rmtree(app.work / "build" / output_kind(emit), ignore_errors=True)
     tool(app, "compile", "--emit", emit, "--only", app.name)
     publish(app, emit)
+    if emit == "mif" and not spike:
+        check_first_memory(app, config)
     return config
+
+
+def check_first_memory(app: App, config: dict[str, Any]) -> None:
+    """Recusa o programa de placa que passa da primeira memória.
+
+    Com várias memórias de instrução, o ligador usa a faixa inteira, mas
+    o `riscv-tools` só grava a primeira em execução.
+
+    Parameters
+    ----------
+    app : App
+        O programa, já compilado em `.mif`.
+    config : dict of {str: Any}
+        O config usado. `memory.rom_first_end`, o primeiro byte depois da
+        primeira memória, só existe com mais de uma.
+
+    Raises
+    ------
+    SystemExit
+        Se alguma palavra do programa fica depois da primeira memória.
+    """
+    end = config.get("memory", {}).get("rom_first_end")
+    if app.target != "fpga" or end is None:
+        return
+    words = parse_mif_words(app.work / "build/real" / f"{app.name}.mif")
+    last = max((index for index, word in words.items() if word), default=-1)
+    excess = (last + 1) * 4 - end
+    if excess > 0:
+        raise SystemExit(
+            f"O programa passa {excess} bytes da primeira memória de "
+            f"instruções, que termina em 0x{end:08X}. Só ela é gravada com a "
+            "placa em execução, e o riscv-tools recusa o resto. Diminua o "
+            "programa ou aumente memory.instructions[0].size no platform.yaml"
+        )
 
 
 def output_kind(emit: str) -> str:

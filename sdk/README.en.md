@@ -80,7 +80,9 @@ Generated files that were edited are not overwritten: generation stops and says 
 | `jtag_hardware` | JTAG cable, with several equal boards | detected |
 | `config` | Platform `config.yaml`, without `project.yaml` | the project's |
 
-The core, the map and the board come from `platform.yaml`. The SDK requires an RV32I core, one instruction region, one data region and `reserved.stdout`, `tohost` and `fromhost`.
+The core, the map and the board come from `platform.yaml`. The SDK requires an RV32I core, at least one memory in `memory.instructions` and in `memory.data`, and `reserved.stdout`, `tohost` and `fromhost`.
+
+With several instruction memories, the program is linked in the whole range they cover, but in a board project it has to fit in the first one, the only one written while the board is running. `build` and `fpga` refuse a program that goes past it and say how many bytes are left over. The image stays in `build/real/`.
 
 ## 7. VS Code
 

@@ -20,7 +20,7 @@ from rv32_sdk import (
     run,
     rust_support,
 )
-from rv32_sdk.project import SDK
+from rv32_sdk.project import SDK, validate
 
 
 def project(tmp_path: Path) -> Path:
@@ -213,6 +213,66 @@ def test_stdout_is_read_from_the_reserved_region(tmp_path, monkeypatch):
     run.read_stdout(app, sink)
     assert sink.buffer.getvalue() == b"ola\n!"
     assert reads == [(64, 2), (66, 2)]
+
+
+@pytest.mark.parametrize("count", [1, 2, 3])
+def test_a_platform_takes_several_memories_on_each_side(count):
+    segment = {"type": "emulated", "size": "64K"}
+    validate(
+        {
+            "core": {"type": 32, "base": "I"},
+            "memory": {
+                "instructions": [segment] * count,
+                "data": [segment] * count,
+            },
+            "reserved": {"stdout": {}, "tohost": {}, "fromhost": {}},
+        }
+    )
+
+
+def test_a_platform_needs_both_memory_sides():
+    with pytest.raises(SystemExit, match="memory.data"):
+        validate(
+            {
+                "core": {"type": 32, "base": "I"},
+                "memory": {"instructions": [{}], "data": []},
+            }
+        )
+
+
+def compiled(tmp_path, words, target="fpga"):
+    """Um programa de placa com um `.mif` de `words` palavras."""
+    app = board_app(tmp_path)
+    app.target = target
+    mif = app.work / "build/real/app.mif"
+    mif.parent.mkdir(parents=True)
+    lines = [f"    {i:04X} : {w:08X};" for i, w in enumerate(words)]
+    mif.write_text(
+        "DATA_RADIX=HEX;\nCONTENT BEGIN\n" + "\n".join(lines) + "\nEND;\n"
+    )
+    return app
+
+
+# A primeira memória dos testes termina na palavra 4.
+FIRST = {"memory": {"rom_first_end": 16}}
+
+
+def test_a_program_past_the_first_memory_is_refused(tmp_path):
+    app = compiled(tmp_path, [1, 2, 3, 4, 0, 5])
+    with pytest.raises(SystemExit, match="passa 8 bytes.*0x00000010"):
+        build.check_first_memory(app, FIRST)
+
+
+@pytest.mark.parametrize(
+    ("words", "target", "config"),
+    [
+        ([1, 2, 3, 4, 0, 0], "fpga", FIRST),
+        ([1, 2, 3, 4, 5], "simulation", FIRST),
+        ([1, 2, 3, 4, 5], "fpga", {"memory": {}}),
+    ],
+)
+def test_a_program_the_tools_accepts_passes(tmp_path, words, target, config):
+    build.check_first_memory(compiled(tmp_path, words, target), config)
 
 
 def test_a_board_platform_refuses_to_simulate(tmp_path):
