@@ -80,7 +80,9 @@ Arquivos gerados que foram editados não são sobrescritos: a geração para e a
 | `jtag_hardware` | Cabo JTAG, com várias placas iguais | detectado |
 | `config` | `config.yaml` da plataforma, sem `project.yaml` | o do projeto |
 
-O núcleo, o mapa e a placa vêm do `platform.yaml`. O SDK exige um núcleo RV32I, uma região de instruções, uma de dados e `reserved.stdout`, `tohost` e `fromhost`.
+O núcleo, o mapa e a placa vêm do `platform.yaml`. O SDK exige um núcleo RV32I, ao menos uma memória em `memory.instructions` e em `memory.data` e `reserved.stdout`, `tohost` e `fromhost`.
+
+Com várias memórias de instrução, o programa é ligado na faixa inteira que elas ocupam, mas num projeto de placa ele precisa caber na primeira, a única gravada com a placa em execução. O `build` e o `fpga` recusam um programa que passa dela e dizem quantos bytes sobram. A imagem continua em `build/real/`.
 
 ## 7. VS Code
 
