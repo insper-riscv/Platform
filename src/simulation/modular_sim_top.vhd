@@ -66,6 +66,9 @@ entity modular_sim_top is
         boot_memory_size_bytes : positive                 := BOOT_MEMORY_SIZE_BYTES;
         -- Tamanho do armazenamento da ROM em bytes, uma potência de dois.
         rom_size_bytes         : positive                 := FLASH_STORAGE_BYTES;
+        -- Endereço, em KiB, que a primeira palavra do armazenamento da ROM tem (memory.rom_origin do projeto): a
+        -- imagem e o armazenamento contam dele, e o tamanho do armazenamento não depende do endereço da ROM.
+        rom_storage_origin_kib : natural                  := 0;
         -- Tamanho da RAM em bytes, uma potência de dois.
         ram_size_bytes         : positive                 := RAM_STORAGE_BYTES;
         -- Fim exclusivo, em KiB, da FLASH, que começa logo depois da BOOT_MEMORY.
@@ -221,6 +224,12 @@ architecture behaviour of modular_sim_top is
     signal boot_memory_data : word_t;
     -- Palavra de instrução lida da FLASH interna.
     signal flash_data       : word_t := (others => '0');
+    -- Endereço do chip de FLASH contado da primeira palavra do armazenamento.
+    signal flash_chip_addr   : addr_t;
+    -- Endereço de palavra da busca na FLASH interna, contado do armazenamento.
+    signal flash_if_offset   : std_logic_vector(ADDR_BITS - 3 downto 0);
+    -- Endereço de palavra do dado na FLASH interna, contado do armazenamento.
+    signal flash_data_offset : std_logic_vector(ADDR_BITS - 3 downto 0);
     -- Endereço de palavra da segunda porta da FLASH interna (estágio MEM).
     signal flash_addr2      : std_logic_vector(ADDR_BITS - 3 downto 0);
     -- Habilitação de leitura da segunda porta da FLASH interna ('1' = lê).
@@ -311,6 +320,11 @@ begin
     assert has_dcache = work.config_pkg.HAS_DCACHE
         report "has_dcache difere de HAS_DCACHE do config_pkg"
         severity failure;
+
+    -- Endereços dentro do armazenamento da ROM: o do SoC menos o da primeira palavra dele.
+    flash_chip_addr   <= std_logic_vector(unsigned(fc_addr) - shift_left(to_unsigned(rom_storage_origin_kib, ADDR_BITS), 10));
+    flash_if_offset   <= std_logic_vector(unsigned(if_addr) - shift_left(to_unsigned(rom_storage_origin_kib, ADDR_BITS - 2), 8));
+    flash_data_offset <= std_logic_vector(unsigned(flash_addr2) - shift_left(to_unsigned(rom_storage_origin_kib, ADDR_BITS - 2), 8));
 
     ram_re_gated <= ram_rden and ram_en;
     ram_we_gated <= ram_wren and ram_en;
@@ -457,11 +471,11 @@ begin
                 rom_file => rom_file, size_bytes => rom_size_bytes
             )
             port map (
-                i_addr  => if_addr,
+                i_addr  => flash_if_offset,
                 i_clk   => pll_clk_if,
                 i_re    => if_rden,
                 o_data  => flash_data,
-                i_addr2 => flash_addr2,
+                i_addr2 => flash_data_offset,
                 i_clk2  => pll_clk_idexmem,
                 i_re2   => flash_rden2,
                 o_data2 => flash_data2
@@ -505,7 +519,7 @@ begin
             port map (
                 i_clk      => pll_clk_idexmem,
                 i_rst      => i_rst,
-                i_addr     => fc_addr,
+                i_addr     => flash_chip_addr,
                 i_rden     => fc_rden,
                 i_line     => fc_line,
                 i_advance  => fc_adv,
