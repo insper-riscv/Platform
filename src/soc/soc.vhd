@@ -118,7 +118,8 @@ entity soc is
         -- As memórias de instrução (BOOT_MEMORY, FLASH interna e a cache de instruções) leem o endereço do PC do ciclo
         -- seguinte (o_if_addr_nx do núcleo) na mesma borda do clock do núcleo, no lugar do PC atual numa borda adiantada:
         -- o laço do PC até a cache deixa de depender da fase do clock de busca, que tem de ter a fase do núcleo. A
-        -- instrução do alvo de um desvio, salto ou exceção chega um ciclo depois.
+        -- instrução do alvo de um desvio, salto ou exceção chega um ciclo depois. Sem cache de instruções vale para a
+        -- BOOT_MEMORY e a FLASH interna.
         early_fetch_addr       : boolean                       := false;
         -- A última página de 4 KiB da RAM (bits ADDR_BITS-1:12 em bypass_page) nunca é guardada na cache de dados: ali ficam as
         -- palavras que o hospedeiro compartilha com o programa.
@@ -470,13 +471,19 @@ architecture behaviour of soc is
     -- Fim exclusivo da região da ROM, em KiB, nos endereços que o roteador dos dados vê.
     constant D_ROM_END_KIB  : natural := pick(HAS_DCACHE, FLASH_ALIAS_END_KIB, rom_end_kib);
 
+    -- Primeiro KiB da FLASH, do config_pkg: a FLASH pode começar bem acima da BOOT_MEMORY.
+    constant ROM_FIRST_KIB : natural := to_integer(shift_right(work.config_pkg.FLASH_BASE, 10));
+    -- Fim da FLASH dentro do alias, em KiB: rom_end_kib, limitado ao tamanho do alias para a soma com a base dele caber
+    -- nos 32 bits de endereço com a FLASH num endereço alto.
+    constant ALIAS_SPAN_KIB : natural := pick(rom_end_kib < FLASH_ALIAS_BASE_KIB, rom_end_kib, FLASH_ALIAS_BASE_KIB);
+
     -- Janela, em KiB, que o chip da FLASH atende a partir da base que o roteador dos dados vê: da base da região até o
-    -- fim da FLASH. Com a cache de dados o endereço chega no alias e conserva os 26 bits baixos, então a janela conta
-    -- desde o endereço zero (rom_end_kib); sem ela conta desde a BOOT_MEMORY.
-    constant D_ROM_WINDOW_KIB : natural := pick(HAS_DCACHE, rom_end_kib, rom_end_kib - BOOT_KIB);
+    -- fim da FLASH. Com a cache de dados o endereço chega no alias e conserva os bits baixos, então a janela conta
+    -- desde o começo do alias; sem ela conta desde a BOOT_MEMORY.
+    constant D_ROM_WINDOW_KIB : natural := pick(HAS_DCACHE, ALIAS_SPAN_KIB, rom_end_kib - BOOT_KIB);
     -- Janela, em KiB, que o chip da FLASH atende a partir da base do alias da
     -- cache de instruções.
-    constant I_ROM_WINDOW_KIB : natural := rom_end_kib;
+    constant I_ROM_WINDOW_KIB : natural := ALIAS_SPAN_KIB;
 
     -- Periféricos de instância única que o SoC liga, na ordem em que as asserções os conferem: CLINT, PLIC, chaves,
     -- botões, display, UART via JTAG, UART via pinos e controlador de FLASH.
@@ -1038,7 +1045,7 @@ begin
         severity failure;
     -- A janela do chip da FLASH nos roteadores cobre a FLASH inteira, senão a leitura acima dela devolveria zero.
     assert (not ROM_PORT) or
-        (D_ROM_WINDOW_KIB >= rom_end_kib - BOOT_KIB and I_ROM_WINDOW_KIB >= rom_end_kib - BOOT_KIB)
+        (D_ROM_WINDOW_KIB >= rom_end_kib - ROM_FIRST_KIB and I_ROM_WINDOW_KIB >= rom_end_kib - ROM_FIRST_KIB)
         report "a janela da FLASH dos roteadores não cobre a FLASH inteira"
         severity failure;
 
@@ -1071,14 +1078,15 @@ begin
         report "HAS_DCACHE exige ram_external, a cache de dados só existe do lado do barramento"
         severity failure;
     -- As regiões alcançadas pelas caches ou pela ponte de busca cabem na janela de
-    -- 2**cache_window_bits bytes.
-    assert (not ROM_PORT) or rom_end_kib <= BOOT_KIB + CACHE_WINDOW_KIB
+    -- 2**cache_window_bits bytes. O que conta é o tamanho da região, não o endereço dela: a tag e o alias guardam os
+    -- bits baixos, que não se repetem dentro de uma janela.
+    assert (not ROM_PORT) or rom_end_kib <= ROM_FIRST_KIB + CACHE_WINDOW_KIB
         report "cache_window_bits pequeno demais, "
-               & "a FLASH (rom_end_kib menos a BOOT_MEMORY) não cabe na janela da busca de instruções"
+               & "a FLASH (da base dela a rom_end_kib) não cabe na janela da busca de instruções"
         severity failure;
-    assert (not (ROM_PORT and HAS_DCACHE)) or rom_end_kib <= BOOT_KIB + CACHE_WINDOW_KIB
+    assert (not (ROM_PORT and HAS_DCACHE)) or rom_end_kib <= ROM_FIRST_KIB + CACHE_WINDOW_KIB
         report "cache_window_bits pequeno demais, "
-               & "a FLASH (rom_end_kib menos a BOOT_MEMORY) não cabe na janela da cache de dados"
+               & "a FLASH (da base dela a rom_end_kib) não cabe na janela da cache de dados"
         severity failure;
     assert (not (RAM_PORT and HAS_DCACHE)) or ram_end_kib <= ram_base_kib + CACHE_WINDOW_KIB
         report "cache_window_bits pequeno demais, "
@@ -1104,11 +1112,9 @@ begin
     assert HAS_DCACHE or (not has_dcache_bypass)
         report "has_dcache_bypass exige HAS_DCACHE, a página de desvio só existe na cache de dados"
         severity failure;
-    assert fast_icache_select or (not early_fetch_addr)
+    -- Sem a cache, early_fetch_addr só muda o endereço que a BOOT_MEMORY lê: a ponte de busca segue no PC atual.
+    assert fast_icache_select or (not (has_icache and early_fetch_addr))
         report "early_fetch_addr exige fast_icache_select, a seleção da cache sai do endereço registrado"
-        severity failure;
-    assert has_icache or (not early_fetch_addr)
-        report "early_fetch_addr exige has_icache, a ponte de busca sem cache lê o PC atual"
         severity failure;
     assert has_icache or (not fast_icache_select)
         report "fast_icache_select exige has_icache, "
