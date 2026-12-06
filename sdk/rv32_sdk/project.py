@@ -1,19 +1,23 @@
-"""Lê o `rv32.toml` de um programa e acha a plataforma dele."""
+"""Leia o `rv32.toml` de um programa e ache a plataforma dele."""
 
 import hashlib
 import re
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
-import riscv_tools.new_project  # noqa: F401  (evita o import circular do Tools)
+import riscv_tools.new_project
 import yaml
 from riscv_tools.memory_map.core import load_platform
 from riscv_tools.memory_map.expressions import evaluate
 from riscv_tools.memory_map.march import march_of
 from riscv_tools.project import Manifest, find_manifest
 
+# O `riscv_tools.project` só importa sem ciclo se o `new_project` for o
+# primeiro módulo do Tools carregado; a referência abaixo mantém esse
+# import em uso.
+TOOLS_ENTRY = riscv_tools.new_project.__name__
 LANGUAGES = ("c", "cpp", "rust")
 SDK = Path(__file__).resolve().parents[1]
 # Chaves do SDK do Insper-RISC-V: a plataforma agora vem do projeto.
@@ -70,7 +74,7 @@ class App:
     @property
     def has_m(self) -> bool:
         """Se o núcleo multiplica e divide em hardware."""
-        return self.march.split("_")[0].endswith("m")
+        return self.march.split("_", maxsplit=1)[0].endswith("m")
 
     @property
     def rust_target(self) -> str:
@@ -92,39 +96,133 @@ class App:
         return evaluate(region["size"]) - 8
 
     def flag(self, key: str, default: bool) -> bool:
-        """Lê uma opção booleana do `rv32.toml`."""
+        """Leia uma opção booleana do `rv32.toml`.
+
+        Parameters
+        ----------
+        key : str
+            O nome da opção em `[project]`.
+        default : bool
+            O valor se a opção não existe.
+
+        Returns
+        -------
+        bool
+            O valor da opção.
+
+        Raises
+        ------
+        SystemExit
+            Se a opção não é booleana.
+        """
         value = self.options.get(key, default)
         if not isinstance(value, bool):
             raise SystemExit(f"project.{key} deve ser true ou false")
         return value
 
     def count(self, key: str, default: int) -> int:
-        """Lê uma opção inteira positiva do `rv32.toml`."""
+        """Leia uma opção inteira positiva do `rv32.toml`.
+
+        Parameters
+        ----------
+        key : str
+            O nome da opção em `[project]`.
+        default : int
+            O valor se a opção não existe.
+
+        Returns
+        -------
+        int
+            O valor da opção.
+
+        Raises
+        ------
+        SystemExit
+            Se a opção não é um inteiro positivo.
+        """
         value = self.options.get(key, default)
-        if type(value) is not int or value <= 0:
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
             raise SystemExit(f"project.{key} deve ser um inteiro positivo")
         return value
 
     def paths(self, key: str) -> list[Path]:
-        """Lê uma lista de caminhos relativos ao programa."""
+        """Leia uma lista de caminhos relativos ao programa.
+
+        Parameters
+        ----------
+        key : str
+            O nome da opção em `[project]`.
+
+        Returns
+        -------
+        list of Path
+            Os caminhos absolutos.
+
+        Raises
+        ------
+        SystemExit
+            Se a opção não é uma lista de textos não vazios.
+        """
         value = self.options.get(key, [])
-        if not isinstance(value, list) or any(
-            not isinstance(item, str) or not item.strip() for item in value
+        if not isinstance(value, list):
+            raise SystemExit(f"project.{key} deve ser uma lista de caminhos")
+        items = cast("list[Any]", value)
+        if any(
+            not isinstance(item, str) or not item.strip() for item in items
         ):
             raise SystemExit(f"project.{key} deve ser uma lista de caminhos")
-        return [(self.root / item).resolve() for item in value]
+        return [(self.root / str(item)).resolve() for item in items]
 
 
 def hardware_of(config: Path) -> Path:
-    """Acha o espaço de trabalho que contém um `config.yaml`."""
+    """Ache o espaço de trabalho que contém um `config.yaml`.
+
+    Parameters
+    ----------
+    config : Path
+        O `config.yaml` da plataforma.
+
+    Returns
+    -------
+    Path
+        A pasta `hardware` do projeto.
+
+    Raises
+    ------
+    SystemExit
+        Se o config não está num projeto com a base Platform.
+    """
     for folder in config.parents:
         if (folder / "Platform/paths.yaml").is_file():
             return folder
     raise SystemExit(f"{config} não está num projeto com a base Platform")
 
 
+def _checked_config(config: Path) -> Path:
+    """Confira que o `config.yaml` da plataforma existe.
+
+    Parameters
+    ----------
+    config : Path
+        O `config.yaml`.
+
+    Returns
+    -------
+    Path
+        O mesmo caminho.
+
+    Raises
+    ------
+    SystemExit
+        Se o arquivo não existe.
+    """
+    if not config.is_file():
+        raise SystemExit(f"Falta o config.yaml da plataforma: {config}")
+    return config
+
+
 def locate(start: Path, explicit: str | None) -> tuple[Path, Manifest | None]:
-    """Acha o `config.yaml` da plataforma de um programa.
+    """Ache o `config.yaml` da plataforma de um programa.
 
     Parameters
     ----------
@@ -138,6 +236,11 @@ def locate(start: Path, explicit: str | None) -> tuple[Path, Manifest | None]:
     -------
     tuple of (Path, Manifest or None)
         O `config.yaml` e o manifesto do projeto, se houver.
+
+    Raises
+    ------
+    SystemExit
+        Se não há projeto nem `project.config`, ou o config não existe.
     """
     try:
         folder, manifest = find_manifest(start)
@@ -147,24 +250,33 @@ def locate(start: Path, explicit: str | None) -> tuple[Path, Manifest | None]:
                 f"{error}. O programa precisa ficar dentro de um projeto do "
                 "riscv-tools, ou indicar project.config no rv32.toml."
             ) from error
-        folder, manifest = None, None
+        return _checked_config((start / explicit).resolve()), None
     if explicit is not None:
         config = (start / explicit).resolve()
     else:
         config = manifest.repo_path(folder) / manifest.config_path()
-    if not config.is_file():
-        raise SystemExit(f"Falta o config.yaml da plataforma: {config}")
-    return config, manifest
+    return _checked_config(config), manifest
 
 
 def validate(platform: dict[str, Any]) -> None:
-    """Confere o que o runtime em C e em Rust exige da plataforma."""
+    """Confira o que o runtime em C e em Rust exige da plataforma.
+
+    Parameters
+    ----------
+    platform : dict of {str: Any}
+        O `platform.yaml` lido.
+
+    Raises
+    ------
+    SystemExit
+        Se a plataforma não atende ao SDK.
+    """
     core = platform.get("core", {})
     if core.get("type") != 32 or str(core.get("base", "")).upper() != "I":
         raise SystemExit("O SDK exige um núcleo RV32I (com ou sem extensões)")
     memory = platform.get("memory", {})
-    # Cada lado é uma lista de memórias, que o Tools confere e o núcleo vê
-    # como uma só faixa (FLASH e RAM).
+    # Cada lado é uma lista de memórias, que o Tools confere e o núcleo
+    # vê como uma só faixa (FLASH e RAM).
     if not all(memory.get(side) for side in ("instructions", "data")):
         raise SystemExit(
             "O SDK exige memory.instructions e memory.data no platform.yaml"
@@ -175,13 +287,27 @@ def validate(platform: dict[str, Any]) -> None:
         raise SystemExit("O SDK exige reserved.stdout, tohost e fromhost")
 
 
-def load(root: Path) -> App:
-    """Lê o programa de uma pasta."""
-    root = root.expanduser().resolve()
-    path = root / "rv32.toml"
-    if not path.is_file():
-        raise SystemExit(f"Falta {path}; crie o programa com rv32-new")
-    options = tomllib.loads(path.read_text(encoding="utf-8")).get("project")
+def _read_options(path: Path) -> dict[str, Any]:
+    """Leia e confira a tabela `[project]` do `rv32.toml`.
+
+    Parameters
+    ----------
+    path : Path
+        O `rv32.toml`.
+
+    Returns
+    -------
+    dict of {str: Any}
+        As opções do programa.
+
+    Raises
+    ------
+    SystemExit
+        Se a tabela, a linguagem, o nome ou as chaves são inválidos.
+    """
+    options: dict[str, Any] | None = tomllib.loads(
+        path.read_text(encoding="utf-8")
+    ).get("project")
     if not isinstance(options, dict):
         raise SystemExit(f"{path} precisa da tabela [project]")
     if options.get("language") not in LANGUAGES:
@@ -197,14 +323,43 @@ def load(root: Path) -> App:
     name = str(options.get("name", "app"))
     if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
         raise SystemExit("project.name só aceita letras, dígitos, - e _")
+    return options
+
+
+def load(root: Path) -> App:
+    """Leia o programa de uma pasta.
+
+    Parameters
+    ----------
+    root : Path
+        A pasta do programa, com o `rv32.toml`.
+
+    Returns
+    -------
+    App
+        O programa e a plataforma dele.
+
+    Raises
+    ------
+    SystemExit
+        Se o `rv32.toml` ou a plataforma são inválidos.
+    """
+    root = root.expanduser().resolve()
+    path = root / "rv32.toml"
+    if not path.is_file():
+        raise SystemExit(f"Falta {path}; crie o programa com rv32-new")
+    options = _read_options(path)
     config, manifest = locate(root, options.get("config"))
     hardware = hardware_of(config)
-    declared = yaml.safe_load(config.read_text(encoding="utf-8")) or {}
+    declared: dict[str, Any] = (
+        yaml.safe_load(config.read_text(encoding="utf-8")) or {}
+    )
     if "memory_map" not in declared:
         raise SystemExit(f"{config} não aponta um platform.yaml")
     platform_file = (config.parent / declared["memory_map"]).resolve()
     platform = load_platform(platform_file)
-    # A forma normalizada reorganiza a memória: a conferência lê o arquivo.
+    # A forma normalizada reorganiza a memória: a conferência lê o
+    # arquivo.
     validate(yaml.safe_load(platform_file.read_text(encoding="utf-8")))
     return App(
         root, options, hardware, config, platform_file, platform, manifest

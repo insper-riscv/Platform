@@ -26,21 +26,49 @@ CXX_SUFFIXES = (".cpp", ".cc")
 STDOUT_LINE = "static constexpr uint32_t STDOUT_SIZE = 1024u;"
 
 
-def run(command: list[str], cwd: Path, env: dict | None = None) -> None:
-    """Mostra e roda um comando, parando se ele falha."""
+def run(
+    command: list[str], cwd: Path, env: dict[str, str] | None = None
+) -> None:
+    """Mostre e rode um comando, parando se ele falha.
+
+    Parameters
+    ----------
+    command : list of str
+        O comando e os argumentos.
+    cwd : Path
+        A pasta em que o comando roda.
+    env : dict of {str: str}, optional
+        O ambiente do comando, por padrão o do processo.
+    """
     print("+", " ".join(command), flush=True)
     subprocess.run(command, cwd=cwd, env=env, check=True)
 
 
 def write_if_changed(path: Path, text: str) -> None:
-    """Grava um arquivo só quando o conteúdo muda."""
+    """Grave um arquivo só quando o conteúdo muda.
+
+    Parameters
+    ----------
+    path : Path
+        O arquivo.
+    text : str
+        O conteúdo novo.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     if not path.exists() or path.read_text(encoding="utf-8") != text:
         path.write_text(text, encoding="utf-8")
 
 
 def tool(app: App, *arguments: str) -> None:
-    """Roda o `riscv-tools` com o config do programa."""
+    """Rode o `riscv-tools` com o config do programa.
+
+    Parameters
+    ----------
+    app : App
+        O programa.
+    *arguments : str
+        Os argumentos do `riscv-tools`.
+    """
     run(
         [
             "riscv-tools",
@@ -55,14 +83,43 @@ def tool(app: App, *arguments: str) -> None:
 
 
 def prepare_drivers(app: App) -> dict[str, Any]:
-    """Gera os drivers, quando o programa os pede."""
+    """Gere os drivers, quando o programa os pede.
+
+    Parameters
+    ----------
+    app : App
+        O programa.
+
+    Returns
+    -------
+    dict of {str: Any}
+        O que os drivers geraram, ou listas vazias sem drivers.
+    """
     if app.flag("generate_drivers", True):
         return drivers.generate(app)
     return {"include_dirs": [], "sources": [], "drivers": []}
 
 
 def include_dirs(app: App, generated: dict[str, Any]) -> list[Path]:
-    """Pastas de cabeçalhos do programa e dos drivers."""
+    """Devolva as pastas de cabeçalhos do programa e dos drivers.
+
+    Parameters
+    ----------
+    app : App
+        O programa.
+    generated : dict of {str: Any}
+        O que os drivers geraram.
+
+    Returns
+    -------
+    list of Path
+        As pastas, na ordem de busca.
+
+    Raises
+    ------
+    SystemExit
+        Se uma pasta declarada não existe.
+    """
     listed = app.paths("include_dirs")
     for folder in listed:
         if not folder.is_dir():
@@ -74,7 +131,23 @@ def include_dirs(app: App, generated: dict[str, Any]) -> list[Path]:
 
 
 def main_source(app: App) -> Path:
-    """O fonte principal de um programa em C ou C++."""
+    """Devolva o fonte principal de um programa em C ou C++.
+
+    Parameters
+    ----------
+    app : App
+        O programa.
+
+    Returns
+    -------
+    Path
+        O caminho do fonte.
+
+    Raises
+    ------
+    SystemExit
+        Se o fonte não existe.
+    """
     default = "src/main.cpp" if app.language == "cpp" else "src/main.c"
     source = (app.root / str(app.options.get("source", default))).resolve()
     if not source.is_file():
@@ -83,7 +156,20 @@ def main_source(app: App) -> Path:
 
 
 def write_wrapper(app: App, sources: list[Path]) -> None:
-    """Escreve o `src.c` ou `src.cpp` que o `riscv-tools` compila."""
+    """Escreva o `src.c` ou `src.cpp` que o `riscv-tools` compila.
+
+    Parameters
+    ----------
+    app : App
+        O programa.
+    sources : list of Path
+        Os fontes que o arquivo inclui.
+
+    Raises
+    ------
+    SystemExit
+        Se o nome de um fonte tem aspas ou quebra de linha.
+    """
     folder = app.work / "c" / app.name
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
@@ -105,11 +191,29 @@ def write_wrapper(app: App, sources: list[Path]) -> None:
 
 
 def runtime_sources(app: App, listed: list[str]) -> list[str]:
-    """Ajusta o `stdio.c` ao tamanho do `stdout` da plataforma."""
+    """Ajuste o `stdio.c` ao tamanho do `stdout` da plataforma.
+
+    Parameters
+    ----------
+    app : App
+        O programa.
+    listed : list of str
+        Os fontes do runtime.
+
+    Returns
+    -------
+    list of str
+        Os mesmos fontes, com o `stdio.c` trocado pela cópia ajustada.
+
+    Raises
+    ------
+    SystemExit
+        Se o `stdout` não cabe ou o `stdio.c` não traz o tamanho.
+    """
     capacity = app.stdout_capacity
     if capacity <= 0:
         raise SystemExit("reserved.stdout precisa de mais de 8 bytes")
-    result = []
+    result: list[str] = []
     for item in listed:
         if Path(item).name == "stdio.c" and capacity != 1024:
             text = (app.hardware / item).read_text(encoding="utf-8")
@@ -125,7 +229,7 @@ def runtime_sources(app: App, listed: list[str]) -> list[str]:
 
 
 def cxx_specs(app: App, specs: str) -> tuple[str, str]:
-    """Gera specs com C++ e o `syscalls.c`, sem tocar a plataforma.
+    """Gere specs com C++ e o `syscalls.c`, sem tocar a plataforma.
 
     Parameters
     ----------
@@ -138,12 +242,17 @@ def cxx_specs(app: App, specs: str) -> tuple[str, str]:
     -------
     tuple of (str, str)
         O specs com C++ e o `syscalls.c`, na pasta de trabalho.
+
+    Raises
+    ------
+    SystemExit
+        Se o `platform.yaml` não gera o specs pedido.
     """
     data = yaml.safe_load(app.platform_file.read_text(encoding="utf-8"))
     generate = data.get("generate", {})
     out = app.work / "cxx"
     entries = [generate.get("specs"), *generate.get("bank_specs", [])]
-    wanted = {}
+    wanted: dict[str, dict[str, Any]] = {}
     for entry in filter(None, entries):
         name = Path(entry["path"]).name
         wanted[name] = {**entry, "path": str(out / name), "cxx": True}
@@ -167,15 +276,27 @@ def cxx_specs(app: App, specs: str) -> tuple[str, str]:
         ["riscv-tools", "generate-memory-map", "--platform", str(private)],
         app.hardware,
     )
-    return chosen["path"], str(out / "syscalls.c")
+    return str(chosen["path"]), str(out / "syscalls.c")
 
 
 def section_specs(app: App, specs: str) -> str:
-    """Estende o specs para o ligador descartar o código não usado.
+    """Estenda o specs para o ligador descartar o código não usado.
 
-    O Tools compila todos os drivers juntos com o programa; com uma seção
-    por função, o `--gc-sections` do ligador tira os que ele não chama, o
-    que importa nas placas com bancos de FLASH pequenos.
+    O Tools compila todos os drivers juntos com o programa; com uma
+    seção por função, o `--gc-sections` do ligador tira os que ele não
+    chama, o que importa nas placas com bancos de FLASH pequenos.
+
+    Parameters
+    ----------
+    app : App
+        O programa.
+    specs : str
+        O specs da plataforma.
+
+    Returns
+    -------
+    str
+        O caminho do specs estendido.
     """
     flags = "-ffunction-sections -fdata-sections"
     lines = [f"%include <{(app.hardware / specs).resolve()}>", ""]
@@ -200,7 +321,7 @@ def section_specs(app: App, specs: str) -> str:
 
 
 def write_config(app: App, extra: list[Path]) -> dict[str, Any]:
-    """Escreve o `config.yaml` do programa e devolve o config completo.
+    """Escreva o `config.yaml` do programa e devolva o config completo.
 
     Parameters
     ----------
@@ -208,6 +329,11 @@ def write_config(app: App, extra: list[Path]) -> dict[str, Any]:
         O programa.
     extra : list of Path
         Fontes e bibliotecas ligadas junto do runtime.
+
+    Returns
+    -------
+    dict of {str: Any}
+        O config completo, já carregado.
     """
     work = app.work
     work.mkdir(parents=True, exist_ok=True)
@@ -246,8 +372,21 @@ def write_config(app: App, extra: list[Path]) -> dict[str, Any]:
 
 
 def rust_flags(generated: dict[str, Any], spike: bool) -> str:
-    """Os `cfg` que dizem ao programa em Rust o que a plataforma tem."""
-    flags = []
+    """Monte os `cfg` que dizem ao Rust o que a plataforma tem.
+
+    Parameters
+    ----------
+    generated : dict of {str: Any}
+        O que os drivers geraram.
+    spike : bool
+        Se o programa roda no Spike.
+
+    Returns
+    -------
+    str
+        As opções para o `RUSTFLAGS`.
+    """
+    flags: list[str] = []
     for name in drivers.driver_names(generated["hardware"]):
         flags.append(f"--check-cfg=cfg(rv32_has_{name.lower()})")
     flags.append("--check-cfg=cfg(rv32_spike)")
@@ -260,7 +399,29 @@ def rust_flags(generated: dict[str, Any], spike: bool) -> str:
 
 
 def cargo_library(app: App, generated: dict[str, Any], spike: bool) -> Path:
-    """Compila o programa em Rust numa biblioteca estática."""
+    """Compile o programa em Rust numa biblioteca estática.
+
+    Parameters
+    ----------
+    app : App
+        O programa.
+    generated : dict of {str: Any}
+        O que os drivers geraram.
+    spike : bool
+        Se o programa roda no Spike, sem os periféricos.
+
+    Returns
+    -------
+    Path
+        A biblioteca estática (`.a`) que o Cargo gerou.
+
+    Raises
+    ------
+    SystemExit
+        Se faltam o `cargo`, o manifesto ou a biblioteca estática.
+    subprocess.CalledProcessError
+        Se o Cargo falha.
+    """
     if shutil.which("cargo") is None:
         raise SystemExit(
             "cargo não encontrado. Use o Dev Container do programa ou "
@@ -272,16 +433,6 @@ def cargo_library(app: App, generated: dict[str, Any], spike: bool) -> Path:
     if not manifest.is_file():
         raise SystemExit(f"Manifesto do Rust inexistente: {manifest}")
     target_dir = app.root / "build" / ("cargo-spike" if spike else "cargo")
-    env = dict(os.environ)
-    env["RUSTFLAGS"] = " ".join(
-        filter(
-            None,
-            [env.get("RUSTFLAGS", ""), rust_flags(generated, spike)],
-        )
-    )
-    # O índice de grupo de cada bloco de GPIO, para option_env!().
-    for name, index in generated.get("gpio_groups", {}).items():
-        env[f"RV32_GPIO_GROUP_{name}"] = str(index)
     command = [
         "cargo",
         "build",
@@ -295,11 +446,93 @@ def cargo_library(app: App, generated: dict[str, Any], spike: bool) -> Path:
         "--message-format=json-render-diagnostics",
     ]
     print("+", " ".join(command), flush=True)
+    library = _run_cargo(app, command, _cargo_env(generated, spike))
+    if library is None:
+        raise SystemExit(
+            'O Cargo.toml precisa de [lib] com crate-type = ["staticlib"]'
+        )
+    return library
+
+
+def _cargo_env(generated: dict[str, Any], spike: bool) -> dict[str, str]:
+    """Monte o ambiente do Cargo, com o `RUSTFLAGS` do programa.
+
+    Parameters
+    ----------
+    generated : dict of {str: Any}
+        O que os drivers geraram.
+    spike : bool
+        Se o programa roda no Spike.
+
+    Returns
+    -------
+    dict of {str: str}
+        O ambiente do processo mais `RUSTFLAGS` e os grupos de GPIO.
+    """
+    env = dict(os.environ)
+    env["RUSTFLAGS"] = " ".join(
+        filter(
+            None,
+            [env.get("RUSTFLAGS", ""), rust_flags(generated, spike)],
+        )
+    )
+    # O índice de grupo de cada bloco de GPIO, para option_env!().
+    for name, index in generated.get("gpio_groups", {}).items():
+        env[f"RV32_GPIO_GROUP_{name}"] = str(index)
+    return env
+
+
+def _staticlib_of(message: dict[str, Any]) -> Path | None:
+    """Ache a biblioteca estática numa mensagem de artefato do Cargo.
+
+    Parameters
+    ----------
+    message : dict of {str: Any}
+        A mensagem JSON do Cargo.
+
+    Returns
+    -------
+    Path or None
+        O `.a` do artefato, ou None se a mensagem não traz uma.
+    """
+    if message.get("reason") != "compiler-artifact":
+        return None
+    if "staticlib" not in message["target"]["kind"]:
+        return None
+    return next(
+        Path(name) for name in message["filenames"] if name.endswith(".a")
+    )
+
+
+def _run_cargo(
+    app: App, command: list[str], env: dict[str, str]
+) -> Path | None:
+    """Rode o Cargo, mostre o que ele diz e ache a biblioteca estática.
+
+    Parameters
+    ----------
+    app : App
+        O programa.
+    command : list of str
+        O comando do Cargo.
+    env : dict of {str: str}
+        O ambiente do Cargo.
+
+    Returns
+    -------
+    Path or None
+        A biblioteca estática, ou None se o Cargo não gerou nenhuma.
+
+    Raises
+    ------
+    subprocess.CalledProcessError
+        Se o Cargo falha.
+    """
     library = None
     with subprocess.Popen(
         command, cwd=app.root, env=env, stdout=subprocess.PIPE, text=True
     ) as process:
-        for line in process.stdout:
+        for line in process.stdout or ():
             try:
                 message = json.loads(line)
             except json.JSONDecodeError:
@@ -308,25 +541,14 @@ def cargo_library(app: App, generated: dict[str, Any], spike: bool) -> Path:
             rendered = message.get("message", {}).get("rendered")
             if rendered:
                 print(rendered, end="", file=sys.stderr)
-            if message.get("reason") != "compiler-artifact":
-                continue
-            if "staticlib" in message["target"]["kind"]:
-                library = next(
-                    Path(name)
-                    for name in message["filenames"]
-                    if name.endswith(".a")
-                )
+            library = _staticlib_of(message) or library
     if process.returncode:
         raise subprocess.CalledProcessError(process.returncode, command)
-    if library is None:
-        raise SystemExit(
-            'O Cargo.toml precisa de [lib] com crate-type = ["staticlib"]'
-        )
     return library
 
 
 def build(app: App, emit: str, *, spike: bool = False) -> dict[str, Any]:
-    """Compila o programa em `.mif` ou `.hex`.
+    """Compile o programa em `.mif` ou `.hex`.
 
     Parameters
     ----------
@@ -335,7 +557,8 @@ def build(app: App, emit: str, *, spike: bool = False) -> dict[str, Any]:
     emit : str
         `mif` (placa, Spike e ASIC) ou `hex` (simulação).
     spike : bool
-        Compila o Rust sem o acesso aos periféricos, que o Spike não tem.
+        Compila o Rust sem o acesso aos periféricos, que o Spike não
+        tem.
 
     Returns
     -------
@@ -351,8 +574,8 @@ def build(app: App, emit: str, *, spike: bool = False) -> dict[str, Any]:
     else:
         sources = [main_source(app)]
         if app.language == "cpp":
-            # O Tools compila as fontes extras como C: as de C++ entram na
-            # mesma unidade do fonte principal.
+            # O Tools compila as fontes extras como C: as de C++ entram
+            # na mesma unidade do fonte principal.
             sources += [p for p in extra if p.suffix in CXX_SUFFIXES]
             extra = [p for p in extra if p.suffix not in CXX_SUFFIXES]
         extra += [app.root / item for item in generated["sources"]]
@@ -373,18 +596,18 @@ def build(app: App, emit: str, *, spike: bool = False) -> dict[str, Any]:
 
 
 def check_first_memory(app: App, config: dict[str, Any]) -> None:
-    """Recusa o programa de placa que passa da primeira memória.
+    """Recuse o programa de placa que passa da primeira memória.
 
-    Com várias memórias de instrução, o ligador usa a faixa inteira, mas
-    o `riscv-tools` só grava a primeira em execução.
+    Com várias memórias de instrução, o ligador usa a faixa inteira,
+    mas o `riscv-tools` só grava a primeira em execução.
 
     Parameters
     ----------
     app : App
         O programa, já compilado em `.mif`.
     config : dict of {str: Any}
-        O config usado. `memory.rom_first_end`, o primeiro byte depois da
-        primeira memória, só existe com mais de uma.
+        O config usado. `memory.rom_first_end`, o primeiro byte depois
+        da primeira memória, só existe com mais de uma.
 
     Raises
     ------
@@ -407,12 +630,31 @@ def check_first_memory(app: App, config: dict[str, Any]) -> None:
 
 
 def output_kind(emit: str) -> str:
-    """A pasta em que o Tools grava cada formato."""
+    """Devolva a pasta em que o Tools grava cada formato.
+
+    Parameters
+    ----------
+    emit : str
+        `mif` ou `hex`.
+
+    Returns
+    -------
+    str
+        `real` para `mif` e `sim` para `hex`.
+    """
     return "real" if emit == "mif" else "sim"
 
 
 def publish(app: App, emit: str) -> None:
-    """Copia as imagens para a pasta `build/` do programa."""
+    """Publique as imagens na pasta `build/` do programa.
+
+    Parameters
+    ----------
+    app : App
+        O programa.
+    emit : str
+        `mif` ou `hex`.
+    """
     source = app.work / "build" / output_kind(emit)
     target = app.root / "build" / output_kind(emit)
     target.mkdir(parents=True, exist_ok=True)

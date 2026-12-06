@@ -7,12 +7,39 @@ from typing import Any
 
 
 def toml_value(value: Any) -> str:
-    """Escreve um valor simples em TOML."""
+    """Escreva um valor simples em TOML.
+
+    Parameters
+    ----------
+    value : Any
+        O valor, serializável em JSON.
+
+    Returns
+    -------
+    str
+        O valor em TOML.
+    """
     return json.dumps(value)
 
 
 def project_folder(folder: Path) -> Path:
-    """A pasta do projeto: a do `project.yaml`, ou a que tem a base."""
+    """Ache a pasta do projeto: a do `project.yaml` ou a da base.
+
+    Parameters
+    ----------
+    folder : Path
+        Uma pasta dentro do projeto.
+
+    Returns
+    -------
+    Path
+        A pasta do projeto.
+
+    Raises
+    ------
+    SystemExit
+        Se a pasta não está dentro de um projeto do riscv-tools.
+    """
     for parent in (folder, *folder.parents):
         if (parent / "project.yaml").is_file():
             return parent
@@ -26,12 +53,25 @@ def project_folder(folder: Path) -> Path:
 
 
 def relative(target: Path, start: Path) -> str:
-    """Caminho relativo com barras, como o Compose o espera."""
+    """Devolva o caminho relativo com barras, como o Compose o espera.
+
+    Parameters
+    ----------
+    target : Path
+        O destino.
+    start : Path
+        A pasta de partida.
+
+    Returns
+    -------
+    str
+        O caminho de `start` até `target`.
+    """
     return Path(os.path.relpath(target, start)).as_posix()
 
 
 def common_files(sdk: Path, folder: Path, app: Any = None) -> dict[str, bytes]:
-    """Os arquivos de `common/` ajustados para um programa em `folder`.
+    """Leia os arquivos de `common/` ajustados a um programa.
 
     Parameters
     ----------
