@@ -1,5 +1,6 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Gera de novo os drivers do programa: rv32-drivers --project <pasta>.
 set -euo pipefail
-_script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-exec "${_script_dir}/rv32-project" "$@" drivers
+
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+exec "${script_dir}/rv32-project" "$@" drivers
