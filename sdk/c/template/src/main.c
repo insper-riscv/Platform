@@ -1,12 +1,12 @@
-#include "rv32_drivers.h"
-
 #include <stdint.h>
 #include <stdio.h>
 
+#include "rv32_drivers.h"
+
 /* O Spike não tem os periféricos; o SDK define RV32_SPIKE nele. */
 #if defined(RV32_HAS_DISPLAY) && !defined(RV32_SPIKE)
-static int show(uint32_t value)
-{
+/* Escreve o valor no display e confere a leitura; devolve 0 se passou. */
+static int Show(uint32_t value) {
     rv32_display_t display = rv32_display_platform_new();
 
     if (!rv32_display_valid(display)) {
@@ -24,8 +24,8 @@ static int show(uint32_t value)
 #endif
 
 #if defined(RV32_HAS_TIMER) && !defined(RV32_SPIKE)
-static int count(void)
-{
+/* Confere que o TIMER conta depois de iniciado; devolve 0 se passou. */
+static int Count(void) {
     rv32_timer_t timer = rv32_timer_platform_new();
 
     if (!rv32_timer_valid(timer) || !rv32_timer_set_divider(timer, 1)) {
@@ -50,8 +50,8 @@ static int count(void)
 }
 #endif
 
-int main(void)
-{
+/* Soma 1 a 4 e, fora do Spike, confere o display e o TIMER. */
+int main(void) {
     uint32_t sum = 0;
 
     for (uint32_t value = 1; value <= 4; ++value) {
@@ -64,12 +64,12 @@ int main(void)
 
 #if defined(RV32_HAS_DISPLAY) && !defined(RV32_SPIKE)
     if (status == 0) {
-        status = show(sum);
+        status = Show(sum);
     }
 #endif
 #if defined(RV32_HAS_TIMER) && !defined(RV32_SPIKE)
     if (status == 0) {
-        status = count();
+        status = Count();
     }
 #endif
 

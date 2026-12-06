@@ -1,9 +1,9 @@
-#include "rv32_drivers.h"
-
 #include <stdio.h>
 
-static bool test_timer(void)
-{
+#include "rv32_drivers.h"
+
+/* Confere o TIMER: conta até o topo, levanta o estouro e para. */
+static bool TestTimer(void) {
     rv32_timer_t timer = rv32_timer_platform_new();
 
     if (!rv32_timer_valid(timer) || !rv32_timer_set_divider(timer, 1)) {
@@ -33,8 +33,8 @@ static bool test_timer(void)
 
 #if RV32_CPU_HAS_INTERRUPTS
 
-static bool test_clint(void)
-{
+/* Confere o CLINT: a interrupção de software e o avanço do relógio. */
+static bool TestClint(void) {
     rv32_clint_t clint = rv32_clint_platform_new();
     uint64_t before = rv32_clint_time(clint);
 
@@ -47,18 +47,20 @@ static bool test_clint(void)
 
     rv32_clint_software_irq(clint, false);
 
-    return !rv32_clint_software_irq_pending(clint) && rv32_clint_time(clint) > before;
+    return !rv32_clint_software_irq_pending(clint) &&
+           rv32_clint_time(clint) > before;
 }
 
 #ifdef RV32_GPIO_SWITCHES_IRQ
-static bool test_plic_gpio(void)
-{
-    /* Six source lines and three priority bits in modular_sim_top. */
+/* Confere o PLIC com a interrupção das chaves do GPIO. */
+static bool TestPlicGpio(void) {
+    /* Seis linhas de fonte e três bits de prioridade no modular_sim_top. */
     rv32_plic_t plic = rv32_plic_platform_new();
     rv32_gpio_t gpio = rv32_gpio_platform_new(RV32_GPIO_SWITCHES_INSTANCE);
     size_t source = RV32_GPIO_SWITCHES_IRQ;
 
-    if (!rv32_plic_set_priority(plic, source, 7) || !rv32_plic_set_threshold(plic, 0) ||
+    if (!rv32_plic_set_priority(plic, source, 7) ||
+        !rv32_plic_set_threshold(plic, 0) ||
         !rv32_plic_enable(plic, source, true) ||
         !rv32_gpio_pin_direction(gpio, 0, RV32_GPIO_OUTPUT_PIN) ||
         !rv32_gpio_pin_write(gpio, 0, true) ||
@@ -82,16 +84,17 @@ static bool test_plic_gpio(void)
     (void)rv32_gpio_pin_irq_configure(gpio, 0, RV32_GPIO_IRQ_DISABLED);
     (void)rv32_gpio_irq_read_clear(gpio);
 
-    if (!rv32_plic_complete(plic, source) || !rv32_plic_enable(plic, source, false)) {
+    if (!rv32_plic_complete(plic, source) ||
+        !rv32_plic_enable(plic, source, false)) {
         return false;
     }
 
     return rv32_plic_claim(plic) == 0;
 }
 #else
-/* O platform.yaml não lista a linha das chaves no PLIC. */
-static bool test_plic_gpio(void)
-{
+/* O platform.yaml não lista a linha das chaves no PLIC; confere só o limiar e
+ * a reivindicação vazia. */
+static bool TestPlicGpio(void) {
     rv32_plic_t plic = rv32_plic_platform_new();
 
     return rv32_plic_set_threshold(plic, 0) && rv32_plic_claim(plic) == 0;
@@ -100,8 +103,8 @@ static bool test_plic_gpio(void)
 
 #endif
 
-static bool test_uart_display(void)
-{
+/* Confere as duas UARTs e o display de sete segmentos. */
+static bool TestUartDisplay(void) {
     rv32_uart_t serial = rv32_uart_platform_new(RV32_UART_SERIAL_INSTANCE);
     rv32_uart_t jtag = rv32_uart_platform_new(RV32_UART_JTAG_INSTANCE);
     rv32_display_t display = rv32_display_platform_new();
@@ -110,9 +113,9 @@ static bool test_uart_display(void)
 
     bool has_serial = rv32_uart_valid(serial);
 
-    if (has_serial && (!rv32_uart_tx_idle(serial) ||
-                       rv32_uart_try_read(serial, &byte) ||
-                       !rv32_uart_try_write(serial, 'S'))) {
+    if (has_serial &&
+        (!rv32_uart_tx_idle(serial) || rv32_uart_try_read(serial, &byte) ||
+         !rv32_uart_try_write(serial, 'S'))) {
         return false;
     }
 
@@ -134,24 +137,24 @@ static bool test_uart_display(void)
     return digit == 10 && rv32_display_read(display) == 0x00a00003;
 }
 
-int main(void)
-{
-    if (!test_timer()) {
+/* Roda as conferências e devolve 0 quando todas passam. */
+int main(void) {
+    if (!TestTimer()) {
         return 1;
     }
 
 #if RV32_CPU_HAS_INTERRUPTS
-    if (!test_clint()) {
+    if (!TestClint()) {
         return 2;
     }
 
-    if (!test_plic_gpio()) {
+    if (!TestPlicGpio()) {
         return 3;
     }
 
 #endif
 
-    if (!test_uart_display()) {
+    if (!TestUartDisplay()) {
         return 4;
     }
 

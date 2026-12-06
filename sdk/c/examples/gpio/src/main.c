@@ -1,10 +1,10 @@
-#include "rv32_drivers.h"
-
 #include <stdio.h>
 
-/* Poll budgets bound attempts; they are not calibrated time delays. */
-static bool wait_pin(rv32_gpio_t gpio, size_t pin, bool expected)
-{
+#include "rv32_drivers.h"
+
+/* Espera o pino chegar ao valor esperado. O orçamento de leituras limita as
+ * tentativas e não é um atraso calibrado em tempo. */
+static bool WaitPin(rv32_gpio_t gpio, size_t pin, bool expected) {
     for (size_t attempt = 0; attempt < 2048; ++attempt) {
         bool value = false;
 
@@ -20,8 +20,9 @@ static bool wait_pin(rv32_gpio_t gpio, size_t pin, bool expected)
     return false;
 }
 
-static bool wait_irq(rv32_gpio_t gpio, size_t pin)
-{
+/* Espera o evento de interrupção do pino, dentro do mesmo orçamento de
+ * leituras. */
+static bool WaitIrq(rv32_gpio_t gpio, size_t pin) {
     for (size_t attempt = 0; attempt < 2048; ++attempt) {
         uint32_t events = rv32_gpio_irq_read_clear(gpio);
 
@@ -33,9 +34,10 @@ static bool wait_irq(rv32_gpio_t gpio, size_t pin)
     return false;
 }
 
-int main(void)
-{
-    /* These widths match the modular simulation top, not its MMIO slot size. */
+/* Percorre as chaves e as teclas: direção, escrita, leitura e interrupções. */
+int main(void) {
+    /* Estas larguras são as do topo de simulação modular, não o tamanho do
+     * espaço de MMIO. */
     rv32_gpio_t gpio = rv32_gpio_platform_new(RV32_GPIO_SWITCHES_INSTANCE);
     rv32_gpio_t keys = rv32_gpio_platform_new(RV32_GPIO_KEYS_INSTANCE);
 
@@ -44,19 +46,19 @@ int main(void)
     }
 
     if (!rv32_gpio_pin_direction(gpio, 0, RV32_GPIO_OUTPUT_PIN) ||
-        !rv32_gpio_pin_write(gpio, 0, false) || !wait_pin(gpio, 0, false)) {
+        !rv32_gpio_pin_write(gpio, 0, false) || !WaitPin(gpio, 0, false)) {
         return 2;
     }
 
-    if (!rv32_gpio_pin_write(gpio, 0, true) || !wait_pin(gpio, 0, true)) {
+    if (!rv32_gpio_pin_write(gpio, 0, true) || !WaitPin(gpio, 0, true)) {
         return 3;
     }
 
-    if (!rv32_gpio_pin_write(gpio, 0, false) || !wait_pin(gpio, 0, false)) {
+    if (!rv32_gpio_pin_write(gpio, 0, false) || !WaitPin(gpio, 0, false)) {
         return 4;
     }
 
-    if (!rv32_gpio_pin_toggle(gpio, 0) || !wait_pin(gpio, 0, true)) {
+    if (!rv32_gpio_pin_toggle(gpio, 0) || !WaitPin(gpio, 0, true)) {
         return 5;
     }
 
@@ -66,7 +68,7 @@ int main(void)
 
     (void)rv32_gpio_irq_read_clear(gpio);
 
-    if (!rv32_gpio_pin_write(gpio, 0, false) || !wait_irq(gpio, 0)) {
+    if (!rv32_gpio_pin_write(gpio, 0, false) || !WaitIrq(gpio, 0)) {
         return 7;
     }
 
@@ -74,12 +76,12 @@ int main(void)
         return 8;
     }
 
-    if (!rv32_gpio_pin_write(gpio, 0, true) || !wait_irq(gpio, 0)) {
+    if (!rv32_gpio_pin_write(gpio, 0, true) || !WaitIrq(gpio, 0)) {
         return 9;
     }
 
     if (!rv32_gpio_pin_direction(keys, 1, RV32_GPIO_OUTPUT_PIN) ||
-        !rv32_gpio_pin_write(keys, 1, true) || !wait_pin(keys, 1, true)) {
+        !rv32_gpio_pin_write(keys, 1, true) || !WaitPin(keys, 1, true)) {
         return 10;
     }
 
@@ -87,7 +89,9 @@ int main(void)
     (void)rv32_gpio_pin_direction(gpio, 0, RV32_GPIO_INPUT);
     (void)rv32_gpio_pin_direction(keys, 1, RV32_GPIO_INPUT);
 
-    puts("GPIO constructors, pin indices, read-clear IRQ and two instances: PASS");
+    puts(
+        "GPIO constructors, pin indices, read-clear IRQ and two instances: "
+        "PASS");
 
     return 0;
 }
