@@ -1,4 +1,4 @@
-"""Constructor arguments and example projects of the C drivers."""
+"""Argumentos dos construtores e exemplos dos drivers em C."""
 
 import re
 from pathlib import Path
@@ -20,7 +20,25 @@ ROLE_GENERICS = {
 
 
 def generic(source: Path, name: str) -> int:
-    """Read a literal generic default rather than guessing from MMIO sizes."""
+    """Leia o valor literal de um generic, sem deduzir do MMIO.
+
+    Parameters
+    ----------
+    source : Path
+        O arquivo VHDL.
+    name : str
+        O nome do generic.
+
+    Returns
+    -------
+    int
+        O valor padrão declarado.
+
+    Raises
+    ------
+    SystemExit
+        Se o generic não tem valor literal no arquivo.
+    """
     pattern = (
         rf"^\s*{re.escape(name)}\s*:\s*(?:natural|positive|integer)"
         r"(?:\s+range\s+\d+\s+to\s+\d+)?\s*:=\s*(\d+)"
@@ -34,14 +52,36 @@ def generic(source: Path, name: str) -> int:
 
 
 def top_file(app: App) -> Path:
-    """The SoC or the simulation top that holds the generic defaults."""
+    """Devolva o topo que guarda os valores padrão dos generics.
+
+    Parameters
+    ----------
+    app : App
+        O programa.
+
+    Returns
+    -------
+    Path
+        O topo de simulação ou o SoC.
+    """
     if app.target == "simulation":
         return app.hardware / "Platform/src/simulation/modular_sim_top.vhd"
     return app.hardware / "Platform/src/soc/soc.vhd"
 
 
 def overrides(app: App) -> dict[str, Any]:
-    """Explicit simulation generics of the platform config."""
+    """Devolva os generics de simulação dados no config da plataforma.
+
+    Parameters
+    ----------
+    app : App
+        O programa.
+
+    Returns
+    -------
+    dict of {str: Any}
+        Os valores, com os nomes em maiúsculas.
+    """
     sim = load_config(app.config).get("sim", {})
     return {
         key.upper(): value for key, value in sim.get("parameters", {}).items()
@@ -49,7 +89,27 @@ def overrides(app: App) -> dict[str, Any]:
 
 
 def number(app: App, key: str, source: Path | None = None) -> int:
-    """A generic of the hardware: the override, or the RTL default."""
+    """Devolva um generic do hardware: o do config ou o padrão do RTL.
+
+    Parameters
+    ----------
+    app : App
+        O programa.
+    key : str
+        O nome do generic.
+    source : Path, optional
+        O arquivo VHDL, por padrão o topo da plataforma.
+
+    Returns
+    -------
+    int
+        O valor, sempre positivo.
+
+    Raises
+    ------
+    SystemExit
+        Se o valor não é positivo.
+    """
     found = overrides(app).get(key.upper())
     value = int(found) if found else generic(source or top_file(app), key)
     if value <= 0:
@@ -57,20 +117,35 @@ def number(app: App, key: str, source: Path | None = None) -> int:
     return value
 
 
-def widths(app: App, name: str, instance: dict[str, Any]) -> list[int]:
-    """Pins (GPIO) or digits (DISPLAY) of each group of a block.
+def widths(app: App, _name: str, instance: dict[str, Any]) -> list[int]:
+    """Devolva os pinos (GPIO) ou dígitos (DISPLAY) de cada grupo.
 
-    A board platform brings the groups the Tools planned from the pins of
-    the board. A simulation or ASIC platform names the blocks of the
-    roles, whose widths are generics of the top.
+    Uma plataforma de placa traz os grupos que o Tools planejou a partir
+    dos pinos da placa. Uma plataforma de simulação ou ASIC nomeia os
+    blocos dos papéis, cujas larguras são generics do topo.
+
+    Parameters
+    ----------
+    app : App
+        O programa.
+    _name : str
+        O tipo do periférico, mantido na assinatura.
+    instance : dict of {str: Any}
+        A instância do periférico na plataforma.
+
+    Returns
+    -------
+    list of int
+        A largura de cada grupo.
     """
     plans = instance.get("plan", {})
     if app.board in plans:
         return [len(group) for group in plans[app.board]["groups"]]
-    role, key = ROLE_GENERICS.get(instance["name"], (None, None))
-    if role is None:
+    entry = ROLE_GENERICS.get(instance["name"])
+    if entry is None:
         source = app.hardware / "Peripherals/src/GPIO/soc/gpio.vhd"
         return [generic(source, "pin_count")]
+    role, key = entry
     pins = app.platform.get("asic", {})
     if role in pins:
         return [int(pins[role])]
@@ -78,14 +153,101 @@ def widths(app: App, name: str, instance: dict[str, Any]) -> list[int]:
 
 
 def uart_backend(app: App, instance: dict[str, Any]) -> bool:
-    """Whether a UART instance talks through the JTAG."""
+    """Diga se uma instância de UART fala pelo JTAG.
+
+    Parameters
+    ----------
+    app : App
+        O programa.
+    instance : dict of {str: Any}
+        A instância do periférico na plataforma.
+
+    Returns
+    -------
+    bool
+        Verdadeiro se o console da plataforma é o JTAG.
+    """
     if instance.get("kind") == "uart":
         return False
     return app.platform.get("console") == "jtag"
 
 
+def _plic_values(app: App) -> dict[str, str]:
+    """Resolva os argumentos do construtor do PLIC.
+
+    Parameters
+    ----------
+    app : App
+        O programa.
+
+    Returns
+    -------
+    dict of {str: str}
+        Os argumentos, pelo nome do marcador.
+    """
+    sources = sources_of(app.platform)
+    # O SoC tem seis linhas fixas, e as das fontes do mapa além delas.
+    count = max([6, *(number for _, number in sources)])
+    plic = app.platform.get("interrupts", {}).get("plic", {})
+    return {
+        "SOURCE_COUNT": str(count),
+        "PRIORITY_BITS": str(
+            plic.get("priority_bits") or number(app, "plic_priority_bits")
+        ),
+        "SOURCE": str(sources[0][1] if sources else 1),
+    }
+
+
+def _uart_values(
+    app: App, instance: dict[str, Any], periph: Path
+) -> dict[str, str]:
+    """Resolva os argumentos do construtor da UART.
+
+    Parameters
+    ----------
+    app : App
+        O programa.
+    instance : dict of {str: Any}
+        A instância do periférico na plataforma.
+    periph : Path
+        A pasta `src` dos periféricos.
+
+    Returns
+    -------
+    dict of {str: str}
+        Os argumentos, pelo nome do marcador.
+    """
+    jtag = uart_backend(app, instance)
+    console = periph / "UART/console/console.vhd"
+    if instance.get("kind") == "uart":
+        console = periph / "UART/serial/uart.vhd"
+    return {
+        "BACKEND": "RV32_UART_JTAG" if jtag else "RV32_UART_SERIAL",
+        "TX_CAPACITY": str(
+            1 << generic(console, "log2_depth")
+            if jtag
+            else generic(console, "tx_fifo_depth")
+        ),
+    }
+
+
 def context(app: App, name: str, instance: dict[str, Any]) -> dict[str, str]:
-    """Resolve constructor arguments from the platform and the RTL."""
+    """Resolva os argumentos do construtor pela plataforma e pelo RTL.
+
+    Parameters
+    ----------
+    app : App
+        O programa.
+    name : str
+        O tipo do periférico.
+    instance : dict of {str: Any}
+        A instância do periférico na plataforma.
+
+    Returns
+    -------
+    dict of {str: str}
+        Os argumentos, pelo nome do marcador.
+    """
     periph = app.hardware / "Peripherals/src"
     values = {"BASE": f"RV32_{name}_{instance['name']}_BASE"}
     if name == "GPIO":
@@ -93,34 +255,28 @@ def context(app: App, name: str, instance: dict[str, Any]) -> dict[str, str]:
     elif name == "DISPLAY":
         values["DIGIT_COUNT"] = str(widths(app, name, instance)[0])
     elif name == "PLIC":
-        sources = sources_of(app.platform)
-        # O SoC tem seis linhas fixas, e as das fontes do mapa além delas.
-        count = max([6, *(number for _, number in sources)])
-        plic = app.platform.get("interrupts", {}).get("plic", {})
-        values["SOURCE_COUNT"] = str(count)
-        values["PRIORITY_BITS"] = str(
-            plic.get("priority_bits") or number(app, "plic_priority_bits")
-        )
-        values["SOURCE"] = str(sources[0][1] if sources else 1)
+        values |= _plic_values(app)
     elif name == "FLASH":
         source = periph / "flash-controller/soc/flash_controller.vhd"
         values["PAGE_BYTES"] = str(generic(source, "page_bytes"))
     elif name == "UART":
-        jtag = uart_backend(app, instance)
-        console = periph / "UART/console/console.vhd"
-        if instance.get("kind") == "uart":
-            console = periph / "UART/serial/uart.vhd"
-        values["BACKEND"] = "RV32_UART_JTAG" if jtag else "RV32_UART_SERIAL"
-        values["TX_CAPACITY"] = str(
-            1 << generic(console, "log2_depth")
-            if jtag
-            else generic(console, "tx_fifo_depth")
-        )
+        values |= _uart_values(app, instance, periph)
     return values
 
 
 def child_options(app: App) -> dict[str, Any]:
-    """What an example project inherits from its parent."""
+    """Devolva o que um projeto de exemplo herda do projeto pai.
+
+    Parameters
+    ----------
+    app : App
+        O programa pai.
+
+    Returns
+    -------
+    dict of {str: Any}
+        As opções do `rv32.toml` do exemplo.
+    """
     options: dict[str, Any] = {
         "generate_drivers": True,
         "generate_driver_examples": False,
@@ -136,7 +292,22 @@ def child_options(app: App) -> dict[str, Any]:
 def example_skeleton(
     app: App, name: str, options: dict[str, Any]
 ) -> dict[str, bytes]:
-    """Common files of an example project at `vendor/<name>/example`."""
+    """Monte os arquivos comuns do exemplo em `vendor/<name>/example`.
+
+    Parameters
+    ----------
+    app : App
+        O programa pai.
+    name : str
+        O tipo do periférico.
+    options : dict of {str: Any}
+        As opções do `rv32.toml` do exemplo.
+
+    Returns
+    -------
+    dict of {str: bytes}
+        O conteúdo de cada arquivo, pelo caminho relativo.
+    """
     folder = app.root / "vendor" / name / "example"
     files = skeleton.common_files(SDK, folder, app)
     files["rv32.toml"] = (
@@ -155,7 +326,29 @@ def project_files(
     spec: dict[str, Any],
     instance: dict[str, Any],
 ) -> dict[str, bytes]:
-    """Create an independent C project with recursion explicitly disabled."""
+    """Crie um projeto em C independente, sem recursão.
+
+    Parameters
+    ----------
+    app : App
+        O programa pai.
+    descriptor : Path
+        O descritor do driver, ao lado do exemplo.
+    spec : dict of {str: Any}
+        A especificação do driver.
+    instance : dict of {str: Any}
+        A instância do periférico na plataforma.
+
+    Returns
+    -------
+    dict of {str: bytes}
+        O conteúdo de cada arquivo, pelo caminho relativo.
+
+    Raises
+    ------
+    SystemExit
+        Se o exemplo usa um marcador desconhecido.
+    """
     name = spec["name"]
     values = context(app, name, instance)
     source = (descriptor.parent / spec["example"]).read_text()
@@ -165,7 +358,7 @@ def project_files(
             f"Unknown example placeholders for {name}: {sorted(missing)}"
         )
     source = TOKEN.sub(lambda match: values[match[1]], source)
-    options = {
+    options: dict[str, Any] = {
         "name": name.lower() + "-example",
         "language": "c",
         "source": "src/main.c",

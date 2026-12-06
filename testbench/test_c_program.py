@@ -38,6 +38,7 @@ import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import ClockCycles, RisingEdge, Timer
 from riscv_tools.mem_validator import compare_bytes, load_golden
+
 from testbench import peripheral_models, uart_monitor
 
 LOG = logging.getLogger("cocotb.testbench")

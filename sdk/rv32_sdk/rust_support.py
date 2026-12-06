@@ -1,16 +1,32 @@
-"""Vendor standalone Rust runtime/FFI crates and manage only owned Cargo entries."""
+"""Copie os crates de runtime e FFI do Rust e mantenha o manifesto."""
 
 import json
 import os
 import tomllib
 from pathlib import Path
+from typing import Any
 
 from rv32_sdk import driver_examples
 from rv32_sdk.project import SDK, App
 
 
 def tree(files: dict[str, bytes], source: Path, prefix: str) -> None:
-    """Copy source files, excluding compiler outputs and generated lockfiles."""
+    """Reproduza os fontes, sem saídas do compilador nem lockfiles.
+
+    Parameters
+    ----------
+    files : dict of {str: bytes}
+        Os arquivos do projeto, que recebem os copiados.
+    source : Path
+        A pasta de origem.
+    prefix : str
+        O prefixo dos caminhos de destino.
+
+    Raises
+    ------
+    SystemExit
+        Se há um link simbólico na origem.
+    """
     for folder, directories, names in os.walk(source, followlinks=False):
         directories[:] = sorted(
             name for name in directories if name not in {"target", ".git"}
@@ -30,7 +46,22 @@ def tree(files: dict[str, bytes], source: Path, prefix: str) -> None:
 def vendor_driver(
     files: dict[str, bytes], descriptor: Path, name: str
 ) -> None:
-    """Keep each safe crate, sys crate and C implementation together."""
+    """Mantenha juntos o crate seguro, o crate sys e a parte em C.
+
+    Parameters
+    ----------
+    files : dict of {str: bytes}
+        Os arquivos do projeto.
+    descriptor : Path
+        O descritor do driver.
+    name : str
+        O nome do driver.
+
+    Raises
+    ------
+    SystemExit
+        Se o crate do driver não existe.
+    """
     source = descriptor.parent.parent / "rust"
     crate = name.lower().replace("_", "-")
     if not (source / f"insper-riscv-{crate}/Cargo.toml").is_file():
@@ -39,13 +70,30 @@ def vendor_driver(
 
 
 def vendor_runtime(files: dict[str, bytes]) -> None:
-    """Every generated Rust project gets the same platform-neutral runtime."""
+    """Dê a todo projeto Rust gerado o mesmo runtime neutro.
+
+    Parameters
+    ----------
+    files : dict of {str: bytes}
+        Os arquivos do projeto.
+    """
     tree(files, SDK / "rust/runtime", "rv32-runtime")
 
 
 def dependencies(files: dict[str, bytes]) -> dict[str, str]:
-    """Find safe crates, never expose the low-level FFI crates as direct deps."""
-    result = {}
+    """Ache os crates seguros, sem expor os crates FFI como dependência.
+
+    Parameters
+    ----------
+    files : dict of {str: bytes}
+        Os arquivos do projeto.
+
+    Returns
+    -------
+    dict of {str: str}
+        O caminho de cada crate, em ordem alfabética.
+    """
+    result: dict[str, str] = {}
     for name, content in files.items():
         if not name.endswith("Cargo.toml"):
             continue
@@ -58,10 +106,100 @@ def dependencies(files: dict[str, bytes]) -> dict[str, str]:
     return dict(sorted(result.items()))
 
 
+def _without_previous(text: str, record: Path) -> str:
+    """Tire do manifesto as linhas que o SDK inseriu antes.
+
+    Parameters
+    ----------
+    text : str
+        O conteúdo do manifesto.
+    record : Path
+        O registro das linhas inseridas.
+
+    Returns
+    -------
+    str
+        O manifesto sem as linhas gerenciadas.
+
+    Raises
+    ------
+    SystemExit
+        Se o registro é um link simbólico ou uma linha foi editada.
+    """
+    if record.is_symlink():
+        raise SystemExit("Refusing symlink in Rust dependency record")
+    previous: dict[str, str] = (
+        json.loads(record.read_text()) if record.exists() else {}
+    )
+    for crate, line in previous.items():
+        if line + "\n" not in text:
+            raise SystemExit(
+                f"Managed Cargo dependency was edited: {crate}; "
+                "files preserved"
+            )
+        text = text.replace(line + "\n", "", 1)
+    return text
+
+
+def _managed_entries(
+    text: str, existing: dict[str, Any], wanted: dict[str, str]
+) -> tuple[str, dict[str, str]]:
+    """Escolha as dependências que o SDK passa a gerenciar.
+
+    Declarações do modelo viram gerenciadas. As dependências do usuário
+    ficam com ele, e podem apontar para uma árvore externa de drivers.
+
+    Parameters
+    ----------
+    text : str
+        O manifesto sem as linhas gerenciadas antigas.
+    existing : dict of {str: Any}
+        A tabela `[dependencies]` do manifesto.
+    wanted : dict of {str: str}
+        O caminho de cada crate que o programa precisa.
+
+    Returns
+    -------
+    tuple of (str, dict of {str: str})
+        O manifesto sem as declarações do modelo e a linha de cada
+        crate.
+    """
+    managed: dict[str, str] = {}
+    for crate, path in wanted.items():
+        value = existing.get(crate)
+        if value is not None:
+            if not (isinstance(value, dict) and value == {"path": path}):
+                continue
+            line = f"{crate} = {{ path = {json.dumps(path)} }}"
+            if line + "\n" not in text:
+                continue
+            text = text.replace(line + "\n", "", 1)
+        managed[crate] = f"{crate} = {{ path = {json.dumps(path)} }}"
+    return text, managed
+
+
 def dependency_update(
     app: App, wanted: dict[str, str]
 ) -> tuple[Path, str, dict[str, str]]:
-    """Preserve custom dependencies/comments; refuse edited managed entries."""
+    """Preserve dependências e comentários; recuse entradas editadas.
+
+    Parameters
+    ----------
+    app : App
+        O programa.
+    wanted : dict of {str: str}
+        O caminho de cada crate que o programa precisa.
+
+    Returns
+    -------
+    tuple of (Path, str, dict of {str: str})
+        O manifesto, o texto novo dele e as linhas inseridas.
+
+    Raises
+    ------
+    SystemExit
+        Se o manifesto é um link simbólico ou fica fora do projeto.
+    """
     root = app.root
     manifest = root / app.options.get("manifest", "Cargo.toml")
     if any(part.is_symlink() for part in (manifest, *manifest.parents)):
@@ -71,34 +209,11 @@ def dependency_update(
         raise SystemExit(
             "Rust manifest must be a regular file within the project"
         )
-    text = manifest.read_text()
-    record = root / ".rv32/rust-dependencies.json"
-    if record.is_symlink():
-        raise SystemExit("Refusing symlink in Rust dependency record")
-    previous = json.loads(record.read_text()) if record.exists() else {}
-    for crate, line in previous.items():
-        if line + "\n" not in text:
-            raise SystemExit(
-                f"Managed Cargo dependency was edited: {crate}; files preserved"
-            )
-        text = text.replace(line + "\n", "", 1)
-    parsed = tomllib.loads(text)
-    existing = parsed.get("dependencies", {})
-    managed = {}
-    for crate, path in wanted.items():
-        value = existing.get(crate)
-        if value is not None:
-            # Template declarations become managed. Custom dependencies stay owned
-            # by the user; they can intentionally point at an external driver tree.
-            if isinstance(value, dict) and value == {"path": path}:
-                line = f"{crate} = {{ path = {json.dumps(path)} }}"
-                if line + "\n" in text:
-                    text = text.replace(line + "\n", "", 1)
-                else:
-                    continue
-            else:
-                continue
-        managed[crate] = f"{crate} = {{ path = {json.dumps(path)} }}"
+    text = _without_previous(
+        manifest.read_text(), root / ".rv32/rust-dependencies.json"
+    )
+    existing = tomllib.loads(text).get("dependencies", {})
+    text, managed = _managed_entries(text, existing, wanted)
     lines = text.splitlines(keepends=True)
     position = next(
         (
@@ -118,12 +233,33 @@ def dependency_update(
 
 
 def check_dependencies(app: App, wanted: dict[str, str]) -> None:
-    """Preflight Cargo changes before writing any vendored files."""
+    """Confira as mudanças do Cargo antes de gravar os arquivos.
+
+    Parameters
+    ----------
+    app : App
+        O programa.
+    wanted : dict of {str: str}
+        O caminho de cada crate que o programa precisa.
+    """
     dependency_update(app, wanted)
 
 
 def install_dependencies(app: App, wanted: dict[str, str]) -> None:
-    """Atomically update the manifest and remember exactly the inserted lines."""
+    """Atualize o manifesto de forma atômica e registre as linhas.
+
+    Parameters
+    ----------
+    app : App
+        O programa.
+    wanted : dict of {str: str}
+        O caminho de cada crate que o programa precisa.
+
+    Raises
+    ------
+    SystemExit
+        Se o arquivo temporário já existe.
+    """
     manifest, text, managed = dependency_update(app, wanted)
     temporary = manifest.with_name(manifest.name + ".rv32-tmp")
     if temporary.exists() or temporary.is_symlink():
@@ -202,8 +338,28 @@ EXAMPLES = {
 
 
 def example_files(app: App, name: str, descriptor: Path) -> dict[str, bytes]:
-    """Generate independent Rust projects without recursive examples."""
-    options = {
+    """Gere projetos Rust independentes, sem exemplos recursivos.
+
+    Parameters
+    ----------
+    app : App
+        O programa pai.
+    name : str
+        O tipo do periférico.
+    descriptor : Path
+        O descritor do driver.
+
+    Returns
+    -------
+    dict of {str: bytes}
+        O conteúdo de cada arquivo, ou vazio sem exemplo para o driver.
+
+    Raises
+    ------
+    SystemExit
+        Se o exemplo do driver é um link simbólico.
+    """
+    options: dict[str, Any] = {
         "name": name.lower() + "-rust-example",
         "language": "rust",
         "manifest": "Cargo.toml",

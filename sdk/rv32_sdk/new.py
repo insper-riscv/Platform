@@ -10,7 +10,25 @@ from rv32_sdk.project import LANGUAGES, SDK
 
 
 def template_files(language: str, example: str | None) -> dict[str, bytes]:
-    """Os arquivos do modelo ou de um exemplo de uma linguagem."""
+    """Leia os arquivos do modelo ou de um exemplo de uma linguagem.
+
+    Parameters
+    ----------
+    language : str
+        `c`, `cpp` ou `rust`.
+    example : str or None
+        O nome do exemplo, ou None para o modelo.
+
+    Returns
+    -------
+    dict of {str: bytes}
+        O conteúdo de cada arquivo, pelo caminho relativo.
+
+    Raises
+    ------
+    SystemExit
+        Se o exemplo não existe.
+    """
     folder = SDK / language / "template"
     if example is not None:
         examples = SDK / language / "examples"
@@ -27,13 +45,51 @@ def template_files(language: str, example: str | None) -> dict[str, bytes]:
     }
 
 
+def _new_files(
+    language: str, destination: Path, example: str | None
+) -> dict[str, bytes]:
+    """Monte os arquivos de um programa novo, sem tocar no disco.
+
+    Parameters
+    ----------
+    language : str
+        `c`, `cpp` ou `rust`.
+    destination : Path
+        A pasta do programa.
+    example : str or None
+        O nome do exemplo, ou None para o modelo.
+
+    Returns
+    -------
+    dict of {str: bytes}
+        O conteúdo de cada arquivo, pelo caminho relativo.
+
+    Raises
+    ------
+    SystemExit
+        Se um arquivo seria sobrescrito.
+    """
+    files = skeleton.common_files(SDK, destination)
+    files.update(template_files(language, example))
+    if "README.md" in files and (destination / "README.md").exists():
+        files["SOFTWARE.md"] = files.pop("README.md")
+    # O .gitignore e a configuração do editor que já existem ficam.
+    for kept in (".gitignore", ".clang-format"):
+        if (destination / kept).exists():
+            files.pop(kept, None)
+    taken = sorted(p for p in files if (destination / p).exists())
+    if taken:
+        raise SystemExit(f"Não sobrescrevo: {', '.join(taken)}")
+    return files
+
+
 def create(
     language: str,
     destination: Path,
     example: str | None = None,
     name: str | None = None,
 ) -> list[str]:
-    """Escreve um programa novo sem sobrescrever nada.
+    """Escreva um programa novo sem sobrescrever nada.
 
     Parameters
     ----------
@@ -60,17 +116,7 @@ def create(
     destination = destination.expanduser().resolve()
     if (destination / "rv32.toml").exists():
         raise SystemExit(f"Já existe um programa em {destination}")
-    files = skeleton.common_files(SDK, destination)
-    files.update(template_files(language, example))
-    if "README.md" in files and (destination / "README.md").exists():
-        files["SOFTWARE.md"] = files.pop("README.md")
-    # O .gitignore e a configuração do editor que já existem ficam.
-    for kept in (".gitignore", ".clang-format"):
-        if (destination / kept).exists():
-            files.pop(kept, None)
-    taken = sorted(p for p in files if (destination / p).exists())
-    if taken:
-        raise SystemExit(f"Não sobrescrevo: {', '.join(taken)}")
+    files = _new_files(language, destination, example)
     name = name or re.sub(r"[^A-Za-z0-9_-]+", "-", destination.name).strip("-")
     if not re.fullmatch(r"[A-Za-z0-9_-]+", name or ""):
         raise SystemExit("O nome só aceita letras, dígitos, - e _")
@@ -87,7 +133,13 @@ def create(
 
 
 def main() -> None:
-    """Ponto de entrada de `rv32-new`."""
+    """Rode o ponto de entrada do `rv32-new`.
+
+    Raises
+    ------
+    SystemExit
+        Com o código 1 se o programa não pôde ser criado.
+    """
     parser = argparse.ArgumentParser(prog="rv32-new", description=__doc__)
     parser.add_argument("language", choices=LANGUAGES)
     parser.add_argument("destination", type=Path)
