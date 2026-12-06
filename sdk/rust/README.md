@@ -16,7 +16,7 @@ Na pasta do projeto:
 hardware/Platform/sdk/scripts/rv32-new rust apps/meu-programa
 ```
 
-Abra `apps/meu-programa` no VS Code, use **Dev Containers: Reopen in Container** e rode:
+Abra `apps/meu-programa` no VS Code e escolha **Reopen in Container** no menu Dev Containers. Depois rode:
 
 ```bash
 rv32-project --project . spike
