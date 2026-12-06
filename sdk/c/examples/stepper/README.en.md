@@ -8,9 +8,9 @@ IN2, IN3 and IN4 on logical pins 0 to 3 of the `GPIO` block (on the DE0-CV,
 use 3.3 V and do not drive the coils directly, so power the driver as it
 requires and tie its ground to the board ground.
 
-With `RUN_MOTOR` false, the program only checks the GPIO and the CLINT and
+With `kRunMotor` false, the program only checks the GPIO and the CLINT and
 drives no outputs. Enable the motor after checking the wiring: it runs 1024
-half-steps one way, stops, runs 1024 back and releases the coils. `STEP_TICKS`
+half-steps one way, stops, runs 1024 back and releases the coils. `kStepTicks`
 assumes a 1 MHz CLINT.
 
 It needs a board project with `--peripherals clint,gpio`.
