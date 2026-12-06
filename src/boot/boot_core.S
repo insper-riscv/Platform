@@ -26,7 +26,7 @@
  *     Sscofpmf e Zifencei. Cada um se desliga sozinho com `#if RV32_HAS_<EXTENSÃO>`, usa só `t0`,
  *     `t1` e `t2` e rótulos numéricos locais. O `fence.i` é o do fragmento Zifencei, e por isso só
  *     existe quando o núcleo tem Zifencei.
- *  4. Se a plataforma define `RV32_BOOT_RAM_MAGIC`, aceita um programa deixado na RAM pelo
+ *  4. Se a plataforma define `RV32_BOOT_RAM_SIGNATURE`, aceita um programa deixado na RAM pelo
  *     hospedeiro: a palavra em `RV32_RAM_END - 8` com a magia e a em `RV32_RAM_END - 4` com o ponto
  *     de entrada. A magia é apagada, então a entrada vale uma vez.
  *  5. Com bancos, valida os dois (magia, CRC do cabeçalho, tamanho e CRC do conteúdo) e salta para a
@@ -70,7 +70,7 @@
 #define BOOT_HAS_BANKS 0
 #endif
 
-#if BOOT_HAS_BANKS || RV32_TEST_WAIT || defined(RV32_BOOT_RAM_MAGIC)
+#if BOOT_HAS_BANKS || RV32_TEST_WAIT || defined(RV32_BOOT_RAM_SIGNATURE)
 #ifndef RV32_RAM_END
 #error "boot_core.S: memory_map.h sem RV32_RAM_END"
 #endif
@@ -145,10 +145,10 @@ boot_start:
 #include "../../../Core/src/Zifencei/boot.inc"
     .option pop
 
-#ifdef RV32_BOOT_RAM_MAGIC
+#ifdef RV32_BOOT_RAM_SIGNATURE
     li   t0, RV32_RAM_END        // programa deixado na RAM pelo hospedeiro (magia e entrada nos 8 últimos bytes)
     lw   t1, -8(t0)
-    li   t2, RV32_BOOT_RAM_MAGIC
+    li   t2, RV32_BOOT_RAM_SIGNATURE
 #if BOOT_HAS_BANKS
     bne  t1, t2, bank_select
 #else
