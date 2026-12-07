@@ -22,8 +22,8 @@ jobs:
         with:
           submodules: true
           persist-credentials: false
-      - name: Confere os três alvos
+      - name: Confere os alvos e o SDK
         run: >-
           docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp
           -v "$PWD":/w -w /w
-          ghcr.io/insper-riscv/dev_tools:latest bash tool/check.sh
+          ghcr.io/insper-riscv/dev_tools:latest uv run --script tool/check.py
