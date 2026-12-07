@@ -1,4 +1,4 @@
-# Família de dispositivos Cyclone V SoC. Esquema: docs/pt-br/boards/familias.md.
+# Família de dispositivos Cyclone V SoC. Campos: README.md da raiz, secao 4.1.
 # A faixa do oscilador e o número de saídas do PLL vêm do manual da família; o Fmax é a frequência de núcleo medida por grau
 # (null quando não há medida) e a calibração é o arquivo medido pelo estimador de cabimento (null até existir).
 family: cyclone-v-soc

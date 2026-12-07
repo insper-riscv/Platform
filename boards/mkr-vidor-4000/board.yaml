@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# Pacote da Arduino MKR Vidor 4000. Esquema: docs/pt-br/boards/formato.md.
+# Pacote da Arduino MKR Vidor 4000. Campos: README.md da raiz, secao 4.1.
 # O JTAG do FPGA fica atras do SAMD21; este pacote nao foi validado em hardware.
 board: mkr-vidor-4000
 name: Arduino MKR Vidor 4000

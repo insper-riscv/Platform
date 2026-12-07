@@ -1,4 +1,4 @@
-# Pacote da Terasic DE0-CV. Esquema: docs/pt-br/boards/formato.md.
+# Pacote da Terasic DE0-CV. Campos: README.md da raiz, secao 4.1.
 board: de0-cv
 name: Terasic DE0-CV
 family: cyclone-v
