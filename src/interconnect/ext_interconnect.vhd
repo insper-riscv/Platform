@@ -49,15 +49,15 @@ entity ext_interconnect is
         -- A FLASH é alcançada pelo barramento (FLASH_ON_BUS).
         flash_on_bus      : boolean                    := false;
         -- Primeiro endereço da FLASH.
-        flash_base        : addr_t                     := (others => '0');
+        flash_base        : addr_st                     := (others => '0');
         -- Último endereço da FLASH, inclusive.
-        flash_last        : addr_t                     := (others => '0');
+        flash_last        : addr_st                     := (others => '0');
         -- A RAM é alcançada pelo barramento (RAM_ON_BUS).
         ram_on_bus        : boolean                    := true;
         -- Primeiro endereço da RAM.
-        ram_base          : addr_t                     := std_logic_vector(resize(unsigned'(x"40000000"), ADDR_BITS));
+        ram_base          : addr_st                     := std_logic_vector(resize(unsigned'(x"40000000"), ADDR_BITS));
         -- Último endereço da RAM, inclusive.
-        ram_last          : addr_t                     := std_logic_vector(resize(unsigned'(x"43FFFFFF"), ADDR_BITS));
+        ram_last          : addr_st                     := std_logic_vector(resize(unsigned'(x"43FFFFFF"), ADDR_BITS));
         -- Verdadeiro: a classificação do endereço como memória do barramento vem do pino i_is_mem, decidida pelo núcleo
         -- em EX e registrada, e não da comparação do endereço com a FLASH e a RAM; vale o mesmo mapa.
         mem_flag          : boolean                    := false
@@ -69,9 +69,9 @@ entity ext_interconnect is
         i_rst : in    std_logic;
 
         -- Endereço do acesso.
-        i_addr        : in    addr_t;
+        i_addr        : in    addr_st;
         -- Dado de escrita.
-        i_wdata       : in    word_t;
+        i_wdata       : in    word_st;
         -- Habilita de bytes da escrita, um bit por byte.
         i_byteena     : in    std_logic_vector(3 downto 0);
         -- Pedido de leitura ('1' = lê).
@@ -88,12 +88,12 @@ entity ext_interconnect is
         -- Acesso concluído sem escravo que o atenda: falha de acesso, válida junto com o ready ('1').
         o_error       : out   std_logic;
         -- Dado lido.
-        o_rdata       : out   word_t;
+        o_rdata       : out   word_st;
 
         -- Lado da memória com ready próprio: endereço do acesso.
-        o_m_addr    : out   addr_t;
+        o_m_addr    : out   addr_st;
         -- Lado da memória com ready próprio: dado de escrita.
-        o_m_wdata   : out   word_t;
+        o_m_wdata   : out   word_st;
         -- Lado da memória com ready próprio: habilita de bytes da escrita.
         o_m_byteena : out   std_logic_vector(3 downto 0);
         -- Lado da memória com ready próprio: pedido de leitura, retido enquanto outro escravo está selecionado.
@@ -103,12 +103,12 @@ entity ext_interconnect is
         -- Lado da memória com ready próprio: acesso concluído ('1').
         i_m_ready   : in    std_logic;
         -- Lado da memória com ready próprio: dado lido.
-        i_m_rdata   : in    word_t;
+        i_m_rdata   : in    word_st;
 
         -- Janela de periféricos: deslocamento de palavra dentro do periférico.
         o_p_addr    : out   std_logic_vector(periph_addr_width - 1 downto 0);
         -- Janela de periféricos: dado de escrita.
-        o_p_wdata   : out   word_t;
+        o_p_wdata   : out   word_st;
         -- Janela de periféricos: habilita de bytes da escrita.
         o_p_byteena : out   std_logic_vector(3 downto 0);
         -- Janela de periféricos: pulso de escrita, um bit por periférico (one-hot com o índice da tabela).
@@ -156,9 +156,9 @@ architecture rtl of ext_interconnect is
     -- O acesso guardado terminou em error.
     signal err_q     : std_logic                    := '0';
     -- Dado lido do periférico, registrado.
-    signal p_rdata_q : word_t                       := (others => '0');
+    signal p_rdata_q : word_st                       := (others => '0');
     -- Dado do load aguardando o avanço do pipeline.
-    signal pending   : word_t                       := (others => '0');
+    signal pending   : word_st                       := (others => '0');
     -- Pulso de leitura ou escrita do periférico neste ciclo.
     signal pulse     : std_logic;
     -- Janelas acertadas pelo pedido registrado.
@@ -168,7 +168,7 @@ architecture rtl of ext_interconnect is
     -- Deslocamento de palavra do pedido registrado.
     signal p_addr_q  : std_logic_vector(periph_addr_width - 1 downto 0) := (others => '0');
     -- Dado de escrita do pedido registrado.
-    signal p_wdata_q : word_t                       := (others => '0');
+    signal p_wdata_q : word_st                       := (others => '0');
     -- Habilita de bytes do pedido registrado.
     signal p_be_q    : std_logic_vector(3 downto 0) := (others => '0');
     -- O pedido registrado é de leitura.
@@ -178,9 +178,9 @@ architecture rtl of ext_interconnect is
 
     -- O endereço a está entre lo e hi, inclusive.
     function in_range (
-        a  : addr_t;
-        lo : addr_t;
-        hi : addr_t
+        a  : addr_st;
+        lo : addr_st;
+        hi : addr_st
     ) return boolean is
     begin
 
