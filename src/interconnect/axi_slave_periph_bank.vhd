@@ -53,7 +53,7 @@ entity axi_slave_periph_bank is
         -- Porta escravo AXI4, canal de endereço de escrita: destino pronto para aceitar a transferência ('1').
         o_s_awready : out   std_logic;
         -- Porta escravo AXI4, canal de endereço de escrita: endereço do primeiro beat.
-        i_s_awaddr  : in    addr_t;
+        i_s_awaddr  : in    addr_st;
         -- Porta escravo AXI4, canal de endereço de escrita: número de beats da rajada menos um.
         i_s_awlen   : in    std_logic_vector(7 downto 0);
         -- Porta escravo AXI4, canal de endereço de escrita: log2 do número de bytes por beat.
@@ -65,7 +65,7 @@ entity axi_slave_periph_bank is
         -- Porta escravo AXI4, canal de dados de escrita: destino pronto para aceitar a transferência ('1').
         o_s_wready  : out   std_logic;
         -- Porta escravo AXI4, canal de dados de escrita: dados.
-        i_s_wdata   : in    word_t;
+        i_s_wdata   : in    word_st;
         -- Porta escravo AXI4, canal de dados de escrita: habilita de bytes.
         i_s_wstrb   : in    std_logic_vector(3 downto 0);
         -- Porta escravo AXI4, canal de dados de escrita: último beat da rajada ('1').
@@ -81,7 +81,7 @@ entity axi_slave_periph_bank is
         -- Porta escravo AXI4, canal de endereço de leitura: destino pronto para aceitar a transferência ('1').
         o_s_arready : out   std_logic;
         -- Porta escravo AXI4, canal de endereço de leitura: endereço do primeiro beat.
-        i_s_araddr  : in    addr_t;
+        i_s_araddr  : in    addr_st;
         -- Porta escravo AXI4, canal de endereço de leitura: número de beats da rajada menos um.
         i_s_arlen   : in    std_logic_vector(7 downto 0);
         -- Porta escravo AXI4, canal de endereço de leitura: log2 do número de bytes por beat.
@@ -93,7 +93,7 @@ entity axi_slave_periph_bank is
         -- Porta escravo AXI4, canal de dados de leitura: destino pronto para aceitar a transferência ('1').
         i_s_rready  : in    std_logic;
         -- Porta escravo AXI4, canal de dados de leitura: dados.
-        o_s_rdata   : out   word_t;
+        o_s_rdata   : out   word_st;
         -- Porta escravo AXI4, canal de dados de leitura: resposta (0 = OKAY, 2 = SLVERR).
         o_s_rresp   : out   std_logic_vector(1 downto 0);
         -- Porta escravo AXI4, canal de dados de leitura: último beat da rajada ('1').
@@ -102,7 +102,7 @@ entity axi_slave_periph_bank is
         -- Janela de periféricos: deslocamento de palavra dentro do periférico.
         o_p_addr    : out   std_logic_vector(periph_addr_width - 1 downto 0);
         -- Janela de periféricos: dado de escrita.
-        o_p_wdata   : out   word_t;
+        o_p_wdata   : out   word_st;
         -- Janela de periféricos: habilita de bytes da escrita.
         o_p_byteena : out   std_logic_vector(3 downto 0);
         -- Janela de periféricos: pulso de escrita, um bit por periférico (one-hot com o índice da tabela).
@@ -129,13 +129,13 @@ architecture rtl of axi_slave_periph_bank is
     -- Resposta da transação: 00 OKAY, 10 SLVERR (beat que não é único de 4 bytes ou padding), 11 DECERR (sem janela).
     signal resp_l  : std_logic_vector(1 downto 0)  := "00";
     -- Endereço da transação.
-    signal addr_l  : addr_t                        := (others => '0');
+    signal addr_l  : addr_st                        := (others => '0');
     -- Dado de escrita.
-    signal wdata_l : word_t                        := (others => '0');
+    signal wdata_l : word_st                        := (others => '0');
     -- Habilita de bytes da escrita.
     signal strb_l  : std_logic_vector(3 downto 0)  := (others => '0');
     -- Dado lido do periférico, à espera de ser entregue.
-    signal rd_q    : word_t                        := (others => '0');
+    signal rd_q    : word_st                        := (others => '0');
     -- Beats ainda por consumir ou dar, menos um.
     signal left_l  : unsigned(7 downto 0)          := (others => '0');
 
@@ -154,7 +154,7 @@ architecture rtl of axi_slave_periph_bank is
     -- Resposta a uma transação: DECERR sem janela acertada, SLVERR para o que não é um único beat de 4 bytes
     -- alinhado e, com strict_periph, para o padding; OKAY nos outros casos.
     function classify (
-        a     : addr_t;
+        a     : addr_st;
         len   : std_logic_vector(7 downto 0);
         size  : std_logic_vector(2 downto 0);
         burst : std_logic_vector(1 downto 0)
@@ -213,7 +213,7 @@ begin
 
     end generate gen_hit;
 
-    p_index : process (hit) is
+    proc_index : process (hit) is
 
         -- Índice da janela acertada, zero sem janela acertada.
         variable v_idx : natural range 0 to periph_count - 1;
@@ -232,9 +232,9 @@ begin
 
         idx <= v_idx;
 
-    end process p_index;
+    end process proc_index;
 
-    p_decode : process (st, idx, we_l) is
+    proc_decode : process (st, idx, we_l) is
     begin
 
         o_p_we <= (others => '0');
@@ -245,7 +245,7 @@ begin
             o_p_re(idx) <= not we_l;
         end if;
 
-    end process p_decode;
+    end process proc_decode;
 
     o_s_bvalid <= '1' when st = ST_RESP and we_l = '1' else '0';
     o_s_bresp  <= resp_l;
@@ -254,7 +254,7 @@ begin
     o_s_rdata  <= rd_q when bad_l = '0' else (others => '0');
     o_s_rlast  <= '1' when (st = ST_RESP and we_l = '0') or (st = ST_RDROP and left_l = 0) else '0';
 
-    p_registers : process (i_clk) is
+    proc_registers : process (i_clk) is
     begin
 
         if rising_edge(i_clk) then
@@ -330,6 +330,6 @@ begin
             end if;
         end if;
 
-    end process p_registers;
+    end process proc_registers;
 
 end architecture rtl;

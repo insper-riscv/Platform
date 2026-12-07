@@ -1,8 +1,8 @@
 """Receptor da UART pelos pinos, para conferir o console de um topo.
 
-Decodifica o que sai em ``o_uart_tx`` (8 bits, sem paridade, um bit de
-parada) e, no fim do programa, compara com a cópia que o ``stdio`` guarda
-na RAM.
+Decodifica o que sai em ``o_uart_tx`` (8 bits, sem paridade, um bit
+de parada) e, no fim do programa, compara com a cópia que o ``stdio``
+guarda na RAM.
 """
 
 import logging

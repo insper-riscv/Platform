@@ -86,7 +86,7 @@ With several instruction memories, the program is linked in the whole range they
 
 ## 7. VS Code
 
-The `RV32:` tasks call the commands of section 4. The extension of the [insper-riscv/Live](https://github.com/insper-riscv/Live) repository is installed in the Dev Container and offers the same commands. Its commands that **create** projects use the old format: create with `rv32-new`.
+The `RV32:` tasks call the commands of section 4. The extension of the [insper-riscv/Live](https://github.com/insper-riscv/Live) repository is installed in the Dev Container and offers the same commands. Its commands that create projects do not generate the format of this SDK, so create with `rv32-new`.
 
 To program boards from inside the container, set `RV32_QUARTUS_DIR` on the computer to the Quartus `25.1std` folder before opening the container.
 
@@ -94,7 +94,7 @@ To program boards from inside the container, set `RV32_QUARTUS_DIR` on the compu
 
 ```bash
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -w /w \
-  ghcr.io/insper-riscv/dev_tools:latest bash tool/check.sh
+  ghcr.io/insper-riscv/dev_tools:latest uv run --script tool/check.py
 ```
 
 ## 9. Origin

@@ -86,7 +86,7 @@ Com várias memórias de instrução, o programa é ligado na faixa inteira que 
 
 ## 7. VS Code
 
-As tarefas `RV32:` chamam os comandos da seção 4. A extensão do repositório [insper-riscv/Live](https://github.com/insper-riscv/Live) é instalada no Dev Container e oferece os mesmos comandos. Os comandos dela que **criam** projetos usam o formato antigo: crie com `rv32-new`.
+As tarefas `RV32:` chamam os comandos da seção 4. A extensão do repositório [insper-riscv/Live](https://github.com/insper-riscv/Live) é instalada no Dev Container e oferece os mesmos comandos. Os comandos dela que criam projetos não geram o formato deste SDK, então crie com `rv32-new`.
 
 Para gravar placas de dentro do container, defina `RV32_QUARTUS_DIR` no computador com a pasta `25.1std` do Quartus antes de abrir o container.
 
@@ -94,7 +94,7 @@ Para gravar placas de dentro do container, defina `RV32_QUARTUS_DIR` no computad
 
 ```bash
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -w /w \
-  ghcr.io/insper-riscv/dev_tools:latest bash tool/check.sh
+  ghcr.io/insper-riscv/dev_tools:latest uv run --script tool/check.py
 ```
 
 ## 9. Origem

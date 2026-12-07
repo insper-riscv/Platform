@@ -1,10 +1,15 @@
-"""Roda um programa no Spike, na simulação do VHDL ou na placa."""
+"""Rode um programa no Spike, na simulação do VHDL ou na placa."""
 
+import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import TextIO
+from typing import Any, TextIO
 
+from riscv_tools import ram_target
+from riscv_tools.cli import common
+from riscv_tools.jtag import JtagLink
+from riscv_tools.memory_map.expressions import evaluate
 from riscv_tools.settings import load_config
 
 from rv32_sdk import build
@@ -12,7 +17,7 @@ from rv32_sdk.project import App
 
 HARDWARE_TOOLS = ("quartus_sh", "quartus_pgm", "quartus_stp", "jtagconfig")
 # Opções do `riscv-tools run` de cada modo de gravação.
-FPGA_MODES = {
+FPGA_MODES: dict[str, list[str]] = {
     "full": [],
     "fast": ["--skip-reconfigure"],
     "reprogram": ["--skip-recompile"],
@@ -20,20 +25,47 @@ FPGA_MODES = {
 
 
 def emit_output(sink: TextIO, payload: bytes) -> None:
-    """Escreve a saída do programa byte a byte, como ela veio."""
+    """Escreva a saída do programa byte a byte, como ela veio.
+
+    Parameters
+    ----------
+    sink : TextIO
+        A saída de texto, cujo buffer binário recebe os bytes.
+    payload : bytes
+        Os bytes do programa.
+    """
     sink.flush()
     sink.buffer.write(payload)
     sink.buffer.flush()
 
 
 def spike(app: App) -> None:
-    """Compila e roda no Spike, que não tem os periféricos."""
+    """Compile e rode no Spike, que não tem os periféricos.
+
+    Parameters
+    ----------
+    app : App
+        O programa.
+    """
     build.build(app, "mif", spike=True)
     build.tool(app, "spike-run", "--only", app.name)
 
 
 def simulate(app: App, output: TextIO) -> None:
-    """Compila e roda no VHDL, mostrando o `stdout` do programa."""
+    """Compile e rode no VHDL, mostrando o `stdout` do programa.
+
+    Parameters
+    ----------
+    app : App
+        O programa.
+    output : TextIO
+        A saída real do programa.
+
+    Raises
+    ------
+    SystemExit
+        Se a plataforma é de placa ou o `stdout` passou do buffer.
+    """
     if app.target == "fpga":
         raise SystemExit(
             f"A plataforma de placa ({app.board}) não tem simulação. Crie um "
@@ -59,10 +91,24 @@ def simulate(app: App, output: TextIO) -> None:
 
 
 def fpga(app: App, mode: str, output: TextIO) -> None:
-    """Compila, grava e roda na placa, com a trava da placa.
+    """Compile, grave e rode na placa, com a trava da placa.
 
     `full` sintetiza o projeto e grava; `fast` só carrega o programa
     novo na placa já gravada; `reprogram` grava o `.sof` existente.
+
+    Parameters
+    ----------
+    app : App
+        O programa.
+    mode : str
+        `full`, `fast` ou `reprogram`.
+    output : TextIO
+        A saída real do programa.
+
+    Raises
+    ------
+    SystemExit
+        Se o projeto não tem placa.
     """
     if not app.board:
         raise SystemExit("Este projeto não tem placa")
@@ -99,28 +145,52 @@ def fpga(app: App, mode: str, output: TextIO) -> None:
     read_stdout(app, output)
 
 
-def read_stdout(app: App, output: TextIO) -> None:
-    """Lê pela JTAG o `stdout` que o programa deixou na RAM da placa."""
-    # Os módulos de JTAG só são importados quando há placa.
-    from riscv_tools import ram_target
-    from riscv_tools.cli.common import jtag_link
-    from riscv_tools.jtag import JtagLink
-    from riscv_tools.memory_map.expressions import evaluate
+def _jtag_link(app: App, config: dict[str, Any]) -> JtagLink:
+    """Abra o enlace JTAG com a placa do programa.
 
+    Parameters
+    ----------
+    app : App
+        O programa.
+    config : dict of {str: Any}
+        O config completo do programa.
+
+    Returns
+    -------
+    JtagLink
+        O enlace, pelo cabo do `rv32.toml` ou o do config.
+    """
+    cable = app.options.get("jtag_hardware")
+    if not cable:
+        return common.jtag_link(config)
+    quartus = config["quartus"]
+    return JtagLink(
+        hardware_name=str(cable),
+        device_name=quartus["jtag_device"],
+        sdram_instance=quartus["sdram_debug_instance"],
+    )
+
+
+def read_stdout(app: App, output: TextIO) -> None:
+    """Leia pela JTAG o `stdout` que o programa deixou na RAM da placa.
+
+    Parameters
+    ----------
+    app : App
+        O programa.
+    output : TextIO
+        A saída real do programa.
+
+    Raises
+    ------
+    SystemExit
+        Se o programa não foi compilado ou o `stdout` passou do buffer.
+    """
     path = app.work / "config.yaml"
     if not path.is_file():
         raise SystemExit("Compile o programa antes de ler o stdout")
     config = load_config(path)
-    cable = app.options.get("jtag_hardware")
-    if cable:
-        quartus = config["quartus"]
-        link = JtagLink(
-            hardware_name=str(cable),
-            device_name=quartus["jtag_device"],
-            sdram_instance=quartus["sdram_debug_instance"],
-        )
-    else:
-        link = jtag_link(config)
+    link = _jtag_link(app, config)
     region = app.platform["reserved"]["stdout"]
     offset = (evaluate(region["base"]) - config["memory"]["ram_base"]) // 4
     target = ram_target.target_from_config(config, link)
@@ -138,8 +208,19 @@ def read_stdout(app: App, output: TextIO) -> None:
         )
 
 
-def rust_installed(app: App) -> list[str]:
-    """Os alvos instalados no `rustup`, ou vazio sem ele."""
+def rust_installed(_app: App) -> list[str]:
+    """Devolva os alvos instalados no `rustup`, ou nada sem ele.
+
+    Parameters
+    ----------
+    _app : App
+        O programa, mantido na assinatura.
+
+    Returns
+    -------
+    list of str
+        Os alvos instalados.
+    """
     try:
         result = subprocess.run(
             ["rustup", "target", "list", "--installed"],
@@ -153,14 +234,29 @@ def rust_installed(app: App) -> list[str]:
 
 
 def quartus_missing() -> list[str]:
-    """As ferramentas de placa que faltam no `PATH`."""
-    import shutil
+    """Devolva as ferramentas de placa que faltam no `PATH`.
 
+    Returns
+    -------
+    list of str
+        Os nomes das ferramentas ausentes.
+    """
     return [name for name in HARDWARE_TOOLS if shutil.which(name) is None]
 
 
 def sdk_files(app: App) -> list[Path]:
-    """O que o SDK exige do espaço de trabalho."""
+    """Devolva o que o SDK exige do espaço de trabalho.
+
+    Parameters
+    ----------
+    app : App
+        O programa.
+
+    Returns
+    -------
+    list of Path
+        Os caminhos que precisam existir.
+    """
     specs = Path(load_config(app.config)["toolchain"]["specs"])
     return [
         app.hardware / "Peripherals/src",

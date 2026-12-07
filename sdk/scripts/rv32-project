@@ -1,10 +1,10 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Comandos de um programa do SDK: rv32-project --project <pasta> <comando>.
 set -euo pipefail
 
-_script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=env.sh
-source "${_script_dir}/env.sh"
+source "${script_dir}/env.sh"
 
 PYTHONPATH="${RV32_SDK_ROOT}" PYTHONDONTWRITEBYTECODE=1 \
-    exec "${RV32_PYTHON}" -m rv32_sdk.cli "$@"
+  exec "${RV32_PYTHON}" -m rv32_sdk.cli "$@"

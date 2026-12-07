@@ -1,4 +1,4 @@
-"""Ajusta o editor (clangd e rust-analyzer) ao programa e à plataforma."""
+"""Ajuste o editor (clangd e rust-analyzer) ao programa e à placa."""
 
 import json
 import re
@@ -11,8 +11,19 @@ from riscv_tools.compiler.build import optimize_flags
 from rv32_sdk.project import App
 
 
-def read_settings(path: Path) -> dict:
-    """Accept VS Code JSON comments/trailing commas without losing values."""
+def read_settings(path: Path) -> dict[str, Any]:
+    """Leia o JSON do VS Code, aceitando comentários e vírgulas finais.
+
+    Parameters
+    ----------
+    path : Path
+        O `settings.json`.
+
+    Returns
+    -------
+    dict of {str: Any}
+        As chaves lidas, vazio se o arquivo não existe.
+    """
     if not path.exists():
         return {}
     text = re.sub(
@@ -28,8 +39,20 @@ def read_settings(path: Path) -> dict:
     return json.loads(text)
 
 
-def _write_json(app: App, path: Path, data: dict) -> None:
-    """Grava um JSON, guardando a primeira versão que havia."""
+def _write_json(
+    app: App, path: Path, data: dict[str, Any] | list[dict[str, Any]]
+) -> None:
+    """Grave um JSON, guardando a primeira versão que havia.
+
+    Parameters
+    ----------
+    app : App
+        O programa.
+    path : Path
+        O arquivo.
+    data : dict of {str: Any} or list of dict of {str: Any}
+        O conteúdo.
+    """
     text = json.dumps(data, indent=2) + "\n"
     if path.exists():
         if path.read_text() == text:
@@ -42,8 +65,21 @@ def _write_json(app: App, path: Path, data: dict) -> None:
     path.write_text(text)
 
 
-def _settings(app: App, compiler: str) -> dict:
-    """As chaves que o SDK mantém no `settings.json`."""
+def _settings(app: App, compiler: str) -> dict[str, Any]:
+    """Devolva as chaves que o SDK mantém no `settings.json`.
+
+    Parameters
+    ----------
+    app : App
+        O programa.
+    compiler : str
+        O compilador do projeto.
+
+    Returns
+    -------
+    dict of {str: Any}
+        As chaves do clangd e, em Rust, as do rust-analyzer.
+    """
     state = app.root / ".rv32"
     keys: dict[str, Any] = {
         "C_Cpp.intelliSenseEngine": "disabled",
@@ -77,15 +113,21 @@ def _settings(app: App, compiler: str) -> dict:
     }
 
 
-def configure(app: App, cfg: dict[str, Any], includes: list[Path]) -> None:
-    """Refresh owned language-server keys, preserving unrelated settings."""
-    compiler = str(cfg["toolchain"]["gcc"])
-    compiler = shutil.which(compiler) or compiler
-    settings_path = app.root / ".vscode/settings.json"
-    settings = read_settings(settings_path)
-    settings.update(_settings(app, compiler))
-    _write_json(app, settings_path, settings)
+def _editor_sources(app: App, cfg: dict[str, Any]) -> list[Path]:
+    """Devolva os fontes que o editor indexa.
 
+    Parameters
+    ----------
+    app : App
+        O programa.
+    cfg : dict of {str: Any}
+        O config completo do programa.
+
+    Returns
+    -------
+    list of Path
+        Os fontes em C do config mais o fonte principal.
+    """
     sources = [
         app.hardware / p
         for p in cfg["paths"]["sources"]
@@ -96,10 +138,33 @@ def configure(app: App, cfg: dict[str, Any], includes: list[Path]) -> None:
     else:
         default = "src/main.cpp" if app.language == "cpp" else "src/main.c"
         sources.insert(0, app.root / str(app.options.get("source", default)))
+    return sources
+
+
+def configure(app: App, cfg: dict[str, Any], includes: list[Path]) -> None:
+    """Atualize as chaves do servidor de linguagem, mantendo as demais.
+
+    Parameters
+    ----------
+    app : App
+        O programa.
+    cfg : dict of {str: Any}
+        O config completo do programa.
+    includes : list of Path
+        As pastas de cabeçalhos do programa.
+    """
+    compiler = str(cfg["toolchain"]["gcc"])
+    compiler = shutil.which(compiler) or compiler
+    settings_path = app.root / ".vscode/settings.json"
+    settings = read_settings(settings_path)
+    settings.update(_settings(app, compiler))
+    _write_json(app, settings_path, settings)
+
+    sources = _editor_sources(app, cfg)
     # O clang não conhece todas as extensões do march do GCC.
     march = "rv32im" if app.has_m else "rv32i"
     folders = [app.hardware / cfg["paths"]["include_dir"], *includes]
-    records = []
+    records: list[dict[str, Any]] = []
     for source in dict.fromkeys(sources):
         if not source.is_file():
             continue

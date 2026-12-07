@@ -8,9 +8,11 @@ import io
 import tomllib
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
-
+from riscv_tools import ram_target
+from riscv_tools.cli import common
 from rv32_sdk import (
     build,
     driver_metadata,
@@ -20,13 +22,43 @@ from rv32_sdk import (
     run,
     rust_support,
 )
-from rv32_sdk.project import SDK, validate
+from rv32_sdk.project import SDK, App, validate
+
+# A primeira memória dos testes termina na palavra 4.
+FIRST: dict[str, dict[str, int]] = {"memory": {"rom_first_end": 16}}
 
 
 def project(tmp_path: Path) -> Path:
-    """Uma pasta de projeto vazia."""
+    """Cria uma pasta de projeto vazia.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Pasta temporária do teste.
+
+    Returns
+    -------
+    Path
+        A pasta, agora com o ``project.yaml``.
+    """
     (tmp_path / "project.yaml").write_text("name: p\n")
     return tmp_path
+
+
+def as_app(namespace: SimpleNamespace) -> App:
+    """Entrega o programa falso onde o SDK espera um ``App``.
+
+    Parameters
+    ----------
+    namespace : SimpleNamespace
+        Programa falso com só os campos que o teste usa.
+
+    Returns
+    -------
+    App
+        O mesmo objeto, visto como ``App``.
+    """
+    return cast("App", namespace)
 
 
 @pytest.mark.parametrize(
@@ -40,8 +72,11 @@ def project(tmp_path: Path) -> Path:
         ({"name": "SERIAL", "kind": "uart"}, "UART"),
     ],
 )
-def test_blocks_of_new_projects_find_their_driver(instance, expected):
-    specs = [
+def test_blocks_of_new_projects_find_their_driver(
+    instance: dict[str, str], expected: str
+) -> None:
+    """Confere que cada bloco de um projeto novo acha o seu driver."""
+    specs: list[dict[str, Any]] = [
         {"name": "TIMER", "instances": ["TIMER"]},
         {"name": "DISPLAY", "instances": ["DISPLAY"]},
         {"name": "GPIO", "kinds": ["gpio"], "instances": ["SWITCHES"]},
@@ -55,19 +90,22 @@ def test_blocks_of_new_projects_find_their_driver(instance, expected):
     assert found == [expected]
 
 
-def test_gpio_group_indexes_follow_the_flattened_order():
+def test_gpio_group_indexes_follow_the_flattened_order() -> None:
+    """Confere que os índices de GPIO seguem a ordem achatada."""
     groups = [("LEDR", 0, 1), ("LEDR", 1, 1), ("GPIO", 0, 8)]
     assert drivers.group_indexes(groups) == {"LEDR": 0, "GPIO": 2}
 
 
-def test_driver_paths_cannot_escape():
+def test_driver_paths_cannot_escape() -> None:
+    """Confere que um caminho de driver não sai da pasta do projeto."""
     for value in ("../x.c", "/etc/passwd", ""):
         with pytest.raises(SystemExit):
             drivers.relative_file(value)
 
 
-def test_edited_generated_files_are_preserved(tmp_path):
-    metadata = {"schema": 1, "umbrella": []}
+def test_edited_generated_files_are_preserved(tmp_path: Path) -> None:
+    """Confere que um arquivo gerado e editado não é sobrescrito."""
+    metadata: dict[str, Any] = {"schema": 1, "umbrella": []}
     drivers.install(tmp_path, {"A/a.h": b"one"}, metadata)
     (tmp_path / "vendor/A/a.h").write_bytes(b"mine")
     with pytest.raises(SystemExit, match="edited"):
@@ -76,7 +114,10 @@ def test_edited_generated_files_are_preserved(tmp_path):
 
 
 @pytest.mark.parametrize("language", ["c", "cpp", "rust"])
-def test_new_program_in_a_project_folder(tmp_path, language):
+def test_new_program_in_a_project_folder(
+    tmp_path: Path, language: str
+) -> None:
+    """Confere que um programa novo nasce dentro da pasta do projeto."""
     folder = project(tmp_path)
     (folder / "README.md").write_text("projeto")
     new.create(language, folder)
@@ -91,7 +132,8 @@ def test_new_program_in_a_project_folder(tmp_path, language):
         new.create(language, folder)
 
 
-def test_new_program_never_overwrites(tmp_path):
+def test_new_program_never_overwrites(tmp_path: Path) -> None:
+    """Confere que um programa novo não sobrescreve um arquivo."""
     folder = project(tmp_path) / "app"
     (folder / "src").mkdir(parents=True)
     (folder / "src/main.c").write_text("meu")
@@ -101,7 +143,8 @@ def test_new_program_never_overwrites(tmp_path):
     assert not (folder / "rv32.toml").exists()
 
 
-def test_new_program_needs_a_project(tmp_path):
+def test_new_program_needs_a_project(tmp_path: Path) -> None:
+    """Confere que um programa novo exige uma pasta de projeto."""
     with pytest.raises(SystemExit, match="projeto"):
         new.create("c", tmp_path / "solto")
 
@@ -114,14 +157,20 @@ def test_new_program_needs_a_project(tmp_path):
         for folder in sorted((SDK / language / "examples").glob("*"))
     ],
 )
-def test_every_example_creates(tmp_path, language, example):
+def test_every_example_creates(
+    tmp_path: Path, language: str, example: str
+) -> None:
+    """Confere que cada exemplo do SDK vira um programa novo."""
     folder = project(tmp_path) / example
     written = new.create(language, folder, example)
     assert "rv32.toml" in written
 
 
-def test_managed_cargo_dependencies_keep_the_users_ones(tmp_path):
-    app = SimpleNamespace(root=tmp_path, options={})
+def test_managed_cargo_dependencies_keep_the_users_ones(
+    tmp_path: Path,
+) -> None:
+    """Confere que as dependências do Cargo mantêm as do usuário."""
+    app = as_app(SimpleNamespace(root=tmp_path, options={}))
     manifest = tmp_path / "Cargo.toml"
     manifest.write_text('[dependencies]\nmine = "1"\n')
     rust_support.install_dependencies(app, {"a": "vendor/a"})
@@ -130,29 +179,45 @@ def test_managed_cargo_dependencies_keep_the_users_ones(tmp_path):
     assert manifest.read_text() == '[dependencies]\nmine = "1"\n'
 
 
-def test_editor_settings_accept_comments(tmp_path):
+def test_editor_settings_accept_comments(tmp_path: Path) -> None:
+    """Confere que as configurações do editor aceitam comentários."""
     path = tmp_path / "settings.json"
     path.write_text('{\n // a\n "url": "http://x",\n}\n')
     assert editor.read_settings(path) == {"url": "http://x"}
 
 
-def test_stdio_follows_the_stdout_size(tmp_path):
+def test_stdio_follows_the_stdout_size(tmp_path: Path) -> None:
+    """Confere que o stdio acompanha o tamanho do buffer de stdout."""
     source = tmp_path / "runtime/stdio.c"
     source.parent.mkdir()
     source.write_text(build.STDOUT_LINE + "\n")
-    app = SimpleNamespace(
+    namespace = SimpleNamespace(
         stdout_capacity=2048, hardware=tmp_path, work=tmp_path / "work"
     )
+    app = as_app(namespace)
     result = build.runtime_sources(app, ["runtime/stdio.c"])
     assert "2048u" in Path(result[0]).read_text()
-    app.stdout_capacity = 1024
+    namespace.stdout_capacity = 1024
     assert build.runtime_sources(app, ["runtime/stdio.c"]) == [
         "runtime/stdio.c"
     ]
 
 
-def board_app(tmp_path, **options):
-    """Um programa de placa sem o projeto em disco."""
+def board_app(tmp_path: Path, **options: Any) -> SimpleNamespace:
+    """Cria um programa de placa sem o projeto em disco.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Pasta temporária do teste.
+    **options : Any
+        Opções do ``rv32.toml`` do programa.
+
+    Returns
+    -------
+    SimpleNamespace
+        O programa falso, com os campos que os testes usam.
+    """
     return SimpleNamespace(
         root=tmp_path,
         options=options,
@@ -174,49 +239,76 @@ def board_app(tmp_path, **options):
     ],
 )
 def test_fpga_runs_the_tools_under_the_board_lock(
-    tmp_path, monkeypatch, mode, flags
-):
-    commands = []
-    monkeypatch.setattr(run.build, "build", lambda *_: None)
-    monkeypatch.setattr(run.build, "publish", lambda *_: None)
-    monkeypatch.setattr(run.build, "run", lambda c, _: commands.append(c))
-    monkeypatch.setattr(run, "read_stdout", lambda *_: None)
-    run.fpga(board_app(tmp_path), mode, None)
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    mode: str,
+    flags: list[str],
+) -> None:
+    """Confere que a FPGA roda o Tools sob o trava da placa."""
+    commands: list[list[str]] = []
+
+    def ignore(*_args: object) -> None:
+        """Ignora a chamada."""
+
+    def record(command: list[str], _cwd: object) -> None:
+        """Guarda o comando que o SDK rodaria."""
+        commands.append(command)
+
+    monkeypatch.setattr(run.build, "build", ignore)
+    monkeypatch.setattr(run.build, "publish", ignore)
+    monkeypatch.setattr(run.build, "run", record)
+    monkeypatch.setattr(run, "read_stdout", ignore)
+    run.fpga(as_app(board_app(tmp_path)), mode, io.StringIO())
     command = commands[0]
     lock = command[3 : command.index("--")]
     assert lock == ["board", "lock", "--board", "de0-cv", "--wait"]
     assert command[command.index("run") :] == ["run", "--only", "app", *flags]
 
 
-def test_stdout_is_read_from_the_reserved_region(tmp_path, monkeypatch):
-    from riscv_tools import ram_target
-    from riscv_tools.cli import common
+def test_stdout_is_read_from_the_reserved_region(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Confere que o stdout é lido da região reservada da RAM."""
+    namespace = board_app(tmp_path)
+    namespace.work.mkdir()
+    (namespace.work / "config.yaml").write_text("")
+    reads: list[tuple[int, int]] = []
 
-    app = board_app(tmp_path)
-    app.work.mkdir()
-    (app.work / "config.yaml").write_text("")
-    reads = []
-
-    def read_words(_link, _target, offset, count):
+    def read_words(
+        _link: object, _target: object, offset: int, count: int
+    ) -> list[int]:
+        """Devolve as palavras que a RAM teria no deslocamento dado."""
         reads.append((offset, count))
         if count == 2 and len(reads) == 1:
             return [5, 0]
         return [int.from_bytes(b"ola\n", "little"), ord("!")]
 
-    monkeypatch.setattr(
-        run, "load_config", lambda _: {"memory": {"ram_base": 0x1000}}
-    )
-    monkeypatch.setattr(common, "jtag_link", lambda _: "link")
-    monkeypatch.setattr(ram_target, "target_from_config", lambda *_: "ram")
+    def load_config(_path: object) -> dict[str, Any]:
+        """Devolve a configuração com a base da RAM."""
+        return {"memory": {"ram_base": 0x1000}}
+
+    def jtag_link(_config: object) -> str:
+        """Devolve um enlace falso."""
+        return "link"
+
+    def target_from_config(*_args: object) -> str:
+        """Devolve um alvo de RAM falso."""
+        return "ram"
+
+    monkeypatch.setattr(run, "load_config", load_config)
+    monkeypatch.setattr(common, "jtag_link", jtag_link)
+    monkeypatch.setattr(ram_target, "target_from_config", target_from_config)
     monkeypatch.setattr(ram_target, "read_words", read_words)
-    sink = io.TextIOWrapper(io.BytesIO())
-    run.read_stdout(app, sink)
-    assert sink.buffer.getvalue() == b"ola\n!"
+    raw = io.BytesIO()
+    sink = io.TextIOWrapper(raw)
+    run.read_stdout(as_app(namespace), sink)
+    assert raw.getvalue() == b"ola\n!"
     assert reads == [(64, 2), (66, 2)]
 
 
 @pytest.mark.parametrize("count", [1, 2, 3])
-def test_a_platform_takes_several_memories_on_each_side(count):
+def test_a_platform_takes_several_memories_on_each_side(count: int) -> None:
+    """Confere que a plataforma aceita várias memórias de cada lado."""
     segment = {"type": "emulated", "size": "64K"}
     validate(
         {
@@ -230,7 +322,8 @@ def test_a_platform_takes_several_memories_on_each_side(count):
     )
 
 
-def test_a_platform_needs_both_memory_sides():
+def test_a_platform_needs_both_memory_sides() -> None:
+    """Confere que a plataforma exige memória de código e de dados."""
     with pytest.raises(SystemExit, match="memory.data"):
         validate(
             {
@@ -240,8 +333,25 @@ def test_a_platform_needs_both_memory_sides():
         )
 
 
-def compiled(tmp_path, words, target="fpga"):
-    """Um programa de placa com um `.mif` de `words` palavras."""
+def compiled(
+    tmp_path: Path, words: list[int], target: str = "fpga"
+) -> SimpleNamespace:
+    """Cria um programa de placa com um `.mif` de `words` palavras.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Pasta temporária do teste.
+    words : list of int
+        Palavras que o ``.mif`` contém.
+    target : str, optional
+        Alvo do programa, por padrão ``fpga``.
+
+    Returns
+    -------
+    SimpleNamespace
+        O programa falso, com o ``.mif`` gravado.
+    """
     app = board_app(tmp_path)
     app.target = target
     mif = app.work / "build/real/app.mif"
@@ -253,14 +363,11 @@ def compiled(tmp_path, words, target="fpga"):
     return app
 
 
-# A primeira memória dos testes termina na palavra 4.
-FIRST = {"memory": {"rom_first_end": 16}}
-
-
-def test_a_program_past_the_first_memory_is_refused(tmp_path):
+def test_a_program_past_the_first_memory_is_refused(tmp_path: Path) -> None:
+    """Confere que um programa além da primeira memória é recusado."""
     app = compiled(tmp_path, [1, 2, 3, 4, 0, 5])
     with pytest.raises(SystemExit, match="passa 8 bytes.*0x00000010"):
-        build.check_first_memory(app, FIRST)
+        build.check_first_memory(as_app(app), FIRST)
 
 
 @pytest.mark.parametrize(
@@ -271,12 +378,20 @@ def test_a_program_past_the_first_memory_is_refused(tmp_path):
         ([1, 2, 3, 4, 5], "fpga", {"memory": {}}),
     ],
 )
-def test_a_program_the_tools_accepts_passes(tmp_path, words, target, config):
-    build.check_first_memory(compiled(tmp_path, words, target), config)
+def test_a_program_the_tools_accepts_passes(
+    tmp_path: Path,
+    words: list[int],
+    target: str,
+    config: dict[str, dict[str, int]],
+) -> None:
+    """Confere que um programa que o Tools aceita passa."""
+    app = compiled(tmp_path, words, target)
+    build.check_first_memory(as_app(app), config)
 
 
-def test_a_board_platform_refuses_to_simulate(tmp_path):
+def test_a_board_platform_refuses_to_simulate(tmp_path: Path) -> None:
+    """Confere que uma plataforma de placa recusa a simulação."""
     app = board_app(tmp_path)
     app.target = "fpga"
     with pytest.raises(SystemExit, match="não tem simulação"):
-        run.simulate(app, None)
+        run.simulate(as_app(app), io.StringIO())

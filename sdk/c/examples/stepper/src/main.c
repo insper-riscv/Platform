@@ -1,30 +1,38 @@
-#include "rv32_drivers.h"
-
-#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 
-/* Enable only after matching IN1..IN4 to the physical wiring. */
-static const bool RUN_MOTOR = false;
-static const size_t MOTOR_PINS[4] = {0, 1, 2, 3};
-static const uint8_t PHASES[8] = {1, 3, 2, 6, 4, 12, 8, 9};
-static const size_t STEP_COUNT = 1024;
-/* periph-de0-cv: CLINT runs at 1 MHz, so 2000 ticks = 2 ms. */
-static const uint64_t STEP_TICKS = 2000;
+#include "rv32_drivers.h"
 
+/* Ligue só depois de casar IN1..IN4 com a fiação física. */
+static constexpr bool kRunMotor = false;
+
+/* Pinos lógicos do GPIO ligados a IN1..IN4. */
+static constexpr size_t kMotorPins[4] = {0, 1, 2, 3};
+
+/* Padrão das bobinas em cada uma das oito fases de meio passo. */
+static constexpr uint8_t kPhases[8] = {1, 3, 2, 6, 4, 12, 8, 9};
+
+/* Meios passos de cada volta do teste. */
+static constexpr size_t kStepCount = 1024;
+
+/* periph-de0-cv: o CLINT roda a 1 MHz, então 2000 ticks são 2 ms. */
+static constexpr uint64_t kStepTicks = 2000;
+
+/* O motor: os dois periféricos, os pinos, a fase atual e se foi montado. */
 typedef struct {
     rv32_gpio_t gpio;
     rv32_clint_t timer;
     size_t pins[4];
     size_t phase;
     bool valid;
-} stepper_t;
+} Stepper;
 
-static stepper_t stepper_new(rv32_gpio_t gpio, rv32_clint_t timer,
-                             const size_t pins[4])
-{
-    stepper_t motor = {.gpio = gpio, .timer = timer, .phase = 0, .valid = false};
+/* Monta o motor e deixa os pinos como saída; `valid` fica falso se algum
+ * periférico ou pino não serve. */
+static Stepper StepperNew(rv32_gpio_t gpio, rv32_clint_t timer,
+                          const size_t pins[4]) {
+    Stepper motor = {.gpio = gpio, .timer = timer, .phase = 0, .valid = false};
 
     if (!rv32_gpio_valid(gpio) || !rv32_clint_valid(timer)) {
         return motor;
@@ -44,7 +52,8 @@ static stepper_t stepper_new(rv32_gpio_t gpio, rv32_clint_t timer,
         motor.pins[i] = pins[i];
     }
 
-    /* This demo owns its GPIO group. Preload zero before enabling outputs. */
+    /* Esta demonstração é dona do seu grupo de GPIO. Carrega zero antes de
+     * habilitar as saídas. */
     rv32_gpio_write(gpio, 0);
 
     for (size_t i = 0; i < 4; ++i) {
@@ -58,8 +67,8 @@ static stepper_t stepper_new(rv32_gpio_t gpio, rv32_clint_t timer,
     return motor;
 }
 
-static bool stepper_release(stepper_t *motor)
-{
+/* Desliga as quatro bobinas; devolve falso se alguma escrita falhou. */
+static bool StepperRelease(Stepper* motor) {
     bool ok = true;
 
     for (size_t i = 0; i < 4; ++i) {
@@ -69,42 +78,43 @@ static bool stepper_release(stepper_t *motor)
     return ok;
 }
 
-static void wait_ticks(rv32_clint_t timer, uint64_t ticks)
-{
+/* Espera o número de ticks do CLINT. */
+static void WaitTicks(rv32_clint_t timer, uint64_t ticks) {
     uint64_t start = rv32_clint_time(timer);
 
     while (rv32_clint_time(timer) - start < ticks) {
-        /* Wait on the CLINT, independently of compiler optimization. */
+        /* Espera pelo CLINT, independente da otimização do compilador. */
     }
 }
 
-static bool stepper_move(stepper_t *motor, bool forward, size_t steps)
-{
+/* Gira o motor o número de meios passos no sentido pedido e solta as
+ * bobinas. */
+static bool StepperMove(Stepper* motor, bool forward, size_t steps) {
     if (!motor->valid) {
         return false;
     }
 
     for (size_t step = 0; step < steps; ++step) {
-        uint8_t pattern = PHASES[motor->phase];
+        uint8_t pattern = kPhases[motor->phase];
 
         for (size_t coil = 0; coil < 4; ++coil) {
             if (!rv32_gpio_pin_write(motor->gpio, motor->pins[coil],
                                      (pattern & (1u << coil)) != 0)) {
-                (void)stepper_release(motor);
+                (void)StepperRelease(motor);
 
                 return false;
             }
         }
 
-        wait_ticks(motor->timer, STEP_TICKS);
+        WaitTicks(motor->timer, kStepTicks);
         motor->phase = (motor->phase + (forward ? 1u : 7u)) % 8u;
     }
 
-    return stepper_release(motor);
+    return StepperRelease(motor);
 }
 
-int main(void)
-{
+/* Confere o GPIO e o CLINT e, com kRunMotor, gira o motor nos dois sentidos. */
+int main(void) {
     rv32_gpio_t gpio = rv32_gpio_platform_group_new(RV32_GPIO_GPIO_GROUP);
     rv32_clint_t timer = rv32_clint_platform_new();
 
@@ -116,30 +126,32 @@ int main(void)
 
     uint64_t before = rv32_clint_time(timer);
 
-    wait_ticks(timer, 1000);
+    WaitTicks(timer, 1000);
 
     if (rv32_clint_time(timer) <= before || gpio.pin_count < 4) {
         return 2;
     }
 
-    if (!RUN_MOTOR) {
-        puts("C: GPIO and CLINT available; timer PASS; motor outputs not enabled");
+    if (!kRunMotor) {
+        puts(
+            "C: GPIO and CLINT available; timer PASS; motor outputs not "
+            "enabled");
 
         return 0;
     }
 
-    stepper_t motor = stepper_new(gpio, timer, MOTOR_PINS);
+    Stepper motor = StepperNew(gpio, timer, kMotorPins);
 
     puts("C: 1024 half-steps forward");
 
-    if (!stepper_move(&motor, true, STEP_COUNT)) {
+    if (!StepperMove(&motor, true, kStepCount)) {
         return 3;
     }
 
-    wait_ticks(timer, 250000);
+    WaitTicks(timer, 250000);
     puts("C: 1024 half-steps backward");
 
-    if (!stepper_move(&motor, false, STEP_COUNT)) {
+    if (!StepperMove(&motor, false, kStepCount)) {
         return 4;
     }
 

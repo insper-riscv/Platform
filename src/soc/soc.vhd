@@ -197,15 +197,15 @@ entity soc is
         -- Habilitação de leitura da busca de instrução ('1' = lê).
         o_if_rden           : out   std_logic;
         -- Palavra de instrução lida da BOOT_MEMORY.
-        i_boot_data         : in    word_t := (others => '0');
+        i_boot_data         : in    word_st := (others => '0');
         -- Palavra de instrução lida da ROM interna.
-        i_rom_data          : in    word_t := (others => '0');
+        i_rom_data          : in    word_st := (others => '0');
         -- Endereço de palavra da segunda porta da ROM interna (estágio MEM).
         o_rom_addr2         : out   std_logic_vector(ADDR_BITS - 3 downto 0);
         -- Habilitação de leitura da segunda porta da ROM interna ('1' = lê).
         o_rom_rden2         : out   std_logic;
         -- Palavra de dado lida da segunda porta da ROM interna.
-        i_rom_data2         : in    word_t := (others => '0');
+        i_rom_data2         : in    word_st := (others => '0');
         -- Habilita geral da RAM interna do núcleo (estágio MEM).
         o_ram_en            : out   std_logic;
         -- Habilita de escrita da RAM interna do núcleo.
@@ -213,15 +213,15 @@ entity soc is
         -- Habilita de leitura da RAM interna do núcleo.
         o_ram_rden          : out   std_logic;
         -- Endereço de byte do acesso à RAM interna do núcleo.
-        o_ram_addr          : out   addr_t;
+        o_ram_addr          : out   addr_st;
         -- Dado de escrita da RAM interna do núcleo.
-        o_ram_wdata         : out   word_t;
+        o_ram_wdata         : out   word_st;
         -- Habilita de bytes da escrita na RAM interna do núcleo.
         o_ram_byteena       : out   std_logic_vector(3 downto 0);
         -- Dado lido da RAM interna do núcleo.
-        i_ram_rdata         : in    word_t := (others => '0');
+        i_ram_rdata         : in    word_st := (others => '0');
         -- Chip de FLASH: endereço de byte do acesso.
-        o_flash_addr        : out   addr_t;
+        o_flash_addr        : out   addr_st;
         -- Chip de FLASH: habilitação de leitura ('1' = lê).
         o_flash_rden        : out   std_logic;
         -- Chip de FLASH: pedido de linha inteira de cache ('1' = acesso em linha).
@@ -233,7 +233,7 @@ entity soc is
         -- Chip de FLASH: ocupado com um acesso, evento do Zihpm ('1' = ocupado).
         i_flash_busy        : in    std_logic                     := '0';
         -- Chip de FLASH: palavra lida.
-        i_flash_rdata       : in    word_t := (others => '0');
+        i_flash_rdata       : in    word_st := (others => '0');
         -- Chip de FLASH: linha lida, barramento largo de 96 bits.
         i_flash_rdata_x     : in    std_logic_vector(3 * XLEN - 1 downto 0) := (others => '0');
         -- Controlador de FLASH: pulso que entrega um comando ao chip.
@@ -242,7 +242,7 @@ entity soc is
         -- desproteger).
         o_flash_cmd_op      : out   std_logic_vector(2 downto 0);
         -- Controlador de FLASH: endereço de byte do comando.
-        o_flash_cmd_addr    : out   addr_t;
+        o_flash_cmd_addr    : out   addr_st;
         -- Controlador de FLASH: o chip executa um apagar ou uma gravação ('1' = ocupado).
         i_flash_cmd_busy    : in    std_logic                     := '0';
         -- Controlador de FLASH: o latch de escrita do chip está armado ('1').
@@ -252,17 +252,17 @@ entity soc is
         -- Controlador de FLASH: índice da palavra do buffer de página lida pela gravação do chip.
         i_flash_buf_idx     : in    std_logic_vector(5 downto 0)  := (others => '0');
         -- Controlador de FLASH: palavra do buffer de página, com leitura registrada.
-        o_flash_buf_data    : out   word_t;
+        o_flash_buf_data    : out   word_st;
         -- Região da FLASH regravada: pulso que derruba as linhas das caches de i_inval_first a i_inval_last (bytes).
         i_inval_valid       : in    std_logic                     := '0';
         -- Região da FLASH regravada: primeiro endereço de byte.
-        i_inval_first       : in    addr_t := (others => '0');
+        i_inval_first       : in    addr_st := (others => '0');
         -- Região da FLASH regravada: último endereço de byte.
-        i_inval_last        : in    addr_t := (others => '0');
+        i_inval_last        : in    addr_st := (others => '0');
         -- Chip de RAM, porta de dados: endereço de byte do acesso.
-        o_ramd_addr         : out   addr_t;
+        o_ramd_addr         : out   addr_st;
         -- Chip de RAM, porta de dados: dado de escrita.
-        o_ramd_wdata        : out   word_t;
+        o_ramd_wdata        : out   word_st;
         -- Chip de RAM, porta de dados: habilitação de bytes da escrita.
         o_ramd_byteena      : out   std_logic_vector(3 downto 0);
         -- Chip de RAM, porta de dados: habilitação de leitura ('1' = lê).
@@ -278,11 +278,11 @@ entity soc is
         -- Chip de RAM, porta de dados: acesso concluído ('1' = pronto).
         i_ramd_ready        : in    std_logic                     := '0';
         -- Chip de RAM, porta de dados: palavra lida.
-        i_ramd_rdata        : in    word_t := (others => '0');
+        i_ramd_rdata        : in    word_st := (others => '0');
         -- Chip de RAM, porta de dados: linha lida, barramento largo de 96 bits.
         i_ramd_rdata_x      : in    std_logic_vector(3 * XLEN - 1 downto 0) := (others => '0');
         -- Chip de RAM, porta de instruções: endereço de byte do acesso.
-        o_rami_addr         : out   addr_t;
+        o_rami_addr         : out   addr_st;
         -- Chip de RAM, porta de instruções: habilitação de leitura ('1' = lê).
         o_rami_rden         : out   std_logic;
         -- Chip de RAM, porta de instruções: pedido de linha inteira de cache ('1' = acesso em linha).
@@ -292,7 +292,7 @@ entity soc is
         -- Chip de RAM, porta de instruções: acesso concluído ('1' = pronto).
         i_rami_ready        : in    std_logic                     := '0';
         -- Chip de RAM, porta de instruções: palavra lida.
-        i_rami_rdata        : in    word_t := (others => '0');
+        i_rami_rdata        : in    word_st := (others => '0');
         -- Chip de RAM, porta de instruções: linha lida, barramento largo de 96 bits.
         i_rami_rdata_x      : in    std_logic_vector(3 * XLEN - 1 downto 0) := (others => '0');
         -- Chaves (pinos do GPIO), uma por bit do papel.
@@ -344,7 +344,7 @@ entity soc is
         -- Periféricos externos: endereço de palavra dentro da janela, o mesmo para todos.
         o_ext_addr          : out   std_logic_vector(ext_addr_width - 1 downto 0);
         -- Periféricos externos: dado de escrita, o mesmo para todos.
-        o_ext_wdata         : out   word_t;
+        o_ext_wdata         : out   word_st;
         -- Periféricos externos: habilitação de bytes da escrita, a mesma para todos.
         o_ext_byteena       : out   std_logic_vector(3 downto 0);
         -- Periféricos externos: pulso de escrita, um bit por periférico na ordem de ext_indices.
@@ -717,34 +717,34 @@ architecture behaviour of soc is
     end function ext_lines_valid;
 
     -- Primeiro endereço da FLASH, do config_pkg.
-    constant FLASH_FIRST : addr_t := std_logic_vector(work.config_pkg.FLASH_BASE(ADDR_BITS - 1 downto 0));
+    constant FLASH_FIRST : addr_st := std_logic_vector(work.config_pkg.FLASH_BASE(ADDR_BITS - 1 downto 0));
     -- Último endereço da FLASH, do config_pkg.
-    constant FLASH_LAST  : addr_t := std_logic_vector(resize(work.config_pkg.FLASH_END - 1, ADDR_BITS));
+    constant FLASH_LAST  : addr_st := std_logic_vector(resize(work.config_pkg.FLASH_END - 1, ADDR_BITS));
     -- Primeiro endereço da RAM, do config_pkg.
-    constant RAM_FIRST   : addr_t := std_logic_vector(work.config_pkg.RAM_BASE(ADDR_BITS - 1 downto 0));
+    constant RAM_FIRST   : addr_st := std_logic_vector(work.config_pkg.RAM_BASE(ADDR_BITS - 1 downto 0));
     -- Último endereço da RAM, do config_pkg.
-    constant RAM_LAST    : addr_t := std_logic_vector(resize(work.config_pkg.RAM_END - 1, ADDR_BITS));
+    constant RAM_LAST    : addr_st := std_logic_vector(resize(work.config_pkg.RAM_END - 1, ADDR_BITS));
 
     -- Tamanho máximo, em KiB, de uma região que a janela das caches cobre.
     constant CACHE_WINDOW_KIB : natural := 2 ** (cache_window_bits - 10);
 
     -- Sinais do núcleo: busca de instrução e FLASH interna.
-    signal if_addr     : addr_t;
+    signal if_addr     : addr_st;
     -- Endereço de busca do PC do ciclo seguinte (o_if_addr_nx do núcleo).
-    signal if_addr_nx  : addr_t;
+    signal if_addr_nx  : addr_st;
     -- Endereço que as memórias de instrução leem: o do ciclo seguinte com early_fetch_addr, ou o PC atual.
-    signal if_addr_mem : addr_t;
+    signal if_addr_mem : addr_st;
     -- Habilitação de leitura da busca de instrução ('1' = lê).
     signal if_rden     : std_logic;
     -- Endereço da segunda porta da FLASH (estágio MEM).
-    signal flash_addr2 : addr_t;
+    signal flash_addr2 : addr_st;
     -- Habilitação de leitura da segunda porta da FLASH ('1' = lê).
     signal flash_rden2 : std_logic;
 
     -- Sinais do núcleo: RAM interna.
-    signal ram_addr    : addr_t;
+    signal ram_addr    : addr_st;
     -- Dado de escrita na RAM do núcleo.
-    signal ram_wdata   : word_t;
+    signal ram_wdata   : word_st;
     -- Habilitação geral da RAM do núcleo (estágio MEM).
     signal ram_en      : std_logic;
     -- Habilitação de escrita da RAM do núcleo ('1' = escreve).
@@ -779,7 +779,7 @@ architecture behaviour of soc is
     -- Janela de periféricos: deslocamento de palavra dentro do periférico (a janela do PLIC é a maior).
     signal p_addr    : std_logic_vector(plic_addr_width - 1 downto 0);
     -- Janela de periféricos: dado de escrita.
-    signal p_wdata   : word_t;
+    signal p_wdata   : word_st;
     -- Janela de periféricos: habilita de bytes da escrita.
     signal p_byteena : std_logic_vector(3 downto 0);
     -- Janela de periféricos: pulso de escrita, um bit por periférico.
@@ -790,9 +790,9 @@ architecture behaviour of soc is
     signal p_rdata   : std_logic_vector(periph_count * XLEN - 1 downto 0) := (others => '0');
 
     -- Sinais do núcleo: barramento externo de dados.
-    signal sdram_addr    : addr_t;
+    signal sdram_addr    : addr_st;
     -- Dado de escrita do barramento externo do núcleo.
-    signal sdram_wdata   : word_t;
+    signal sdram_wdata   : word_st;
     -- Habilitação de bytes da escrita no barramento externo.
     signal sdram_byteena : std_logic_vector(3 downto 0);
     -- Habilitação de leitura do barramento externo ('1' = lê).
@@ -802,14 +802,14 @@ architecture behaviour of soc is
     -- O acesso externo do núcleo cai numa memória do barramento (a FLASH ou a RAM), classificado e registrado pelo núcleo.
     signal sdram_is_mem  : std_logic;
     -- Dado lido do barramento externo devolvido ao núcleo.
-    signal sdram_rdata   : word_t := (others => '0');
+    signal sdram_rdata   : word_st := (others => '0');
     -- Resposta do barramento externo pronta ('1' = pronta).
     signal sdram_ready   : std_logic                     := '1';
     -- Avanço do pipeline do núcleo liberado pela memória ('1' = avança).
     signal mem_advance   : std_logic;
 
     -- Sinais do núcleo: cache de instruções.
-    signal ic_data  : word_t := (others => '0');
+    signal ic_data  : word_st := (others => '0');
     -- Cache de instruções pronta com a palavra pedida ('1' = pronta).
     signal ic_ready : std_logic                     := '1';
     -- Seleciona a cache de instruções para a região da ROM ('1' = selecionada).
@@ -834,9 +834,9 @@ architecture behaviour of soc is
     signal hpm_ext_events : std_logic_vector(2 downto 0);
 
     -- Interconexão e cache de dados: lado do núcleo e lado da memória.
-    signal m_addr    : addr_t;
+    signal m_addr    : addr_st;
     -- Interconexão do núcleo para a cache de dados: dado de escrita.
-    signal m_wdata   : word_t;
+    signal m_wdata   : word_st;
     -- Interconexão do núcleo para a cache de dados: habilitação de bytes da escrita.
     signal m_byteena : std_logic_vector(3 downto 0);
     -- Interconexão do núcleo para a cache de dados: habilitação de leitura ('1' = lê).
@@ -846,11 +846,11 @@ architecture behaviour of soc is
     -- Interconexão do núcleo para a cache de dados: acesso concluído ('1' = pronto).
     signal m_ready   : std_logic;
     -- Interconexão do núcleo para a cache de dados: dado lido.
-    signal m_rdata   : word_t;
+    signal m_rdata   : word_st;
     -- Cache de dados, lado da memória: endereço de byte do acesso.
-    signal dd_addr   : addr_t;
+    signal dd_addr   : addr_st;
     -- Cache de dados, lado da memória: dado de escrita.
-    signal dd_wdata  : word_t;
+    signal dd_wdata  : word_st;
     -- Cache de dados, lado da memória: habilitação de bytes da escrita.
     signal dd_be     : std_logic_vector(3 downto 0);
     -- Cache de dados, lado da memória: habilitação de leitura ('1' = lê).
@@ -864,7 +864,7 @@ architecture behaviour of soc is
     -- Cache de dados, lado da memória: acesso concluído ('1' = pronto).
     signal dd_ready  : std_logic;
     -- Cache de dados, lado da memória: dado lido.
-    signal dd_rdata  : word_t;
+    signal dd_rdata  : word_st;
     -- Cache de dados, lado da memória: linha a escrever, barramento largo de 96 bits.
     signal dd_wdx    : std_logic_vector(3 * XLEN - 1 downto 0);
     -- Cache de dados, lado da memória: linha lida, barramento largo de 96 bits.
@@ -875,7 +875,7 @@ architecture behaviour of soc is
     signal dc_busy   : std_logic;
 
     -- Cache de instruções: lado da memória.
-    signal id_addr  : addr_t;
+    signal id_addr  : addr_st;
     -- Cache de instruções, lado da memória: habilitação de leitura ('1' = lê).
     signal id_rden  : std_logic;
     -- Cache de instruções, lado da memória: avanço para a próxima palavra da linha ('1' = avança).
@@ -883,16 +883,16 @@ architecture behaviour of soc is
     -- Cache de instruções, lado da memória: acesso concluído ('1' = pronto).
     signal id_ready : std_logic;
     -- Cache de instruções, lado da memória: dado lido.
-    signal id_rdata : word_t;
+    signal id_rdata : word_st;
     -- Cache de instruções, lado da memória: pedido de linha inteira de cache ('1' = acesso em linha).
     signal id_line  : std_logic;
     -- Cache de instruções, lado da memória: linha lida, barramento largo de 96 bits.
     signal id_rdx   : std_logic_vector(3 * XLEN - 1 downto 0);
 
     -- Roteadores por região (as duas memórias externas): lado do chip de RAM de cada um.
-    signal si_addr  : addr_t;
+    signal si_addr  : addr_st;
     -- Roteador da ROM para o chip de RAM: dado de escrita.
-    signal si_wdata : word_t;
+    signal si_wdata : word_st;
     -- Roteador da ROM para o chip de RAM: habilitação de bytes da escrita.
     signal si_be    : std_logic_vector(3 downto 0);
     -- Roteador da ROM para o chip de RAM: habilitação de leitura ('1' = lê).
@@ -906,15 +906,15 @@ architecture behaviour of soc is
     -- Roteador da ROM para o chip de RAM: acesso concluído ('1' = pronto).
     signal si_ready : std_logic;
     -- Roteador da ROM para o chip de RAM: dado lido.
-    signal si_rdata : word_t;
+    signal si_rdata : word_st;
     -- Roteador da ROM para o chip de RAM: linha a escrever, barramento largo de 96 bits.
     signal si_wdx   : std_logic_vector(3 * XLEN - 1 downto 0);
     -- Roteador da ROM para o chip de RAM: linha lida, barramento largo de 96 bits.
     signal si_rdx   : std_logic_vector(3 * XLEN - 1 downto 0);
     -- Roteador de dados para o chip de RAM: endereço de byte do acesso.
-    signal sd_addr  : addr_t;
+    signal sd_addr  : addr_st;
     -- Roteador de dados para o chip de RAM: dado de escrita.
-    signal sd_wdata : word_t;
+    signal sd_wdata : word_st;
     -- Roteador de dados para o chip de RAM: habilitação de bytes da escrita.
     signal sd_be    : std_logic_vector(3 downto 0);
     -- Roteador de dados para o chip de RAM: habilitação de leitura ('1' = lê).
@@ -928,7 +928,7 @@ architecture behaviour of soc is
     -- Roteador de dados para o chip de RAM: acesso concluído ('1' = pronto).
     signal sd_ready : std_logic;
     -- Roteador de dados para o chip de RAM: dado lido.
-    signal sd_rdata : word_t;
+    signal sd_rdata : word_st;
     -- Roteador de dados para o chip de RAM: linha a escrever, barramento largo de 96 bits.
     signal sd_wdx   : std_logic_vector(3 * XLEN - 1 downto 0);
     -- Roteador de dados para o chip de RAM: linha lida, barramento largo de 96 bits.
@@ -936,17 +936,17 @@ architecture behaviour of soc is
 
     -- Roteadores por região (as duas memórias externas): lado do chip de FLASH.
     -- Endereço e dado lido dos roteadores A, B e C do chip de FLASH.
-    signal fa_addr  : addr_t;
+    signal fa_addr  : addr_st;
     -- Roteador A, lado da FLASH: dado lido.
-    signal fa_rdata : word_t;
+    signal fa_rdata : word_st;
     -- Roteador B, lado da FLASH: endereço.
-    signal fb_addr  : addr_t;
+    signal fb_addr  : addr_st;
     -- Roteador B, lado da FLASH: dado lido.
-    signal fb_rdata : word_t;
+    signal fb_rdata : word_st;
     -- Roteador C, lado da FLASH: endereço.
-    signal fc_addr  : addr_t;
+    signal fc_addr  : addr_st;
     -- Roteador C, lado da FLASH: dado lido.
-    signal fc_rdata : word_t;
+    signal fc_rdata : word_st;
     -- Roteador A para o chip de FLASH: leitura, pedido de linha, avanço e resposta pronta.
     signal fa_rden  : std_logic;
     -- Roteador A, lado da FLASH: pedido de linha de cache.
@@ -979,9 +979,9 @@ architecture behaviour of soc is
     signal fc_rdx   : std_logic_vector(3 * XLEN - 1 downto 0);
 
     -- Portas do chip de RAM externo: dados e instruções.
-    signal rc_d_addr  : addr_t := (others => '0');
+    signal rc_d_addr  : addr_st := (others => '0');
     -- Porta de dados do chip de RAM externo: dado de escrita.
-    signal rc_d_wdata : word_t := (others => '0');
+    signal rc_d_wdata : word_st := (others => '0');
     -- Porta de dados do chip de RAM externo: habilitação de bytes da escrita.
     signal rc_d_be    : std_logic_vector(3 downto 0)  := (others => '0');
     -- Porta de dados do chip de RAM externo: habilitação de leitura ('1' = lê).
@@ -997,11 +997,11 @@ architecture behaviour of soc is
     -- Porta de dados do chip de RAM externo: acesso concluído ('1' = pronto).
     signal rc_d_ready : std_logic;
     -- Porta de dados do chip de RAM externo: dado lido.
-    signal rc_d_rdata : word_t;
+    signal rc_d_rdata : word_st;
     -- Porta de dados do chip de RAM externo: linha lida, barramento largo de 96 bits.
     signal rc_d_rdx   : std_logic_vector(3 * XLEN - 1 downto 0);
     -- Porta de instruções do chip de RAM externo: endereço de byte do acesso.
-    signal rc_i_addr  : addr_t := (others => '0');
+    signal rc_i_addr  : addr_st := (others => '0');
     -- Porta de instruções do chip de RAM externo: habilitação de leitura ('1' = lê).
     signal rc_i_rden  : std_logic                     := '0';
     -- Porta de instruções do chip de RAM externo: pedido de linha inteira de cache ('1' = acesso em linha).
@@ -1011,7 +1011,7 @@ architecture behaviour of soc is
     -- Porta de instruções do chip de RAM externo: acesso concluído ('1' = pronto).
     signal rc_i_ready : std_logic;
     -- Porta de instruções do chip de RAM externo: dado lido.
-    signal rc_i_rdata : word_t;
+    signal rc_i_rdata : word_st;
     -- Porta de instruções do chip de RAM externo: linha lida, barramento largo de 96 bits.
     signal rc_i_rdx   : std_logic_vector(3 * XLEN - 1 downto 0);
 
@@ -1212,7 +1212,7 @@ begin
     gen_irq_registered : if registered_irqs generate
     begin
 
-        p_irq_registers : process (i_clk_core) is
+        proc_irq_registers : process (i_clk_core) is
         begin
 
             if rising_edge(i_clk_core) then
@@ -1221,11 +1221,11 @@ begin
                 irq_external_q <= irq_external;
             end if;
 
-        end process p_irq_registers;
+        end process proc_irq_registers;
 
     end generate gen_irq_registered;
 
-    u_core : entity work.core
+    inst_core : entity work.core
         generic map (
             hpm_counters  => hpm_counters,
             hpm_width     => hpm_width,
@@ -1284,7 +1284,7 @@ begin
     gen_data_port : if ROM_PORT or RAM_PORT or HAS_PERIPHERALS generate
     begin
 
-        u_interconnect : entity work.ext_interconnect
+        inst_interconnect : entity work.ext_interconnect
             generic map (
                 periph_count      => periph_count,
                 periph_bases      => periph_bases,
@@ -1348,7 +1348,7 @@ begin
     gen_interrupts : if HAS_INTERRUPTS generate
     begin
 
-        u_clint : entity work.clint
+        inst_clint : entity work.clint
             generic map (
                 tick_cycles => clint_tick_cycles
             )
@@ -1364,7 +1364,7 @@ begin
                 o_mtime        => clint_mtime
             );
 
-        u_plic : entity work.plic
+        inst_plic : entity work.plic
             generic map (
                 n_sources     => plic_n_sources,
                 priority_bits => plic_priority_bits,
@@ -1390,7 +1390,7 @@ begin
     gen_switches : if HAS_SWITCHES_ROLE generate
     begin
 
-        u_switches : entity work.gpio
+        inst_switches : entity work.gpio
             generic map (
                 pin_count      => switches_width,
                 group_count    => 1,
@@ -1417,7 +1417,7 @@ begin
     gen_keys : if HAS_KEYS_ROLE generate
     begin
 
-        u_keys : entity work.gpio
+        inst_keys : entity work.gpio
             generic map (
                 pin_count      => keys_width,
                 group_count    => 1,
@@ -1444,7 +1444,7 @@ begin
     gen_display : if HAS_DISPLAY_ROLE generate
     begin
 
-        u_display : entity work.seg_display
+        inst_display : entity work.seg_display
             generic map (
                 digits => display_digits, active_low => display_active_low
             )
@@ -1475,7 +1475,7 @@ begin
     gen_uart_jtag : if has_uart_jtag generate
     begin
 
-        u_uart_jtag : entity work.console
+        inst_uart_jtag : entity work.console
             generic map (
                 backend => "jtag"
             )
@@ -1504,7 +1504,7 @@ begin
     gen_flash_ctrl : if has_flash_ctrl generate
     begin
 
-        u_flash_ctrl : entity work.flash_controller
+        inst_flash_ctrl : entity work.flash_controller
             port map (
                 i_clk       => i_clk_core,
                 i_rst       => i_rst,
@@ -1549,7 +1549,7 @@ begin
         constant WINDOW  : natural := timer_indices(t);
     begin
 
-        u_timer : entity work.timer
+        inst_timer : entity work.timer
             port map (
                 i_clk      => i_clk_core,
                 i_rst      => i_rst,
@@ -1600,7 +1600,7 @@ begin
     gen_uart_pins : if has_uart_pins generate
     begin
 
-        u_uart_pins : entity work.console
+        inst_uart_pins : entity work.console
             generic map (
                 backend   => "pinos",
                 tx_invert => uart_tx_invert,
@@ -1629,7 +1629,7 @@ begin
     gen_dcache : if (ROM_PORT or RAM_PORT) and HAS_DCACHE generate
     begin
 
-        u_dcache : entity work.dcache
+        inst_dcache : entity work.dcache
             generic map (
                 size_bits     => dcache_size_bits,
                 window_bits   => cache_window_bits,
@@ -1696,7 +1696,7 @@ begin
     gen_icache : if ROM_PORT and has_icache generate
     begin
 
-        u_icache : entity work.icache
+        inst_icache : entity work.icache
             generic map (
                 size_bits    => icache_size_bits,
                 window_bits  => cache_window_bits,
@@ -1734,7 +1734,7 @@ begin
     gen_ifetch : if ROM_PORT and not has_icache generate
     begin
 
-        u_ifetch : entity work.ifetch_bridge
+        inst_ifetch : entity work.ifetch_bridge
             generic map (
                 fetch_line   => true,
                 window_bits  => cache_window_bits,
@@ -1809,7 +1809,7 @@ begin
     gen_rom_path : if ROM_PORT generate
     begin
 
-        u_router_d : entity work.mem_region_router
+        inst_router_d : entity work.mem_region_router
             generic map (
                 flash_base_kib => D_ROM_BASE_KIB,
                 flash_end_kib  => D_ROM_END_KIB,
@@ -1850,7 +1850,7 @@ begin
                 i_f_rdata_x => fb_rdx
             );
 
-        u_flash_arbiter : entity work.flash_arbiter
+        inst_flash_arbiter : entity work.flash_arbiter
             port map (
                 i_clk       => i_clk_core,
                 i_rst       => i_rst,
@@ -1885,7 +1885,7 @@ begin
     gen_routed : if ROM_PORT and RAM_PORT generate
     begin
 
-        u_router_i : entity work.mem_region_router
+        inst_router_i : entity work.mem_region_router
             generic map (
                 flash_window_kib => I_ROM_WINDOW_KIB
             )

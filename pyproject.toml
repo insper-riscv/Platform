@@ -1,0 +1,70 @@
+# Configuração das ferramentas Python do guia da organização. O Platform não
+# é um pacote Python: o SDK (sdk/rv32_sdk) e os testes rodam com o Python do
+# riscv-tools, na imagem dev_tools.
+
+[tool.pyright]
+include = ["sdk", "testbench", "tool"]
+venvPath = "/opt/riscv-tools"
+venv = "riscv-tools"
+extraPaths = ["sdk", "."]
+stubPath = "stubs"
+pythonVersion = "3.14"
+typeCheckingMode = "strict"
+reportMissingModuleSource = "none"
+# O riscv_tools é instalado sem py.typed; os tipos vêm do código-fonte dele.
+reportMissingTypeStubs = "none"
+
+[tool.ruff]
+target-version = "py314"
+line-length = 79
+include = ["sdk/**/*.py", "testbench/**/*.py", "tool/**/*.py"]
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle: erros
+    "W",    # pycodestyle: avisos
+    "F",    # pyflakes
+    "N",    # pep8-naming
+    "D",    # pydocstyle
+    "I",    # isort
+    "TID",  # flake8-tidy-imports
+    "UP",   # pyupgrade
+]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.pycodestyle]
+max-line-length = 79
+max-doc-length = 72
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
+
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+docstring-code-line-length = 72
+
+[tool.pytest.ini_options]
+pythonpath = ["sdk", "."]
+testpaths = ["sdk/tests"]
+
+[tool.complexipy]
+paths = ["sdk", "testbench", "tool"]
+max-complexity-allowed = 10
+
+[tool.pyrefly]
+preset = "strict"
+project-includes = ["sdk", "testbench", "tool"]
+search-path = ["sdk", ".", "stubs"]
+python-version = "3.14"
+python-interpreter-path = "/opt/riscv-tools/riscv-tools/bin/python"
+
+[tool.pylint.main]
+fail-under = 10
+init-hook = "import sys; sys.path[:0] = ['sdk', '.', '/opt/riscv-tools/riscv-tools/lib/python3.14/site-packages']"
+
+[tool.pylint.design]
+min-public-methods = 1

@@ -1,4 +1,10 @@
-# Bare-metal Rust conveniences
+# Conveniências de Rust Bare-Metal
+
+🌐 [Português](https://github.com/insper-riscv/Platform/blob/main/sdk/rust/runtime/README.md) · [English](https://github.com/insper-riscv/Platform/blob/main/sdk/rust/runtime/README.en.md)
+
+O crate `rv32-runtime` dá aos programas Rust bare-metal os tipos com posse e as macros de formatação de costume, sobre o alocador do runtime em C.
+
+## 1. Uso
 
 ```rust
 use rv32_runtime::prelude::*;
@@ -10,38 +16,31 @@ write!(&mut message, "{}", current_val).unwrap();
 assert_eq!(message, "value=42");
 ```
 
-`ToString` is the standard trait from `alloc::string`, implemented for types
-that implement `core::fmt::Display`. It was previously missing from our
-prelude; it does not need a new implementation or an operating system.
-`ToOwned` is also included, allowing borrowed strings/slices to become owned
-values. `String` and `Vec` keep their normal Rust methods, including parsing,
-iteration and collection.
+`ToString` é a trait padrão de `alloc::string`, implementada pelos tipos que implementam `core::fmt::Display`. `ToOwned` transforma texto e fatias emprestados em valores com posse. `String` e `Vec` mantêm os métodos normais do Rust, inclusive conversão de texto, iteração e coleta.
 
-The prelude provides:
+## 2. Prelúdio
 
-| API | Purpose |
-| --- | --- |
-| `String`, `Vec`, `Box` | Owned text, vectors and heap storage |
-| `ToString`, `ToOwned` | Standard owned-value conversions |
-| `format!`, `vec!` | Allocate formatted strings and vectors |
-| `write!`, `writeln!`, `FmtWrite` | Format into a String or another `core::fmt::Write` sink |
-| `Cow`, `Rc` | Borrow-or-own values and single-threaded shared ownership |
-| `BTreeMap`, `BTreeSet`, `VecDeque` | Ordered maps/sets and double-ended queues |
-| `print!`, `println!` | Existing C-runtime-backed program output |
-| `alloc` | Standard allocation namespace for explicit imports |
+| API | Função |
+| :--- | :--- |
+| `String`, `Vec`, `Box` | Texto, vetores e armazenamento no heap, com posse |
+| `ToString`, `ToOwned` | Conversões padrão para valores com posse |
+| `format!`, `vec!` | Alocam textos formatados e vetores |
+| `write!`, `writeln!`, `FmtWrite` | Formatam numa `String` ou em outro destino `core::fmt::Write` |
+| `Cow`, `Rc` | Valores emprestados ou próprios, e posse compartilhada numa só thread |
+| `BTreeMap`, `BTreeSet`, `VecDeque` | Mapas e conjuntos ordenados, e filas de duas pontas |
+| `print!`, `println!` | Saída do programa pelo runtime em C |
+| `alloc` | Espaço de nomes padrão de alocação, para imports explícitos |
 
-With the prelude imported, `use alloc::string::ToString;` is supported too.
-Without it, use `rv32_runtime::alloc::string::ToString` or Rust's usual
-`extern crate alloc; use alloc::string::ToString;`.
+Com o prelúdio importado, `use alloc::string::ToString;` também funciona. Sem ele, use `rv32_runtime::alloc::string::ToString` ou o usual `extern crate alloc; use alloc::string::ToString;`.
 
-These APIs reuse Rust's `core`/`alloc` implementations and the existing C-backed
-global allocator. They add no crate dependencies and require no atomic
-instructions on RV32I/RV32IM. Imports of unused APIs do not allocate storage.
-The SDK refreshes the vendored runtime using its managed-file protection; it
-refuses to overwrite an edited generated file.
+## 3. Implementação
 
-Native no_std consumer tests in `tests/prelude.rs` cover imports and helper
-behavior. 
-RV32I and RV32IM CPU RTL using `.sdk/tests/fixtures/rust_prelude.rs`.
-A Rust application using `ToString`, `String`, `Vec` and formatted output was
-also validated on the DE0-CV; see `.sdk/FPGA-LOADING-VALIDATION.md`.
+As APIs reaproveitam as implementações de `core` e `alloc` do Rust e o alocador global sobre o `malloc` em C. Não acrescentam dependências de crates e não exigem instruções atômicas no RV32I e no RV32IM. Importar uma API sem usá-la não aloca armazenamento. O SDK atualiza o runtime copiado sob a proteção de arquivos gerenciados e se recusa a sobrescrever um arquivo gerado que foi editado.
+
+## 4. Testes
+
+Os testes nativos `no_std` de consumidor em `tests/prelude.rs` cobrem os imports e os auxiliares.
+
+---
+
+Copyright 2026 Insper. Licenciado sob a [Apache License, Version 2.0](https://github.com/insper-riscv/Platform/blob/main/LICENSE).

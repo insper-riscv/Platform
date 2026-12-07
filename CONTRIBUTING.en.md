@@ -2,21 +2,35 @@
 
 🌐 [Português](CONTRIBUTING.md) · [English](CONTRIBUTING.en.md)
 
-## 1. Rules
+This guide gathers the rules that belong to `Platform` alone. The code rules of each language come from the [organisation contributing guides](https://github.com/insper-riscv/.github/blob/main/contributing/README.en.md), and every change follows the guide of the language it touches.
 
-1. VHDL follows IEEE 1076-2008 and the conventions of the Insper-RISC-V `CONTRIBUTING.md`.
+## 1. Guides by Language
+
+| Language | Where it appears in the repository | Guide |
+| :--- | :--- | :--- |
+| VHDL | `src/soc/`, `src/interconnect/`, `src/simulation/` | [vhdl.md](https://github.com/insper-riscv/.github/blob/main/contributing/en/vhdl.md) |
+| Python | `sdk/rv32_sdk/`, `sdk/tests/`, `testbench/` | [python.md](https://github.com/insper-riscv/.github/blob/main/contributing/en/python.md) |
+| C | `runtime/`, `sdk/c/` | [c.md](https://github.com/insper-riscv/.github/blob/main/contributing/en/c.md) |
+| C++ | `sdk/cpp/` | [cpp.md](https://github.com/insper-riscv/.github/blob/main/contributing/en/cpp.md) |
+| Rust | `sdk/rust/` | [rust.md](https://github.com/insper-riscv/.github/blob/main/contributing/en/rust.md) |
+| Bash | `sdk/scripts/`, `tool/` | [bash.md](https://github.com/insper-riscv/.github/blob/main/contributing/en/bash.md) |
+| Markdown | every `.md` file | [markdown.md](https://github.com/insper-riscv/.github/blob/main/contributing/en/markdown.md) |
+
+## 2. Repository Rules
+
+1. VHDL follows IEEE 1076-2008 and the conventions of the [VHDL guide](https://github.com/insper-riscv/.github/blob/main/contributing/en/vhdl.md).
 2. `Platform` is the only source of these files. The four modules are edited in their own repositories, and only the submodule revision changes here.
 3. The `src/boot/boot_core.S` path is fixed, because generated project code includes it.
 4. Submodules use `https` URLs.
 
-## 2. Verification
+## 3. Verification
 
-Before opening a PR, run in `dev_tools`, at the repository root and with the submodules initialised:
+Before opening a PR, run in `dev_tools`, at the repository root and with the submodules initialised, the commands of the guide of each language changed and the script below.
 
 ```bash
 git submodule update --init
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -w /w \
-  ghcr.io/insper-riscv/dev_tools:latest bash tool/check.sh
+  ghcr.io/insper-riscv/dev_tools:latest uv run --script tool/check.py
 ```
 
 | Check | What passes |
@@ -28,7 +42,7 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -w /w \
 
 No check uses Quartus or a board. The `check` workflow runs the same script on every Pull Request.
 
-## 3. Pull Requests
+## 4. Pull Requests
 
 One subject per PR, always to `main`, with signed commits.
 
