@@ -19,7 +19,9 @@ O `simulate` vale num projeto de simulação. Num projeto de placa, use `build` 
 
 ## 2. Memória
 
-O `printf` da picolibc ocupa cerca de 12 KB, e numa placa o programa precisa caber em um banco da FLASH. Nos bancos de 8 KB da MKR Vidor 4000, use `puts` ou crie o programa com a FLASH maior.
+Numa placa, o programa precisa caber na primeira memória de instruções do projeto, que na MKR Vidor 4000 tem 12K por padrão. O `printf` da picolibc acrescenta 12652 bytes ao programa; um `main` com `printf` mede 13296 bytes e com `puts`, 644 bytes. Na MKR Vidor 4000, use `puts` ou crie o projeto com a memória de instruções maior.
+
+As medidas são o campo `text` do `riscv32-unknown-elf-size` sobre programas de uma linha, compilados na imagem `dev_tools` com o `gcc` 16.1, `-Os`, `-march=rv32i -mabi=ilp32` e `--specs=picolibc.specs --oslib=semihost`.
 
 ## 3. Exemplos
 

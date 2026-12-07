@@ -19,7 +19,9 @@ $SDK/rv32-project --project apps/my-program simulate
 
 ## 2. Memory
 
-The picolibc `printf` takes about 12 KB, and on a board the program must fit in one FLASH bank. In the 8 KB banks of the MKR Vidor 4000, use `puts` or create the program with a larger FLASH.
+On a board, the program must fit in the first instruction memory of the project, which on the MKR Vidor 4000 is 12K by default. The picolibc `printf` adds 12652 bytes to the program; a `main` with `printf` measures 13296 bytes and with `puts`, 644 bytes. On the MKR Vidor 4000, use `puts` or create the project with a larger instruction memory.
+
+The measurements are the `text` field of `riscv32-unknown-elf-size` over one-line programs, built in the `dev_tools` image with `gcc` 16.1, `-Os`, `-march=rv32i -mabi=ilp32` and `--specs=picolibc.specs --oslib=semihost`.
 
 ## 3. Examples
 
