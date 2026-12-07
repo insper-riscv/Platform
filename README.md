@@ -17,7 +17,7 @@ Base comum dos projetos do Insper-RISC-V: o que o `riscv-tools` e o PlatformApp 
 | `config/` | Configurações de ferramentas que um projeto estende |
 | `targets/` | Padrões de um projeto novo para cada alvo |
 | `paths.yaml` | Componentes e suas fontes |
-| `tool/` | Script `check.py` que cria projetos de cada alvo e os confere, e o atalho `check.sh` que o chama |
+| `tool/` | Script `check.py`, que cria projetos de cada alvo e os confere |
 | `stubs/` | Declarações de tipos do módulo `yaml`, para a verificação de tipos do Python |
 | `pyproject.toml` | Configuração do pyright e do ruff sobre `sdk/`, `testbench/` e `tool/` |
 | `Common-Components/`, `Core/`, `Memory/`, `Peripherals/` | Submódulos, nas revisões que um projeto novo usa |

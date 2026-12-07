@@ -13,7 +13,7 @@ This guide gathers the rules that belong to `Platform` alone. The code rules of 
 | C | `runtime/`, `sdk/c/` | [c.md](https://github.com/insper-riscv/.github/blob/main/contributing/en/c.md) |
 | C++ | `sdk/cpp/` | [cpp.md](https://github.com/insper-riscv/.github/blob/main/contributing/en/cpp.md) |
 | Rust | `sdk/rust/` | [rust.md](https://github.com/insper-riscv/.github/blob/main/contributing/en/rust.md) |
-| Bash | `sdk/scripts/`, `tool/check.sh` | [bash.md](https://github.com/insper-riscv/.github/blob/main/contributing/en/bash.md) |
+| Bash | `sdk/scripts/` | [bash.md](https://github.com/insper-riscv/.github/blob/main/contributing/en/bash.md) |
 | Markdown | every `.md` file | [markdown.md](https://github.com/insper-riscv/.github/blob/main/contributing/en/markdown.md) |
 
 YAML files (`boards/`, `targets/`, `config/`, `paths.yaml`, `.github/workflows/`) and Assembly (`src/boot/boot_core.S`, `runtime/spike_exit.S`) have no organisation guide, and each follows the style of its neighbouring files.
