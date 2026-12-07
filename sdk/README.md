@@ -94,7 +94,7 @@ Para gravar placas de dentro do container, defina `RV32_QUARTUS_DIR` no computad
 
 ```bash
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -w /w \
-  ghcr.io/insper-riscv/dev_tools:latest bash tool/check.sh
+  ghcr.io/insper-riscv/dev_tools:latest uv run --script tool/check.py
 ```
 
 ## 9. Origem

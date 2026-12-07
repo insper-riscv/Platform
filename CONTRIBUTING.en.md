@@ -30,7 +30,7 @@ Before opening a PR, run in `dev_tools`, at the repository root and with the sub
 ```bash
 git submodule update --init
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -w /w \
-  ghcr.io/insper-riscv/dev_tools:latest bash tool/check.sh
+  ghcr.io/insper-riscv/dev_tools:latest uv run --script tool/check.py
 ```
 
 | Check | What passes |

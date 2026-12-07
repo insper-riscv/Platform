@@ -3,7 +3,7 @@
 # riscv-tools, na imagem dev_tools.
 
 [tool.pyright]
-include = ["sdk", "testbench"]
+include = ["sdk", "testbench", "tool"]
 venvPath = "/opt/riscv-tools"
 venv = "riscv-tools"
 extraPaths = ["sdk", "."]
@@ -17,7 +17,7 @@ reportMissingTypeStubs = "none"
 [tool.ruff]
 target-version = "py314"
 line-length = 79
-include = ["sdk/**/*.py", "testbench/**/*.py"]
+include = ["sdk/**/*.py", "testbench/**/*.py", "tool/**/*.py"]
 
 [tool.ruff.lint]
 select = [
@@ -52,12 +52,12 @@ pythonpath = ["sdk", "."]
 testpaths = ["sdk/tests"]
 
 [tool.complexipy]
-paths = ["sdk", "testbench"]
+paths = ["sdk", "testbench", "tool"]
 max-complexity-allowed = 10
 
 [tool.pyrefly]
 preset = "strict"
-project-includes = ["sdk", "testbench"]
+project-includes = ["sdk", "testbench", "tool"]
 search-path = ["sdk", ".", "stubs"]
 python-version = "3.14"
 python-interpreter-path = "/opt/riscv-tools/riscv-tools/bin/python"
