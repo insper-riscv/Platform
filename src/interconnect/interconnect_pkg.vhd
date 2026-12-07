@@ -21,7 +21,7 @@ use work.config_pkg.all;
 package interconnect_pkg is
 
     -- Tabela de endereços, um por periférico (base, máscara ou tamanho da janela de cada um).
-    type addr_array_t is array (natural range <>) of addr_t;
+    type addr_array_t is array (natural range <>) of addr_st;
 
     -- Quantidade de janelas da tabela padrão.
     constant DEFAULT_PERIPH_COUNT : positive := 8;
@@ -42,32 +42,32 @@ package interconnect_pkg is
 
     -- O endereço a acerta a janela de base b e máscara m.
     function window_hit (
-        a : addr_t;
-        b : addr_t;
-        m : addr_t
+        a : addr_st;
+        b : addr_st;
+        m : addr_st
     ) return boolean;
 
     -- Número de bits de endereço dentro da janela de máscara m (log2 do tamanho da janela).
     function window_bits (
-        m : addr_t
+        m : addr_st
     ) return natural;
 
     -- O endereço a cai dentro dos registradores da janela de máscara m e tamanho s (não no padding).
     function in_registers (
-        a : addr_t;
-        m : addr_t;
-        s : addr_t
+        a : addr_st;
+        m : addr_st;
+        s : addr_st
     ) return boolean;
 
     -- Endereço de ADDR_BITS bits de um valor sem sinal (corta os bits de cima).
     function addr_from (
         u : unsigned
-    ) return addr_t;
+    ) return addr_st;
 
     -- Índice da janela de base b na tabela de bases, ou zero quando nenhuma janela tem essa base.
     function index_of (
         table : addr_array_t;
-        b     : addr_t
+        b     : addr_st
     ) return natural;
 
     -- Os elementos de v quando sel é verdadeiro, e nenhum elemento (faixa nula) quando é falso: liga ou desliga
@@ -165,9 +165,9 @@ package body interconnect_pkg is
     end function default_sizes;
 
     function window_hit (
-        a : addr_t;
-        b : addr_t;
-        m : addr_t
+        a : addr_st;
+        b : addr_st;
+        m : addr_st
     ) return boolean is
     begin
 
@@ -176,7 +176,7 @@ package body interconnect_pkg is
     end function window_hit;
 
     function window_bits (
-        m : addr_t
+        m : addr_st
     ) return natural is
 
         -- Contagem dos zeros de baixo da máscara.
@@ -199,9 +199,9 @@ package body interconnect_pkg is
     end function window_bits;
 
     function in_registers (
-        a : addr_t;
-        m : addr_t;
-        s : addr_t
+        a : addr_st;
+        m : addr_st;
+        s : addr_st
     ) return boolean is
     begin
 
@@ -211,7 +211,7 @@ package body interconnect_pkg is
 
     function addr_from (
         u : unsigned
-    ) return addr_t is
+    ) return addr_st is
     begin
 
         return std_logic_vector(resize(u, ADDR_BITS));
@@ -220,7 +220,7 @@ package body interconnect_pkg is
 
     function index_of (
         table : addr_array_t;
-        b     : addr_t
+        b     : addr_st
     ) return natural is
     begin
 
@@ -263,7 +263,7 @@ package body interconnect_pkg is
         -- A tabela é válida até que uma regra falhe.
         variable ok   : boolean := bases'length = masks'length;
         -- Endereço zero, para comparar.
-        constant ZERO : addr_t  := (others => '0');
+        constant ZERO : addr_st  := (others => '0');
 
     begin
 

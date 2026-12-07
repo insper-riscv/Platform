@@ -46,9 +46,9 @@ entity ext_axi_interconnect is
         -- Verdadeiro: a cache escreve também na memória a cada store (veja a dcache).
         write_through     : boolean                      := false;
         -- Primeiro endereço da SDRAM, o escravo 0 do roteador.
-        mem_base          : addr_t                       := std_logic_vector(resize(unsigned'(x"40000000"), ADDR_BITS));
+        mem_base          : addr_st                      := std_logic_vector(resize(unsigned'(x"40000000"), ADDR_BITS));
         -- Último endereço da SDRAM, inclusive.
-        mem_last          : addr_t                       := std_logic_vector(resize(unsigned'(x"43FFFFFF"), ADDR_BITS));
+        mem_last          : addr_st                      := std_logic_vector(resize(unsigned'(x"43FFFFFF"), ADDR_BITS));
         -- Número de janelas de periféricos da tabela (PERIPH_COUNT do pacote de mapa da plataforma).
         periph_count      : positive                     := DEFAULT_PERIPH_COUNT;
         -- Base de cada janela (PERIPH_BASES).
@@ -71,9 +71,9 @@ entity ext_axi_interconnect is
         i_rst : in    std_logic;
 
         -- Endereço do acesso.
-        i_addr        : in    addr_t;
+        i_addr        : in    addr_st;
         -- Dado de escrita.
-        i_wdata       : in    word_t;
+        i_wdata       : in    word_st;
         -- Habilita de bytes da escrita, um bit por byte.
         i_byteena     : in    std_logic_vector(3 downto 0);
         -- Pedido de leitura ('1' = lê).
@@ -87,7 +87,7 @@ entity ext_axi_interconnect is
         -- Acesso concluído com resposta de erro do barramento (DECERR ou SLVERR), válida junto com o ready ('1').
         o_error       : out   std_logic;
         -- Dado lido.
-        o_rdata       : out   word_t;
+        o_rdata       : out   word_st;
 
         -- Pede a escrita de todas as linhas sujas na memória ('1').
         i_flush      : in    std_logic := '0';
@@ -101,7 +101,7 @@ entity ext_axi_interconnect is
         -- Porta mestre AXI4 0 (SDRAM), canal de endereço de escrita: destino pronto para aceitar a transferência ('1').
         i_m0_awready : in    std_logic;
         -- Porta mestre AXI4 0 (SDRAM), canal de endereço de escrita: endereço da transferência.
-        o_m0_awaddr  : out   addr_t;
+        o_m0_awaddr  : out   addr_st;
         -- Porta mestre AXI4 0 (SDRAM), canal de endereço de escrita: número de beats da rajada menos um.
         o_m0_awlen   : out   std_logic_vector(7 downto 0);
         -- Porta mestre AXI4 0 (SDRAM), canal de endereço de escrita: tamanho de cada beat da rajada (log2 de bytes).
@@ -113,7 +113,7 @@ entity ext_axi_interconnect is
         -- Porta mestre AXI4 0 (SDRAM), canal de dados de escrita: destino pronto para aceitar a transferência ('1').
         i_m0_wready  : in    std_logic;
         -- Porta mestre AXI4 0 (SDRAM), canal de dados de escrita: palavra de dados.
-        o_m0_wdata   : out   word_t;
+        o_m0_wdata   : out   word_st;
         -- Porta mestre AXI4 0 (SDRAM), canal de dados de escrita: habilita de bytes.
         o_m0_wstrb   : out   std_logic_vector(3 downto 0);
         -- Porta mestre AXI4 0 (SDRAM), canal de dados de escrita: último beat da rajada ('1').
@@ -129,7 +129,7 @@ entity ext_axi_interconnect is
         -- Porta mestre AXI4 0 (SDRAM), canal de endereço de leitura: destino pronto para aceitar a transferência ('1').
         i_m0_arready : in    std_logic;
         -- Porta mestre AXI4 0 (SDRAM), canal de endereço de leitura: endereço da transferência.
-        o_m0_araddr  : out   addr_t;
+        o_m0_araddr  : out   addr_st;
         -- Porta mestre AXI4 0 (SDRAM), canal de endereço de leitura: número de beats da rajada menos um.
         o_m0_arlen   : out   std_logic_vector(7 downto 0);
         -- Porta mestre AXI4 0 (SDRAM), canal de endereço de leitura: tamanho de cada beat da rajada (log2 de bytes).
@@ -141,7 +141,7 @@ entity ext_axi_interconnect is
         -- Porta mestre AXI4 0 (SDRAM), canal de dados de leitura: origem pronta para aceitar o dado ('1').
         o_m0_rready  : out   std_logic;
         -- Porta mestre AXI4 0 (SDRAM), canal de dados de leitura: dados.
-        i_m0_rdata   : in    word_t;
+        i_m0_rdata   : in    word_st;
         -- Porta mestre AXI4 0 (SDRAM), canal de dados de leitura: código de resposta.
         i_m0_rresp   : in    std_logic_vector(1 downto 0);
         -- Porta mestre AXI4 0 (SDRAM), canal de dados de leitura: último beat da rajada ('1').
@@ -150,7 +150,7 @@ entity ext_axi_interconnect is
         -- Janela de periféricos: deslocamento de palavra dentro do periférico.
         o_p_addr    : out   std_logic_vector(periph_addr_width - 1 downto 0);
         -- Janela de periféricos: dado de escrita.
-        o_p_wdata   : out   word_t;
+        o_p_wdata   : out   word_st;
         -- Janela de periféricos: habilita de bytes da escrita.
         o_p_byteena : out   std_logic_vector(3 downto 0);
         -- Janela de periféricos: pulso de escrita, um bit por periférico (one-hot com o índice da tabela).
@@ -179,7 +179,7 @@ architecture rtl of ext_axi_interconnect is
     -- Pulsos de leitura da janela de periféricos, antes do controle da cache.
     signal p_re_i    : std_logic_vector(periph_count - 1 downto 0);
     -- Dado de escrita da janela de periféricos.
-    signal p_wdata_i : word_t;
+    signal p_wdata_i : word_st;
     -- Dados lidos dos periféricos, com o do controle da cache acrescentado.
     signal p_rdata_i : std_logic_vector(periph_count * XLEN - 1 downto 0);
 
@@ -190,13 +190,13 @@ architecture rtl of ext_axi_interconnect is
     -- Acesso à cache concluído.
     signal c_ready   : std_logic;
     -- Dado lido da cache.
-    signal c_rdata   : word_t;
+    signal c_rdata   : word_st;
     -- Lado da memória da cache: endereço.
-    signal d_addr    : addr_t;
+    signal d_addr    : addr_st;
     -- Lado da memória da cache: dado de escrita.
-    signal d_wdata   : word_t;
+    signal d_wdata   : word_st;
     -- Lado da memória da cache: dado lido.
-    signal d_rdata   : word_t;
+    signal d_rdata   : word_st;
     -- Lado da memória da cache: habilita de bytes.
     signal d_be      : std_logic_vector(3 downto 0);
     -- Lado da memória da cache: pedido de leitura.
@@ -215,11 +215,11 @@ architecture rtl of ext_axi_interconnect is
     signal d_rdata_x : std_logic_vector(3 * XLEN - 1 downto 0);
 
     -- Entrada da ponte mestre AXI4: endereço.
-    signal b_addr    : addr_t;
+    signal b_addr    : addr_st;
     -- Entrada da ponte mestre AXI4: dado de escrita.
-    signal b_wdata   : word_t;
+    signal b_wdata   : word_st;
     -- Saída da ponte mestre AXI4: dado lido.
-    signal b_rdata   : word_t;
+    signal b_rdata   : word_st;
     -- Entrada da ponte mestre AXI4: habilita de bytes.
     signal b_be      : std_logic_vector(3 downto 0);
     -- Entrada da ponte mestre AXI4: pedido de leitura.
@@ -260,13 +260,13 @@ architecture rtl of ext_axi_interconnect is
     -- Barramento AXI4 do mestre, canal de dados de leitura: destino pronto para aceitar a transferência ('1').
     signal rready  : std_logic;
     -- Barramento AXI4 do mestre, canal de endereço de escrita: endereço do primeiro beat.
-    signal awaddr  : addr_t;
+    signal awaddr  : addr_st;
     -- Barramento AXI4 do mestre, canal de dados de escrita: dados.
-    signal wdata_a : word_t;
+    signal wdata_a : word_st;
     -- Barramento AXI4 do mestre, canal de endereço de leitura: endereço do primeiro beat.
-    signal araddr  : addr_t;
+    signal araddr  : addr_st;
     -- Barramento AXI4 do mestre, canal de dados de leitura: dados.
-    signal rdata_a : word_t;
+    signal rdata_a : word_st;
     -- Barramento AXI4 do mestre, canal de endereço de escrita: número de beats da rajada menos um.
     signal awlen   : std_logic_vector(7 downto 0);
     -- Barramento AXI4 do mestre, canal de endereço de leitura: número de beats da rajada menos um.
@@ -327,13 +327,13 @@ architecture rtl of ext_axi_interconnect is
     -- Barramento AXI4 do escravo 1 (periféricos), canal de dados de leitura: último beat da rajada ('1').
     signal m1_rlast   : std_logic;
     -- Barramento AXI4 do escravo 1 (periféricos), canal de endereço de escrita: endereço do primeiro beat.
-    signal m1_awaddr  : addr_t;
+    signal m1_awaddr  : addr_st;
     -- Barramento AXI4 do escravo 1 (periféricos), canal de dados de escrita: dados.
-    signal m1_wdata   : word_t;
+    signal m1_wdata   : word_st;
     -- Barramento AXI4 do escravo 1 (periféricos), canal de endereço de leitura: endereço do primeiro beat.
-    signal m1_araddr  : addr_t;
+    signal m1_araddr  : addr_st;
     -- Barramento AXI4 do escravo 1 (periféricos), canal de dados de leitura: dados.
-    signal m1_rdata   : word_t;
+    signal m1_rdata   : word_st;
     -- Barramento AXI4 do escravo 1 (periféricos), canal de endereço de escrita: número de beats da rajada menos um.
     signal m1_awlen   : std_logic_vector(7 downto 0);
     -- Barramento AXI4 do escravo 1 (periféricos), canal de endereço de leitura: número de beats da rajada menos um.
@@ -356,7 +356,7 @@ architecture rtl of ext_axi_interconnect is
     -- Origem do dado lido: 00 cache, 01 ponte AXI (acesso direto), outro valor: o dado guardado em hold_q.
     signal sel    : std_logic_vector(1 downto 0)  := "00";
     -- Último dado de load completado, entregue enquanto nenhum load novo completa.
-    signal hold_q : word_t := (others => '0');
+    signal hold_q : word_st := (others => '0');
 
 begin
 
@@ -369,7 +369,7 @@ begin
     c_rden <= i_rden and not mmio;
     c_wren <= i_wren and not mmio;
 
-    u_cache : entity work.dcache
+    inst_cache : entity work.dcache
         generic map (
             base_sdram => base, write_through => write_through
         )
@@ -422,7 +422,7 @@ begin
                b_rdata when sel = "01" else
                hold_q;
 
-    p_registers : process (i_clk) is
+    proc_registers : process (i_clk) is
     begin
 
         if rising_edge(i_clk) then
@@ -449,9 +449,9 @@ begin
             end if;
         end if;
 
-    end process p_registers;
+    end process proc_registers;
 
-    u_master : entity work.axi_master_bridge
+    inst_master : entity work.axi_master_bridge
         port map (
             i_clk         => i_clk,
             i_rst         => i_rst,
@@ -497,7 +497,7 @@ begin
             i_m_rlast     => rlast
         );
 
-    u_router : entity work.axi_router
+    inst_router : entity work.axi_router
         generic map (
             mem_base     => mem_base,
             mem_last     => mem_last,
@@ -585,7 +585,7 @@ begin
             i_m1_rlast   => m1_rlast
         );
 
-    u_periph : entity work.axi_slave_periph_bank
+    inst_periph : entity work.axi_slave_periph_bank
         generic map (
             periph_count      => periph_count,
             periph_bases      => periph_bases,
@@ -634,7 +634,7 @@ begin
     flush_i   <= i_flush or p_we_i(cache_ctrl_index);
     o_p_wdata <= p_wdata_i;
 
-    p_ctrl_mask : process (p_we_i, p_re_i, i_p_rdata, c_busy) is
+    proc_ctrl_mask : process (p_we_i, p_re_i, i_p_rdata, c_busy) is
     begin
 
         o_p_we    <= p_we_i;
@@ -647,6 +647,6 @@ begin
         p_rdata_i(XLEN * cache_ctrl_index + XLEN - 1 downto XLEN * cache_ctrl_index) <= (others => '0');
         p_rdata_i(XLEN * cache_ctrl_index)                                           <= c_busy;
 
-    end process p_ctrl_mask;
+    end process proc_ctrl_mask;
 
 end architecture rtl;

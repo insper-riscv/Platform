@@ -29,9 +29,9 @@ use work.interconnect_pkg.all;
 entity axi_router is
     generic (
         -- Primeiro endereço do escravo 0 (a SDRAM).
-        mem_base     : addr_t       := std_logic_vector(resize(unsigned'(x"40000000"), ADDR_BITS));
+        mem_base     : addr_st       := std_logic_vector(resize(unsigned'(x"40000000"), ADDR_BITS));
         -- Último endereço do escravo 0, inclusive.
-        mem_last     : addr_t       := std_logic_vector(resize(unsigned'(x"43FFFFFF"), ADDR_BITS));
+        mem_last     : addr_st       := std_logic_vector(resize(unsigned'(x"43FFFFFF"), ADDR_BITS));
         -- Número de janelas de periféricos do escravo 1.
         periph_count : positive     := DEFAULT_PERIPH_COUNT;
         -- Base de cada janela de periféricos.
@@ -50,7 +50,7 @@ entity axi_router is
         -- Porta escravo AXI4, canal de endereço de escrita: destino pronto para aceitar a transferência ('1').
         o_s_awready : out   std_logic;
         -- Porta escravo AXI4, canal de endereço de escrita: endereço da transferência.
-        i_s_awaddr  : in    addr_t;
+        i_s_awaddr  : in    addr_st;
         -- Porta escravo AXI4, canal de endereço de escrita: número de beats da rajada menos um.
         i_s_awlen   : in    std_logic_vector(7 downto 0);
         -- Porta escravo AXI4, canal de endereço de escrita: tamanho de cada beat da rajada (log2 de bytes).
@@ -62,7 +62,7 @@ entity axi_router is
         -- Porta escravo AXI4, canal de dados de escrita: destino pronto para aceitar a transferência ('1').
         o_s_wready  : out   std_logic;
         -- Porta escravo AXI4, canal de dados de escrita: palavra de dados.
-        i_s_wdata   : in    word_t;
+        i_s_wdata   : in    word_st;
         -- Porta escravo AXI4, canal de dados de escrita: habilita de bytes.
         i_s_wstrb   : in    std_logic_vector(3 downto 0);
         -- Porta escravo AXI4, canal de dados de escrita: último beat da rajada ('1').
@@ -78,7 +78,7 @@ entity axi_router is
         -- Porta escravo AXI4, canal de endereço de leitura: destino pronto para aceitar a transferência ('1').
         o_s_arready : out   std_logic;
         -- Porta escravo AXI4, canal de endereço de leitura: endereço da transferência.
-        i_s_araddr  : in    addr_t;
+        i_s_araddr  : in    addr_st;
         -- Porta escravo AXI4, canal de endereço de leitura: número de beats da rajada menos um.
         i_s_arlen   : in    std_logic_vector(7 downto 0);
         -- Porta escravo AXI4, canal de endereço de leitura: tamanho de cada beat da rajada (log2 de bytes).
@@ -90,7 +90,7 @@ entity axi_router is
         -- Porta escravo AXI4, canal de dados de leitura: origem pronta para aceitar o dado ('1').
         i_s_rready  : in    std_logic;
         -- Porta escravo AXI4, canal de dados de leitura: dados.
-        o_s_rdata   : out   word_t;
+        o_s_rdata   : out   word_st;
         -- Porta escravo AXI4, canal de dados de leitura: código de resposta.
         o_s_rresp   : out   std_logic_vector(1 downto 0);
         -- Porta escravo AXI4, canal de dados de leitura: último beat da rajada ('1').
@@ -101,7 +101,7 @@ entity axi_router is
         -- Porta mestre AXI4 0 (SDRAM), canal de endereço de escrita: destino pronto para aceitar a transferência ('1').
         i_m0_awready : in    std_logic;
         -- Porta mestre AXI4 0 (SDRAM), canal de endereço de escrita: endereço da transferência.
-        o_m0_awaddr  : out   addr_t;
+        o_m0_awaddr  : out   addr_st;
         -- Porta mestre AXI4 0 (SDRAM), canal de endereço de escrita: número de beats da rajada menos um.
         o_m0_awlen   : out   std_logic_vector(7 downto 0);
         -- Porta mestre AXI4 0 (SDRAM), canal de endereço de escrita: tamanho de cada beat da rajada (log2 de bytes).
@@ -113,7 +113,7 @@ entity axi_router is
         -- Porta mestre AXI4 0 (SDRAM), canal de dados de escrita: destino pronto para aceitar a transferência ('1').
         i_m0_wready  : in    std_logic;
         -- Porta mestre AXI4 0 (SDRAM), canal de dados de escrita: palavra de dados.
-        o_m0_wdata   : out   word_t;
+        o_m0_wdata   : out   word_st;
         -- Porta mestre AXI4 0 (SDRAM), canal de dados de escrita: habilita de bytes.
         o_m0_wstrb   : out   std_logic_vector(3 downto 0);
         -- Porta mestre AXI4 0 (SDRAM), canal de dados de escrita: último beat da rajada ('1').
@@ -129,7 +129,7 @@ entity axi_router is
         -- Porta mestre AXI4 0 (SDRAM), canal de endereço de leitura: destino pronto para aceitar a transferência ('1').
         i_m0_arready : in    std_logic;
         -- Porta mestre AXI4 0 (SDRAM), canal de endereço de leitura: endereço da transferência.
-        o_m0_araddr  : out   addr_t;
+        o_m0_araddr  : out   addr_st;
         -- Porta mestre AXI4 0 (SDRAM), canal de endereço de leitura: número de beats da rajada menos um.
         o_m0_arlen   : out   std_logic_vector(7 downto 0);
         -- Porta mestre AXI4 0 (SDRAM), canal de endereço de leitura: tamanho de cada beat da rajada (log2 de bytes).
@@ -141,7 +141,7 @@ entity axi_router is
         -- Porta mestre AXI4 0 (SDRAM), canal de dados de leitura: origem pronta para aceitar o dado ('1').
         o_m0_rready  : out   std_logic;
         -- Porta mestre AXI4 0 (SDRAM), canal de dados de leitura: dados.
-        i_m0_rdata   : in    word_t;
+        i_m0_rdata   : in    word_st;
         -- Porta mestre AXI4 0 (SDRAM), canal de dados de leitura: código de resposta.
         i_m0_rresp   : in    std_logic_vector(1 downto 0);
         -- Porta mestre AXI4 0 (SDRAM), canal de dados de leitura: último beat da rajada ('1').
@@ -153,7 +153,7 @@ entity axi_router is
         -- ('1').
         i_m1_awready : in    std_logic;
         -- Porta mestre AXI4 1 (periféricos), canal de endereço de escrita: endereço da transferência.
-        o_m1_awaddr  : out   addr_t;
+        o_m1_awaddr  : out   addr_st;
         -- Porta mestre AXI4 1 (periféricos), canal de endereço de escrita: número de beats da rajada menos um.
         o_m1_awlen   : out   std_logic_vector(7 downto 0);
         -- Porta mestre AXI4 1 (periféricos), canal de endereço de escrita: tamanho de cada beat da rajada (log2 de
@@ -167,7 +167,7 @@ entity axi_router is
         -- ('1').
         i_m1_wready  : in    std_logic;
         -- Porta mestre AXI4 1 (periféricos), canal de dados de escrita: palavra de dados.
-        o_m1_wdata   : out   word_t;
+        o_m1_wdata   : out   word_st;
         -- Porta mestre AXI4 1 (periféricos), canal de dados de escrita: habilita de bytes.
         o_m1_wstrb   : out   std_logic_vector(3 downto 0);
         -- Porta mestre AXI4 1 (periféricos), canal de dados de escrita: último beat da rajada ('1').
@@ -184,7 +184,7 @@ entity axi_router is
         -- ('1').
         i_m1_arready : in    std_logic;
         -- Porta mestre AXI4 1 (periféricos), canal de endereço de leitura: endereço da transferência.
-        o_m1_araddr  : out   addr_t;
+        o_m1_araddr  : out   addr_st;
         -- Porta mestre AXI4 1 (periféricos), canal de endereço de leitura: número de beats da rajada menos um.
         o_m1_arlen   : out   std_logic_vector(7 downto 0);
         -- Porta mestre AXI4 1 (periféricos), canal de endereço de leitura: tamanho de cada beat da rajada (log2 de
@@ -197,7 +197,7 @@ entity axi_router is
         -- Porta mestre AXI4 1 (periféricos), canal de dados de leitura: origem pronta para aceitar o dado ('1').
         o_m1_rready  : out   std_logic;
         -- Porta mestre AXI4 1 (periféricos), canal de dados de leitura: dados.
-        i_m1_rdata   : in    word_t;
+        i_m1_rdata   : in    word_st;
         -- Porta mestre AXI4 1 (periféricos), canal de dados de leitura: código de resposta.
         i_m1_rresp   : in    std_logic_vector(1 downto 0);
         -- Porta mestre AXI4 1 (periféricos), canal de dados de leitura: último beat da rajada ('1').
@@ -224,7 +224,7 @@ architecture rtl of axi_router is
 
     -- Escravo que atende o endereço a: o 0 na faixa da SDRAM, o 1 em alguma janela de periféricos, nenhum nos outros.
     function decode (
-        a : addr_t
+        a : addr_st
     ) return sel_t is
     begin
 
@@ -354,7 +354,7 @@ begin
                    '1' when rd_left = 0 else
                    '0';
 
-    p_registers : process (i_clk) is
+    proc_registers : process (i_clk) is
     begin
 
         if rising_edge(i_clk) then
@@ -395,6 +395,6 @@ begin
             end if;
         end if;
 
-    end process p_registers;
+    end process proc_registers;
 
 end architecture rtl;

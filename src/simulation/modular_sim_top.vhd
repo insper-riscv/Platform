@@ -44,8 +44,8 @@ use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 use work.utils_pkg.all;
 use work.modular_map_pkg.all;
-use work.config_pkg.addr_t;
-use work.config_pkg.word_t;
+use work.config_pkg.addr_st;
+use work.config_pkg.word_st;
 use work.config_pkg.XLEN;
 use work.config_pkg.ADDR_BITS;
 use work.interconnect_pkg.all;
@@ -160,15 +160,15 @@ entity modular_sim_top is
         -- Índice da palavra do chip de RAM externo que a porta de depuração lê.
         i_dbg_word_addr  : in    std_logic_vector(23 downto 0) := (others => '0');
         -- Palavra do chip de RAM externo no índice de i_dbg_word_addr.
-        o_dbg_word_data  : out   word_t;
+        o_dbg_word_data  : out   word_st;
         -- Habilita geral da RAM interna do núcleo (estágio MEM).
         o_ram_en         : out   std_logic;
         -- Habilita de escrita da RAM interna do núcleo.
         o_ram_wren       : out   std_logic;
         -- Endereço de byte do acesso à RAM interna do núcleo.
-        o_ram_addr       : out   addr_t;
+        o_ram_addr       : out   addr_st;
         -- Dado de escrita da RAM interna do núcleo.
-        o_ram_wdata      : out   word_t;
+        o_ram_wdata      : out   word_st;
         -- Habilita de bytes da escrita na RAM interna do núcleo.
         o_ram_byteena    : out   std_logic_vector(3 downto 0);
         -- Chaves SW (pinos do GPIO); o testbench as conduz.
@@ -221,11 +221,11 @@ architecture behaviour of modular_sim_top is
     -- Habilitação de leitura da busca de instrução ('1' = lê).
     signal if_rden          : std_logic;
     -- Palavra de instrução lida da BOOT_MEMORY.
-    signal boot_memory_data : word_t;
+    signal boot_memory_data : word_st;
     -- Palavra de instrução lida da FLASH interna.
-    signal flash_data       : word_t := (others => '0');
+    signal flash_data       : word_st := (others => '0');
     -- Endereço do chip de FLASH contado da primeira palavra do armazenamento.
-    signal flash_chip_addr   : addr_t;
+    signal flash_chip_addr   : addr_st;
     -- Endereço de palavra da busca na FLASH interna, contado do armazenamento.
     signal flash_if_offset   : std_logic_vector(ADDR_BITS - 3 downto 0);
     -- Endereço de palavra do dado na FLASH interna, contado do armazenamento.
@@ -235,14 +235,14 @@ architecture behaviour of modular_sim_top is
     -- Habilitação de leitura da segunda porta da FLASH interna ('1' = lê).
     signal flash_rden2      : std_logic;
     -- Palavra de dado lida da segunda porta da FLASH interna (estágio MEM).
-    signal flash_data2      : word_t := (others => '0');
+    signal flash_data2      : word_st := (others => '0');
 
     -- RAM interna do núcleo.
-    signal ram_addr     : addr_t;
+    signal ram_addr     : addr_st;
     -- Dado de escrita na RAM do núcleo.
-    signal ram_wdata    : word_t;
+    signal ram_wdata    : word_st;
     -- Dado lido da RAM entregue ao núcleo.
-    signal ram_rdata    : word_t := (others => '0');
+    signal ram_rdata    : word_st := (others => '0');
     -- Habilitação geral da RAM do núcleo (estágio MEM).
     signal ram_en       : std_logic;
     -- Habilitação de escrita da RAM do núcleo ('1' = escreve).
@@ -257,7 +257,7 @@ architecture behaviour of modular_sim_top is
     signal ram_we_gated : std_logic;
 
     -- Chip de FLASH: endereço de byte do acesso.
-    signal fc_addr                        : addr_t;
+    signal fc_addr                        : addr_st;
     -- Chip de FLASH: habilitação de leitura ('1' = lê).
     signal fc_rden                        : std_logic;
     -- Chip de FLASH: pedido de linha inteira de cache ('1' = acesso em linha).
@@ -269,18 +269,18 @@ architecture behaviour of modular_sim_top is
     -- Chip de FLASH: ocupado com um acesso ('1' = ocupado).
     signal fc_busy                        : std_logic                     := '0';
     -- Chip de FLASH: palavra lida.
-    signal fc_rdata                       : word_t := (others => '0');
+    signal fc_rdata                       : word_st := (others => '0');
     -- Chip de FLASH: linha lida, barramento largo de 96 bits.
     signal fc_rdx                         : std_logic_vector(3 * XLEN - 1 downto 0) := (others => '0');
     -- Endereço de byte do armazenamento do chip de FLASH.
-    signal flash_mem_addr : addr_t;
+    signal flash_mem_addr : addr_st;
     -- Dado lido do armazenamento do chip de FLASH.
-    signal flash_mem_data : word_t;
+    signal flash_mem_data : word_st;
 
     -- Chip de RAM, porta de dados: endereço de byte do acesso.
-    signal rc_d_addr  : addr_t;
+    signal rc_d_addr  : addr_st;
     -- Chip de RAM, porta de dados: dado de escrita.
-    signal rc_d_wdata : word_t;
+    signal rc_d_wdata : word_st;
     -- Chip de RAM, porta de dados: habilitação de bytes da escrita.
     signal rc_d_be    : std_logic_vector(3 downto 0);
     -- Chip de RAM, porta de dados: habilitação de leitura ('1' = lê).
@@ -296,11 +296,11 @@ architecture behaviour of modular_sim_top is
     -- Chip de RAM, porta de dados: acesso concluído ('1' = pronto).
     signal rc_d_ready : std_logic                     := '0';
     -- Chip de RAM, porta de dados: palavra lida.
-    signal rc_d_rdata : word_t := (others => '0');
+    signal rc_d_rdata : word_st := (others => '0');
     -- Chip de RAM, porta de dados: linha lida, barramento largo de 96 bits.
     signal rc_d_rdx   : std_logic_vector(3 * XLEN - 1 downto 0) := (others => '0');
     -- Chip de RAM, porta de instruções: endereço de byte do acesso.
-    signal rc_i_addr  : addr_t;
+    signal rc_i_addr  : addr_st;
     -- Chip de RAM, porta de instruções: habilitação de leitura ('1' = lê).
     signal rc_i_rden  : std_logic;
     -- Chip de RAM, porta de instruções: pedido de linha inteira de cache ('1' = acesso em linha).
@@ -310,7 +310,7 @@ architecture behaviour of modular_sim_top is
     -- Chip de RAM, porta de instruções: acesso concluído ('1' = pronto).
     signal rc_i_ready : std_logic                     := '0';
     -- Chip de RAM, porta de instruções: palavra lida.
-    signal rc_i_rdata : word_t := (others => '0');
+    signal rc_i_rdata : word_st := (others => '0');
     -- Chip de RAM, porta de instruções: linha lida, barramento largo de 96 bits.
     signal rc_i_rdx   : std_logic_vector(3 * XLEN - 1 downto 0) := (others => '0');
 
@@ -329,7 +329,7 @@ begin
     ram_re_gated <= ram_rden and ram_en;
     ram_we_gated <= ram_wren and ram_en;
 
-    u_pll : entity work.clk_gen_3way
+    inst_pll : entity work.clk_gen_3way
         port map (
             i_clk  => i_clk,
             i_rst  => i_rst,
@@ -338,7 +338,7 @@ begin
             o_clk2 => pll_clk_wb
         );
 
-    u_soc : entity work.soc
+    inst_soc : entity work.soc
         generic map (
             boot_memory_size_bytes => boot_memory_size_bytes,
             rom_end_kib            => rom_end_kib,
@@ -450,7 +450,7 @@ begin
     o_ram_wdata   <= ram_wdata;
     o_ram_byteena <= ram_byteena;
 
-    u_boot_memory : entity work.rom_simulation
+    inst_boot_memory : entity work.rom_simulation
         generic map (
             rom_file => boot_memory_file, size_bytes => boot_memory_size_bytes
         )
@@ -466,7 +466,7 @@ begin
     gen_rom_internal : if not ROM_PORT generate
     begin
 
-        u_flash : entity work.rom_simulation
+        inst_flash : entity work.rom_simulation
             generic map (
                 rom_file => rom_file, size_bytes => rom_size_bytes
             )
@@ -488,7 +488,7 @@ begin
     gen_ram_internal : if not RAM_PORT generate
     begin
 
-        u_ram : entity work.ram_simulation
+        inst_ram : entity work.ram_simulation
             generic map (
                 size_bytes => ram_size_bytes, ram_file => ram_file
             )
@@ -510,7 +510,7 @@ begin
     gen_rom_chip : if ROM_PORT generate
     begin
 
-        u_flash_chip : entity work.flash_chip
+        inst_flash_chip : entity work.flash_chip
             generic map (
                 first_latency => flash_first_latency,
                 next_latency  => flash_next_latency,
@@ -531,7 +531,7 @@ begin
                 i_mem_data => flash_mem_data
             );
 
-        u_flash_storage : entity work.rom_simulation
+        inst_flash_storage : entity work.rom_simulation
             generic map (
                 rom_file => rom_file, size_bytes => rom_size_bytes
             )
@@ -549,7 +549,7 @@ begin
     gen_ext_ram : if RAM_PORT generate
     begin
 
-        u_ext_ram : entity work.ram_chip
+        inst_ext_ram : entity work.ram_chip
             generic map (
                 init_file  => ram_file,
                 latency    => ext_ram_latency,
