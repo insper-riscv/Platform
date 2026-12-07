@@ -206,7 +206,7 @@ begin
 
     end generate gen_window_check;
 
-    p_index : process (hit_q) is
+    proc_index : process (hit_q) is
 
         -- Índice da janela acertada, zero sem janela acertada.
         variable v_idx : natural range 0 to last_index(periph_count);
@@ -230,7 +230,7 @@ begin
         idx     <= v_idx;
         any_hit <= v_any;
 
-    end process p_index;
+    end process proc_index;
 
     active    <= i_rden or i_wren;
     is_periph <= '1' when any_hit = '1' and (not strict_periph or in_reg_q(idx) = '1') else '0';
@@ -242,7 +242,7 @@ begin
     gen_flag_check : if mem_flag generate
     begin
 
-        p_flag_check : process (i_clk) is
+        proc_flag_check : process (i_clk) is
         begin
 
             if rising_edge(i_clk) then
@@ -251,7 +251,7 @@ begin
                     severity failure;
             end if;
 
-        end process p_flag_check;
+        end process proc_flag_check;
 
     end generate gen_flag_check;
 
@@ -269,7 +269,7 @@ begin
 
     pulse <= '1' when st = ST_SEL and is_periph = '1' else '0';
 
-    p_decode : process (pulse, idx, p_re_q, p_we_q) is
+    proc_decode : process (pulse, idx, p_re_q, p_we_q) is
     begin
 
         o_p_we <= (others => '0');
@@ -280,7 +280,7 @@ begin
             o_p_re(idx) <= p_re_q;
         end if;
 
-    end process p_decode;
+    end process proc_decode;
 
     o_ready <= i_m_ready when is_mem = '1' else
                '1' when st = ST_DONE else
@@ -288,7 +288,7 @@ begin
     o_error <= '1' when st = ST_DONE and err_q = '1' else '0';
     o_rdata <= p_rdata_q when sel_wb = '1' else i_m_rdata;
 
-    p_registers : process (i_clk) is
+    proc_registers : process (i_clk) is
     begin
 
         if rising_edge(i_clk) then
@@ -347,6 +347,6 @@ begin
             end if;
         end if;
 
-    end process p_registers;
+    end process proc_registers;
 
 end architecture rtl;

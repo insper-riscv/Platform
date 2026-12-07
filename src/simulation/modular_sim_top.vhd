@@ -329,7 +329,7 @@ begin
     ram_re_gated <= ram_rden and ram_en;
     ram_we_gated <= ram_wren and ram_en;
 
-    u_pll : entity work.clk_gen_3way
+    inst_pll : entity work.clk_gen_3way
         port map (
             i_clk  => i_clk,
             i_rst  => i_rst,
@@ -338,7 +338,7 @@ begin
             o_clk2 => pll_clk_wb
         );
 
-    u_soc : entity work.soc
+    inst_soc : entity work.soc
         generic map (
             boot_memory_size_bytes => boot_memory_size_bytes,
             rom_end_kib            => rom_end_kib,
@@ -450,7 +450,7 @@ begin
     o_ram_wdata   <= ram_wdata;
     o_ram_byteena <= ram_byteena;
 
-    u_boot_memory : entity work.rom_simulation
+    inst_boot_memory : entity work.rom_simulation
         generic map (
             rom_file => boot_memory_file, size_bytes => boot_memory_size_bytes
         )
@@ -466,7 +466,7 @@ begin
     gen_rom_internal : if not ROM_PORT generate
     begin
 
-        u_flash : entity work.rom_simulation
+        inst_flash : entity work.rom_simulation
             generic map (
                 rom_file => rom_file, size_bytes => rom_size_bytes
             )
@@ -488,7 +488,7 @@ begin
     gen_ram_internal : if not RAM_PORT generate
     begin
 
-        u_ram : entity work.ram_simulation
+        inst_ram : entity work.ram_simulation
             generic map (
                 size_bytes => ram_size_bytes, ram_file => ram_file
             )
@@ -510,7 +510,7 @@ begin
     gen_rom_chip : if ROM_PORT generate
     begin
 
-        u_flash_chip : entity work.flash_chip
+        inst_flash_chip : entity work.flash_chip
             generic map (
                 first_latency => flash_first_latency,
                 next_latency  => flash_next_latency,
@@ -531,7 +531,7 @@ begin
                 i_mem_data => flash_mem_data
             );
 
-        u_flash_storage : entity work.rom_simulation
+        inst_flash_storage : entity work.rom_simulation
             generic map (
                 rom_file => rom_file, size_bytes => rom_size_bytes
             )
@@ -549,7 +549,7 @@ begin
     gen_ext_ram : if RAM_PORT generate
     begin
 
-        u_ext_ram : entity work.ram_chip
+        inst_ext_ram : entity work.ram_chip
             generic map (
                 init_file  => ram_file,
                 latency    => ext_ram_latency,

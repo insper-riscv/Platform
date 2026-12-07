@@ -213,7 +213,7 @@ begin
 
     end generate gen_hit;
 
-    p_index : process (hit) is
+    proc_index : process (hit) is
 
         -- Índice da janela acertada, zero sem janela acertada.
         variable v_idx : natural range 0 to periph_count - 1;
@@ -232,9 +232,9 @@ begin
 
         idx <= v_idx;
 
-    end process p_index;
+    end process proc_index;
 
-    p_decode : process (st, idx, we_l) is
+    proc_decode : process (st, idx, we_l) is
     begin
 
         o_p_we <= (others => '0');
@@ -245,7 +245,7 @@ begin
             o_p_re(idx) <= not we_l;
         end if;
 
-    end process p_decode;
+    end process proc_decode;
 
     o_s_bvalid <= '1' when st = ST_RESP and we_l = '1' else '0';
     o_s_bresp  <= resp_l;
@@ -254,7 +254,7 @@ begin
     o_s_rdata  <= rd_q when bad_l = '0' else (others => '0');
     o_s_rlast  <= '1' when (st = ST_RESP and we_l = '0') or (st = ST_RDROP and left_l = 0) else '0';
 
-    p_registers : process (i_clk) is
+    proc_registers : process (i_clk) is
     begin
 
         if rising_edge(i_clk) then
@@ -330,6 +330,6 @@ begin
             end if;
         end if;
 
-    end process p_registers;
+    end process proc_registers;
 
 end architecture rtl;

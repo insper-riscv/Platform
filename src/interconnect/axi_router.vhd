@@ -354,7 +354,7 @@ begin
                    '1' when rd_left = 0 else
                    '0';
 
-    p_registers : process (i_clk) is
+    proc_registers : process (i_clk) is
     begin
 
         if rising_edge(i_clk) then
@@ -395,6 +395,6 @@ begin
             end if;
         end if;
 
-    end process p_registers;
+    end process proc_registers;
 
 end architecture rtl;

@@ -1212,7 +1212,7 @@ begin
     gen_irq_registered : if registered_irqs generate
     begin
 
-        p_irq_registers : process (i_clk_core) is
+        proc_irq_registers : process (i_clk_core) is
         begin
 
             if rising_edge(i_clk_core) then
@@ -1221,11 +1221,11 @@ begin
                 irq_external_q <= irq_external;
             end if;
 
-        end process p_irq_registers;
+        end process proc_irq_registers;
 
     end generate gen_irq_registered;
 
-    u_core : entity work.core
+    inst_core : entity work.core
         generic map (
             hpm_counters  => hpm_counters,
             hpm_width     => hpm_width,
@@ -1284,7 +1284,7 @@ begin
     gen_data_port : if ROM_PORT or RAM_PORT or HAS_PERIPHERALS generate
     begin
 
-        u_interconnect : entity work.ext_interconnect
+        inst_interconnect : entity work.ext_interconnect
             generic map (
                 periph_count      => periph_count,
                 periph_bases      => periph_bases,
@@ -1348,7 +1348,7 @@ begin
     gen_interrupts : if HAS_INTERRUPTS generate
     begin
 
-        u_clint : entity work.clint
+        inst_clint : entity work.clint
             generic map (
                 tick_cycles => clint_tick_cycles
             )
@@ -1364,7 +1364,7 @@ begin
                 o_mtime        => clint_mtime
             );
 
-        u_plic : entity work.plic
+        inst_plic : entity work.plic
             generic map (
                 n_sources     => plic_n_sources,
                 priority_bits => plic_priority_bits,
@@ -1390,7 +1390,7 @@ begin
     gen_switches : if HAS_SWITCHES_ROLE generate
     begin
 
-        u_switches : entity work.gpio
+        inst_switches : entity work.gpio
             generic map (
                 pin_count      => switches_width,
                 group_count    => 1,
@@ -1417,7 +1417,7 @@ begin
     gen_keys : if HAS_KEYS_ROLE generate
     begin
 
-        u_keys : entity work.gpio
+        inst_keys : entity work.gpio
             generic map (
                 pin_count      => keys_width,
                 group_count    => 1,
@@ -1444,7 +1444,7 @@ begin
     gen_display : if HAS_DISPLAY_ROLE generate
     begin
 
-        u_display : entity work.seg_display
+        inst_display : entity work.seg_display
             generic map (
                 digits => display_digits, active_low => display_active_low
             )
@@ -1475,7 +1475,7 @@ begin
     gen_uart_jtag : if has_uart_jtag generate
     begin
 
-        u_uart_jtag : entity work.console
+        inst_uart_jtag : entity work.console
             generic map (
                 backend => "jtag"
             )
@@ -1504,7 +1504,7 @@ begin
     gen_flash_ctrl : if has_flash_ctrl generate
     begin
 
-        u_flash_ctrl : entity work.flash_controller
+        inst_flash_ctrl : entity work.flash_controller
             port map (
                 i_clk       => i_clk_core,
                 i_rst       => i_rst,
@@ -1549,7 +1549,7 @@ begin
         constant WINDOW  : natural := timer_indices(t);
     begin
 
-        u_timer : entity work.timer
+        inst_timer : entity work.timer
             port map (
                 i_clk      => i_clk_core,
                 i_rst      => i_rst,
@@ -1600,7 +1600,7 @@ begin
     gen_uart_pins : if has_uart_pins generate
     begin
 
-        u_uart_pins : entity work.console
+        inst_uart_pins : entity work.console
             generic map (
                 backend   => "pinos",
                 tx_invert => uart_tx_invert,
@@ -1629,7 +1629,7 @@ begin
     gen_dcache : if (ROM_PORT or RAM_PORT) and HAS_DCACHE generate
     begin
 
-        u_dcache : entity work.dcache
+        inst_dcache : entity work.dcache
             generic map (
                 size_bits     => dcache_size_bits,
                 window_bits   => cache_window_bits,
@@ -1696,7 +1696,7 @@ begin
     gen_icache : if ROM_PORT and has_icache generate
     begin
 
-        u_icache : entity work.icache
+        inst_icache : entity work.icache
             generic map (
                 size_bits    => icache_size_bits,
                 window_bits  => cache_window_bits,
@@ -1734,7 +1734,7 @@ begin
     gen_ifetch : if ROM_PORT and not has_icache generate
     begin
 
-        u_ifetch : entity work.ifetch_bridge
+        inst_ifetch : entity work.ifetch_bridge
             generic map (
                 fetch_line   => true,
                 window_bits  => cache_window_bits,
@@ -1809,7 +1809,7 @@ begin
     gen_rom_path : if ROM_PORT generate
     begin
 
-        u_router_d : entity work.mem_region_router
+        inst_router_d : entity work.mem_region_router
             generic map (
                 flash_base_kib => D_ROM_BASE_KIB,
                 flash_end_kib  => D_ROM_END_KIB,
@@ -1850,7 +1850,7 @@ begin
                 i_f_rdata_x => fb_rdx
             );
 
-        u_flash_arbiter : entity work.flash_arbiter
+        inst_flash_arbiter : entity work.flash_arbiter
             port map (
                 i_clk       => i_clk_core,
                 i_rst       => i_rst,
@@ -1885,7 +1885,7 @@ begin
     gen_routed : if ROM_PORT and RAM_PORT generate
     begin
 
-        u_router_i : entity work.mem_region_router
+        inst_router_i : entity work.mem_region_router
             generic map (
                 flash_window_kib => I_ROM_WINDOW_KIB
             )

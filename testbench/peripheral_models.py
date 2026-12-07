@@ -148,7 +148,7 @@ async def trace_interrupts(dut: Any) -> None:
     """
     while True:
         await First(dut.irq_lines.value_change, dut.irq_external.value_change)
-        plic = dut.g_interrupts.u_plic
+        plic = dut.gen_interrupts.inst_plic
         LOG.info(
             "irq_lines=%s irq_external=%s pending=%s enable=%s "
             "priorities=%s threshold=%s",

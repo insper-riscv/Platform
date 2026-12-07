@@ -369,7 +369,7 @@ begin
     c_rden <= i_rden and not mmio;
     c_wren <= i_wren and not mmio;
 
-    u_cache : entity work.dcache
+    inst_cache : entity work.dcache
         generic map (
             base_sdram => base, write_through => write_through
         )
@@ -422,7 +422,7 @@ begin
                b_rdata when sel = "01" else
                hold_q;
 
-    p_registers : process (i_clk) is
+    proc_registers : process (i_clk) is
     begin
 
         if rising_edge(i_clk) then
@@ -449,9 +449,9 @@ begin
             end if;
         end if;
 
-    end process p_registers;
+    end process proc_registers;
 
-    u_master : entity work.axi_master_bridge
+    inst_master : entity work.axi_master_bridge
         port map (
             i_clk         => i_clk,
             i_rst         => i_rst,
@@ -497,7 +497,7 @@ begin
             i_m_rlast     => rlast
         );
 
-    u_router : entity work.axi_router
+    inst_router : entity work.axi_router
         generic map (
             mem_base     => mem_base,
             mem_last     => mem_last,
@@ -585,7 +585,7 @@ begin
             i_m1_rlast   => m1_rlast
         );
 
-    u_periph : entity work.axi_slave_periph_bank
+    inst_periph : entity work.axi_slave_periph_bank
         generic map (
             periph_count      => periph_count,
             periph_bases      => periph_bases,
@@ -634,7 +634,7 @@ begin
     flush_i   <= i_flush or p_we_i(cache_ctrl_index);
     o_p_wdata <= p_wdata_i;
 
-    p_ctrl_mask : process (p_we_i, p_re_i, i_p_rdata, c_busy) is
+    proc_ctrl_mask : process (p_we_i, p_re_i, i_p_rdata, c_busy) is
     begin
 
         o_p_we    <= p_we_i;
@@ -647,6 +647,6 @@ begin
         p_rdata_i(XLEN * cache_ctrl_index + XLEN - 1 downto XLEN * cache_ctrl_index) <= (others => '0');
         p_rdata_i(XLEN * cache_ctrl_index)                                           <= c_busy;
 
-    end process p_ctrl_mask;
+    end process proc_ctrl_mask;
 
 end architecture rtl;
