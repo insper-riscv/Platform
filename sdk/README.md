@@ -9,7 +9,7 @@ SDK dos programas de um projeto criado pelo `riscv-tools new-project`. Ele fica 
 | Pasta | Conteúdo |
 | :--- | :--- |
 | `scripts/` | Comandos `rv32-new`, `rv32-project` e `rv32-drivers`, e os passos do Dev Container |
-| `rv32_sdk/` | Código comum às três linguagens |
+| `rv32_sdk/` | Código comum às linguagens |
 | `common/` | Configuração do editor e do Dev Container de todo programa |
 | [`c/`](c/README.md) | Modelo e exemplos em C |
 | [`cpp/`](cpp/README.md) | Modelo em C++ |
@@ -32,7 +32,10 @@ $SDK/rv32-new c apps/meu-programa
 $SDK/rv32-new cpp apps/outro
 $SDK/rv32-new rust apps/mais-um
 $SDK/rv32-new c apps/gpio --example gpio
+$SDK/rv32-new c apps/pasta-qualquer --name sensor
 ```
+
+A opção `--example` parte de um exemplo da linguagem, e `--name` dá o nome do programa (letras, dígitos, `-` e `_`), que por padrão é o da pasta.
 
 ## 4. Comandos
 
@@ -55,7 +58,7 @@ A saída padrão é só a do programa. O resto fica em `logs/rv32/`, ou na tela 
 
 ## 5. Drivers
 
-Com `generate_drivers = true`, o SDK lê os descritores de `Peripherals/src/*/driver` e gera em `vendor/` só os drivers dos periféricos do `platform.yaml`, com endereços, larguras e interrupções do projeto.
+Com `generate_drivers = true`, o SDK lê os descritores `driver/c/driver.yaml` de cada pasta de `Peripherals/src/` (como `src/GPIO/soc/driver/c/driver.yaml`) e gera em `vendor/` só os drivers dos periféricos do `platform.yaml`, com endereços, larguras e interrupções do projeto.
 
 1. Em C e C++, inclua `rv32_drivers.h`. A macro `RV32_HAS_<DRIVER>` diz que o driver existe.
 2. Em Rust, os crates `insper-riscv-<driver>` entram no `Cargo.toml`, e `cfg(rv32_has_<driver>)` diz que existem.
@@ -66,9 +69,11 @@ Arquivos gerados que foram editados não são sobrescritos: a geração para e a
 
 ## 6. `rv32.toml`
 
+As chaves ficam na tabela `[project]`, que o arquivo precisa ter.
+
 | Chave | Significado | Padrão |
 | :--- | :--- | :--- |
-| `name` | Nome das imagens | `app` |
+| `name` | Nome das imagens, com letras, dígitos, `-` e `_` | `app` |
 | `language` | `c`, `cpp` ou `rust` | obrigatória |
 | `source` | Fonte principal em C ou C++ | `src/main.c` ou `src/main.cpp` |
 | `sources`, `include_dirs` | Outras fontes e cabeçalhos | vazios |
@@ -80,13 +85,13 @@ Arquivos gerados que foram editados não são sobrescritos: a geração para e a
 | `jtag_hardware` | Cabo JTAG, com várias placas iguais | detectado |
 | `config` | `config.yaml` da plataforma, sem `project.yaml` | o do projeto |
 
-O núcleo, o mapa e a placa vêm do `platform.yaml`. O SDK exige um núcleo RV32I, ao menos uma memória em `memory.instructions` e em `memory.data` e `reserved.stdout`, `tohost` e `fromhost`.
+O núcleo, o mapa e a placa vêm do `platform.yaml`, e por isso as chaves `platform`, `platform_file`, `sdk_relative_root` e `cpu_profile` (diferente de `auto`) são recusadas com um erro. O SDK exige um núcleo RV32I, ao menos uma memória em `memory.instructions` e em `memory.data` e `reserved.stdout`, `tohost` e `fromhost`.
 
 Com várias memórias de instrução, o programa é ligado na faixa inteira que elas ocupam, mas num projeto de placa ele precisa caber na primeira, a única gravada com a placa em execução. O `build` e o `fpga` recusam um programa que passa dela e dizem quantos bytes sobram. A imagem continua em `build/real/`.
 
 ## 7. VS Code
 
-As tarefas `RV32:` chamam os comandos da seção 4. A extensão do repositório [insper-riscv/Live](https://github.com/insper-riscv/Live) é instalada no Dev Container e oferece os mesmos comandos. Os comandos dela que criam projetos não geram o formato deste SDK, então crie com `rv32-new`.
+As tarefas `RV32:` chamam os comandos da seção 4. A extensão do repositório [insper-riscv/VSCode](https://github.com/insper-riscv/VSCode) é instalada no Dev Container e oferece os mesmos comandos. Os comandos dela que criam projetos não geram o formato deste SDK, então crie com `rv32-new`.
 
 Para gravar placas de dentro do container, defina `RV32_QUARTUS_DIR` no computador com a pasta `25.1std` do Quartus antes de abrir o container.
 
@@ -96,10 +101,6 @@ Para gravar placas de dentro do container, defina `RV32_QUARTUS_DIR` no computad
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -w /w \
   ghcr.io/insper-riscv/dev_tools:latest uv run --script tool/check.py
 ```
-
-## 9. Origem
-
-O SDK foi escrito por [Artur Cruz](https://github.com/arturacruz) no repositório Insper-RISC-V, sob a Apache License 2.0, e adaptado para a `Platform`.
 
 ---
 

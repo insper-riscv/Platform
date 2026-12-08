@@ -17,12 +17,14 @@ $SDK/rv32-project --project apps/my-program simulate
 
 ## 2. Memory
 
-| Program | Approximate size |
+| Program | Measured size |
 | :--- | :--- |
-| `std::array`, templates and `printf`, no dynamic allocation | 14 KB |
-| `std::vector`, `new` and virtual functions | 137 KB |
+| `std::array` and `printf`, no dynamic allocation | 13360 bytes |
+| `std::vector`, `new` and virtual functions | 113650 bytes |
 
-For dynamic allocation, create the project with more memory, such as `--rom 256K --ram 128K`. On a board, the program must fit in one FLASH bank.
+The measurements are the `text` field of `riscv32-unknown-elf-size` over small programs, built in the `dev_tools` image with `g++` 16.1, `-std=c++23 -Os -fno-exceptions -fno-rtti`, `-march=rv32i -mabi=ilp32` and `--specs=picolibc.specs --oslib=semihost`.
+
+For dynamic allocation, create the project with more memory, such as `--rom 256K --ram 128K`. On a board, the program must fit in the first instruction memory of the project.
 
 ## 3. Drivers and other sources
 

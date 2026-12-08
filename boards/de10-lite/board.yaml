@@ -1,4 +1,4 @@
-# Pacote da Terasic DE10-Lite. Esquema: docs/pt-br/boards/formato.md.
+# Pacote da Terasic DE10-Lite. Campos: README.md da raiz, secao 4.1.
 board: de10-lite
 name: Terasic DE10-Lite
 family: max-10

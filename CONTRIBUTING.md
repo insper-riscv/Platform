@@ -9,17 +9,19 @@ Este guia reúne as regras que são só do `Platform`. As regras de código de c
 | Linguagem | Onde aparece no repositório | Guia |
 | :--- | :--- | :--- |
 | VHDL | `src/soc/`, `src/interconnect/`, `src/simulation/` | [vhdl.md](https://github.com/insper-riscv/.github/blob/main/contributing/pt-br/vhdl.md) |
-| Python | `sdk/rv32_sdk/`, `sdk/tests/`, `testbench/` | [python.md](https://github.com/insper-riscv/.github/blob/main/contributing/pt-br/python.md) |
+| Python | `sdk/rv32_sdk/`, `sdk/tests/`, `testbench/`, `tool/check.py`, `stubs/` | [python.md](https://github.com/insper-riscv/.github/blob/main/contributing/pt-br/python.md) |
 | C | `runtime/`, `sdk/c/` | [c.md](https://github.com/insper-riscv/.github/blob/main/contributing/pt-br/c.md) |
 | C++ | `sdk/cpp/` | [cpp.md](https://github.com/insper-riscv/.github/blob/main/contributing/pt-br/cpp.md) |
 | Rust | `sdk/rust/` | [rust.md](https://github.com/insper-riscv/.github/blob/main/contributing/pt-br/rust.md) |
-| Bash | `sdk/scripts/`, `tool/` | [bash.md](https://github.com/insper-riscv/.github/blob/main/contributing/pt-br/bash.md) |
+| Bash | `sdk/scripts/` | [bash.md](https://github.com/insper-riscv/.github/blob/main/contributing/pt-br/bash.md) |
 | Markdown | todo arquivo `.md` | [markdown.md](https://github.com/insper-riscv/.github/blob/main/contributing/pt-br/markdown.md) |
+
+Os arquivos YAML (`boards/`, `targets/`, `config/`, `paths.yaml`, `.github/workflows/`) e o Assembly (`src/boot/boot_core.S`, `runtime/spike_exit.S`) não têm guia na organização, e cada um segue o estilo dos arquivos vizinhos.
 
 ## 2. Regras do Repositório
 
 1. O VHDL segue a norma IEEE 1076-2008 e as convenções do [guia de VHDL](https://github.com/insper-riscv/.github/blob/main/contributing/pt-br/vhdl.md).
-2. O `Platform` é a única fonte destes arquivos. Os quatro módulos são editados nos repositórios deles, e aqui só muda a revisão do submódulo.
+2. O `Platform` é a única fonte destes arquivos. Os módulos são editados nos repositórios deles, e aqui só muda a revisão do submódulo.
 3. O caminho `src/boot/boot_core.S` é fixo, porque o código gerado nos projetos o inclui.
 4. Os submódulos usam URL `https`.
 
@@ -38,7 +40,7 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -w /w \
 | Placas | `new-project` em cada pasta de `boards/` |
 | Simulação | `new-project`, um programa em C no `sim` e no `spike-run` |
 | ASIC | `new-project`, o programa no `sim` e `asic check` |
-| SDK | Testes do SDK, um programa em C e um em C++ no `spike` e no `sim`, e a compilação de um numa placa |
+| SDK | Testes do SDK, um programa em C e um em C++ no `spike` e no `sim`, um em Rust nos dois quando há `cargo` e `clang`, e a compilação de um numa placa |
 
 Nenhuma conferência usa o Quartus nem uma placa. O workflow `check` roda o mesmo script em todo Pull Request.
 

@@ -9,7 +9,7 @@ SDK for the programs of a project made by `riscv-tools new-project`. It sits in 
 | Folder | Contents |
 | :--- | :--- |
 | `scripts/` | The `rv32-new`, `rv32-project` and `rv32-drivers` commands, and the Dev Container steps |
-| `rv32_sdk/` | Code shared by the three languages |
+| `rv32_sdk/` | Code shared by the languages |
 | `common/` | Editor and Dev Container setup of every program |
 | [`c/`](c/README.en.md) | C template and examples |
 | [`cpp/`](cpp/README.en.md) | C++ template |
@@ -32,7 +32,10 @@ $SDK/rv32-new c apps/my-program
 $SDK/rv32-new cpp apps/another
 $SDK/rv32-new rust apps/one-more
 $SDK/rv32-new c apps/gpio --example gpio
+$SDK/rv32-new c apps/any-folder --name sensor
 ```
+
+The `--example` option starts from an example of the language, and `--name` gives the program name (letters, digits, `-` and `_`), which defaults to the folder name.
 
 ## 4. Commands
 
@@ -55,7 +58,7 @@ The standard output is only the program's. The rest goes to `logs/rv32/`, or to 
 
 ## 5. Drivers
 
-With `generate_drivers = true`, the SDK reads the descriptors in `Peripherals/src/*/driver` and generates in `vendor/` only the drivers of the peripherals in `platform.yaml`, with the addresses, widths and interrupts of the project.
+With `generate_drivers = true`, the SDK reads the `driver/c/driver.yaml` descriptors of each folder in `Peripherals/src/` (such as `src/GPIO/soc/driver/c/driver.yaml`) and generates in `vendor/` only the drivers of the peripherals in `platform.yaml`, with the addresses, widths and interrupts of the project.
 
 1. In C and C++, include `rv32_drivers.h`. The `RV32_HAS_<DRIVER>` macro says the driver exists.
 2. In Rust, the `insper-riscv-<driver>` crates enter `Cargo.toml`, and `cfg(rv32_has_<driver>)` says they exist.
@@ -66,9 +69,11 @@ Generated files that were edited are not overwritten: generation stops and says 
 
 ## 6. `rv32.toml`
 
+The keys live in the `[project]` table, which the file must have.
+
 | Key | Meaning | Default |
 | :--- | :--- | :--- |
-| `name` | Name of the images | `app` |
+| `name` | Name of the images, with letters, digits, `-` and `_` | `app` |
 | `language` | `c`, `cpp` or `rust` | required |
 | `source` | Main C or C++ source | `src/main.c` or `src/main.cpp` |
 | `sources`, `include_dirs` | Other sources and headers | empty |
@@ -80,13 +85,13 @@ Generated files that were edited are not overwritten: generation stops and says 
 | `jtag_hardware` | JTAG cable, with several equal boards | detected |
 | `config` | Platform `config.yaml`, without `project.yaml` | the project's |
 
-The core, the map and the board come from `platform.yaml`. The SDK requires an RV32I core, at least one memory in `memory.instructions` and in `memory.data`, and `reserved.stdout`, `tohost` and `fromhost`.
+The core, the map and the board come from `platform.yaml`, so the `platform`, `platform_file`, `sdk_relative_root` and `cpu_profile` (other than `auto`) keys are refused with an error. The SDK requires an RV32I core, at least one memory in `memory.instructions` and in `memory.data`, and `reserved.stdout`, `tohost` and `fromhost`.
 
 With several instruction memories, the program is linked in the whole range they cover, but in a board project it has to fit in the first one, the only one written while the board is running. `build` and `fpga` refuse a program that goes past it and say how many bytes are left over. The image stays in `build/real/`.
 
 ## 7. VS Code
 
-The `RV32:` tasks call the commands of section 4. The extension of the [insper-riscv/Live](https://github.com/insper-riscv/Live) repository is installed in the Dev Container and offers the same commands. Its commands that create projects do not generate the format of this SDK, so create with `rv32-new`.
+The `RV32:` tasks call the commands of section 4. The extension of the [insper-riscv/VSCode](https://github.com/insper-riscv/VSCode) repository is installed in the Dev Container and offers the same commands. Its commands that create projects do not generate the format of this SDK, so create with `rv32-new`.
 
 To program boards from inside the container, set `RV32_QUARTUS_DIR` on the computer to the Quartus `25.1std` folder before opening the container.
 
@@ -96,10 +101,6 @@ To program boards from inside the container, set `RV32_QUARTUS_DIR` on the compu
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -w /w \
   ghcr.io/insper-riscv/dev_tools:latest uv run --script tool/check.py
 ```
-
-## 9. Origin
-
-The SDK was written by [Artur Cruz](https://github.com/arturacruz) in the Insper-RISC-V repository, under the Apache License 2.0, and adapted to `Platform`.
 
 ---
 

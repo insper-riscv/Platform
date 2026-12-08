@@ -25,7 +25,7 @@ assert_eq!(message, "value=42");
 | `String`, `Vec`, `Box` | Owned text, vectors and heap storage |
 | `ToString`, `ToOwned` | Standard owned-value conversions |
 | `format!`, `vec!` | Allocate formatted strings and vectors |
-| `write!`, `writeln!`, `FmtWrite` | Format into a String or another `core::fmt::Write` sink |
+| `write!`, `writeln!`, `FmtWrite` | Format into a `String` or another `core::fmt::Write` sink |
 | `Cow`, `Rc` | Borrow-or-own values and single-threaded shared ownership |
 | `BTreeMap`, `BTreeSet`, `VecDeque` | Ordered maps and sets, and double-ended queues |
 | `print!`, `println!` | Program output through the C runtime |

@@ -1,4 +1,4 @@
-# Pacote da Terasic DE2-115. Esquema: docs/pt-br/boards/formato.md.
+# Pacote da Terasic DE2-115. Campos: README.md da raiz, secao 4.1.
 board: de2-115
 name: Terasic DE2-115
 family: cyclone-iv-e

@@ -1,4 +1,4 @@
-# Pacote da Terasic DE0-Nano. Esquema: docs/pt-br/boards/formato.md.
+# Pacote da Terasic DE0-Nano. Campos: README.md da raiz, secao 4.1.
 board: de0-nano
 name: Terasic DE0-Nano
 family: cyclone-iv-e

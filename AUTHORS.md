@@ -12,7 +12,7 @@ Este repositório faz parte do Capstone de Engenharia de Computação e Ciência
 
 ## 2. Histórico do Projeto
 
-Cada grupo do Capstone continuou o trabalho do anterior. A lista completa dos grupos, incluindo quem não fez commits neste repositório, está no [README da organização](https://github.com/insper-riscv/.github/blob/main/profile/README.md). O SDK de `sdk/` foi escrito por [Artur Cruz](https://github.com/arturacruz) no repositório Insper-RISC-V e adaptado para o `Platform`, como diz o [guia do SDK](sdk/README.md).
+Cada grupo do Capstone continuou o trabalho do anterior. A lista completa dos grupos, incluindo quem não fez commits neste repositório, está no [README da organização](https://github.com/insper-riscv/.github/blob/main/profile/README.md). O SDK de `sdk/` foi escrito por [Artur Cruz](https://github.com/arturacruz) no repositório Insper-RISC-V sob a Apache License 2.0, e adaptado para o `Platform`.
 
 ---
 
