@@ -34,7 +34,7 @@ PARAMETERS: dict[str, dict[str, str]] = {
     "TIMER": {},
     "CLINT": {},
     "PLIC": {"SOURCE_COUNT": "0", "PRIORITY_BITS": "0"},
-    "UART": {"BACKEND": "RV32_UART_SERIAL", "TX_CAPACITY": "0"},
+    "UART": {"BACKEND": "kRv32UartSerial", "TX_CAPACITY": "0"},
     "DISPLAY": {"DIGIT_COUNT": "0"},
     "FLASH": {"PAGE_BYTES": "0"},
 }
@@ -456,7 +456,7 @@ def _single_choice(
         (
             item
             for item in configured
-            if item[1]["BACKEND"] == f"RV32_UART_{alias}"
+            if item[1]["BACKEND"] == f"kRv32Uart{alias.capitalize()}"
         ),
         None,
     )
