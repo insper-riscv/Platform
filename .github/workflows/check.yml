@@ -9,12 +9,40 @@ permissions:
   contents: read
 
 concurrency:
-  group: check-${{ github.ref }}
-  cancel-in-progress: true
+  group: check-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Reuses the pass of the check: the gate `check` has as key the hash of the git index entries of the whole tree
+  # but the documentation and the lint workflow (a submodule is its commit) plus the digest of the image
+  # dev_tools. A pass of the same key (artifact ci-pass-check-<key>, uploaded by a job that passed) skips the
+  # job, whatever the commit, branch or event. Any doubt runs it, and a manual run never reuses.
+  reuse:
+    name: "CI: Reuse"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      gates: ${{ steps.plan.outputs.gates }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Read the image digest and look for a pass of the same inputs
+        id: plan
+        uses: insper-riscv/Infra/.github/actions/ci-plan@main
+        with:
+          gates: |
+            check|dev_tools|!docs/** !**/*.md !LICENSE !AUTHORS* !CITATION.cff !.github/workflows/lint.yml
+
   check:
     name: "Platform: Check"
+    needs: reuse
+    if: ${{ fromJSON(needs.reuse.outputs.gates)['check'].skip != 'true' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
@@ -27,3 +55,15 @@ jobs:
           docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp
           -v "$PWD":/w -w /w
           ghcr.io/insper-riscv/dev_tools:latest uv run --script tool/check.py
+
+      - name: Record the pass of these inputs
+        # Only reached when every step above passed: a later run with the same key skips this gate.
+        env:
+          KEY: ${{ fromJSON(needs.reuse.outputs.gates)['check'].key }}
+        run: echo "$KEY" > ci-pass.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ fromJSON(needs.reuse.outputs.gates)['check'].artifact }}
+          path: ci-pass.txt
+          overwrite: true
