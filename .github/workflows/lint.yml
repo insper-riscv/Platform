@@ -1,0 +1,74 @@
+name: lint
+
+# One run per commit: a pull request (a new commit cancels the previous run) or a push to main.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: lint-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # The guides of the organization, by riscv-tools check-guides, for the languages of the repository that
+  # already meet them: markdown, bash. The image ci-elf carries every tool of these guides.
+  guides:
+    name: "Repository: Guides"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    container:
+      image: ghcr.io/insper-riscv/ci-elf:latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Trust the workspace
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Guides (riscv-tools check-guides)
+        run: riscv-tools --root . check-guides --lang markdown,bash
+
+  # The style of the VHDL (header, ports, docstrings, naming, VSG) of the 8 files of src/.
+  vhdl:
+    name: "VHDL: Lint"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    container:
+      image: ghcr.io/insper-riscv/ci-vhdl:latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Trust the workspace
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: VHDL style
+        run: riscv-tools --root . check-vhdl-style
+
+  # The runtime crate of the Rust SDK (the examples and the template build with the vendored runtime that
+  # `rv32-project` writes, which `Platform: Check` already compiles).
+  rust:
+    name: "Rust: Lint"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    container:
+      image: ghcr.io/insper-riscv/ci-elf:latest
+    defaults:
+      run:
+        working-directory: sdk/rust/runtime
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Format (rustfmt)
+        run: cargo fmt --check
+
+      - name: Lints of the library for the target of the core (clippy -D warnings)
+        run: cargo clippy --locked --target riscv32im-unknown-none-elf -- -D warnings
+
+      - name: Lints of the library and of the tests on the host (clippy -D warnings)
+        run: cargo clippy --locked --all-targets -- -D warnings
