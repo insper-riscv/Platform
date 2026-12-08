@@ -21,31 +21,31 @@ constexpr T Total(const std::array<T, N>& values) {
 // O display de sete segmentos, envolvendo o driver em C.
 class Display {
 public:
-    Display() : handle_(rv32_display_platform_new()) {}
-    bool Valid() const { return rv32_display_valid(handle_); }
-    void Write(std::uint32_t value) { rv32_display_write(handle_, value); }
-    std::uint32_t Read() const { return rv32_display_read(handle_); }
+    Display() : handle_(Rv32DisplayPlatformNew()) {}
+    bool Valid() const { return Rv32DisplayValid(handle_); }
+    void Write(std::uint32_t value) { Rv32DisplayWrite(handle_, value); }
+    std::uint32_t Read() const { return Rv32DisplayRead(handle_); }
 
 private:
-    rv32_display_t handle_;
+    Rv32Display handle_;
 };
 #endif
 
 #if defined(RV32_HAS_TIMER) && !defined(RV32_SPIKE)
 // Confere que o TIMER conta depois de iniciado; devolve 0 se passou.
 int Count() {
-    rv32_timer_t timer = rv32_timer_platform_new();
-    if (!rv32_timer_valid(timer) || !rv32_timer_set_divider(timer, 1)) {
+    Rv32Timer timer = Rv32TimerPlatformNew();
+    if (!Rv32TimerValid(timer) || !Rv32TimerSetDivider(timer, 1)) {
         return 4;
     }
-    rv32_timer_stop(timer);
-    rv32_timer_load(timer, 0);
-    rv32_timer_set_top(timer, 1000000);
-    rv32_timer_start(timer);
+    Rv32TimerStop(timer);
+    Rv32TimerLoad(timer, 0);
+    Rv32TimerSetTop(timer, 1000000);
+    Rv32TimerStart(timer);
     for (volatile int i = 0; i < 64; i = i + 1) {
     }
-    rv32_timer_stop(timer);
-    const bool counted = rv32_timer_count(timer) > 0;
+    Rv32TimerStop(timer);
+    const bool counted = Rv32TimerCount(timer) > 0;
     std::printf("timer contou: %s\n", counted ? "true" : "false");
     return counted ? 0 : 5;
 }

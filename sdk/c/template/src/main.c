@@ -7,15 +7,15 @@
 #if defined(RV32_HAS_DISPLAY) && !defined(RV32_SPIKE)
 /* Escreve o valor no display e confere a leitura; devolve 0 se passou. */
 static int Show(uint32_t value) {
-    rv32_display_t display = rv32_display_platform_new();
+    Rv32Display display = Rv32DisplayPlatformNew();
 
-    if (!rv32_display_valid(display)) {
+    if (!Rv32DisplayValid(display)) {
         return 2;
     }
 
-    rv32_display_write(display, value);
+    Rv32DisplayWrite(display, value);
 
-    uint32_t shown = rv32_display_read(display);
+    uint32_t shown = Rv32DisplayRead(display);
 
     printf("display %u\n", (unsigned)shown);
 
@@ -26,23 +26,23 @@ static int Show(uint32_t value) {
 #if defined(RV32_HAS_TIMER) && !defined(RV32_SPIKE)
 /* Confere que o TIMER conta depois de iniciado; devolve 0 se passou. */
 static int Count(void) {
-    rv32_timer_t timer = rv32_timer_platform_new();
+    Rv32Timer timer = Rv32TimerPlatformNew();
 
-    if (!rv32_timer_valid(timer) || !rv32_timer_set_divider(timer, 1)) {
+    if (!Rv32TimerValid(timer) || !Rv32TimerSetDivider(timer, 1)) {
         return 4;
     }
 
-    rv32_timer_stop(timer);
-    rv32_timer_load(timer, 0);
-    rv32_timer_set_top(timer, 1000000);
-    rv32_timer_start(timer);
+    Rv32TimerStop(timer);
+    Rv32TimerLoad(timer, 0);
+    Rv32TimerSetTop(timer, 1000000);
+    Rv32TimerStart(timer);
 
     for (volatile int i = 0; i < 64; ++i) {
     }
 
-    rv32_timer_stop(timer);
+    Rv32TimerStop(timer);
 
-    bool counted = rv32_timer_count(timer) > 0;
+    bool counted = Rv32TimerCount(timer) > 0;
 
     printf("timer contou: %s\n", counted ? "true" : "false");
 

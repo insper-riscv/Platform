@@ -222,7 +222,7 @@ def _uart_values(
     if instance.get("kind") == "uart":
         console = periph / "UART/serial/uart.vhd"
     return {
-        "BACKEND": "RV32_UART_JTAG" if jtag else "RV32_UART_SERIAL",
+        "BACKEND": "kRv32UartJtag" if jtag else "kRv32UartSerial",
         "TX_CAPACITY": str(
             1 << generic(console, "log2_depth")
             if jtag
