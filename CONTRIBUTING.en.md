@@ -42,7 +42,7 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -w /w \
 | ASIC | `new-project`, the program on `sim` and `asic check` |
 | SDK | SDK tests, one C and one C++ program on `spike` and `sim`, one Rust program on both when `cargo` and `clang` exist, and the build of one on a board |
 
-No check uses Quartus or a board. The `check` workflow runs the same script on every Pull Request.
+No check uses Quartus or a board. The `Platform: Check` job runs the same script on every Pull Request.
 
 ## 4. Pull Requests
 
