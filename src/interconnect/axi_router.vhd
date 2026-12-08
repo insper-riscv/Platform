@@ -208,14 +208,14 @@ end entity axi_router;
 architecture rtl of axi_router is
 
     -- Seleção de escravo: 00 escravo 0, 01 escravo 1, 10 nenhum escravo.
-    subtype sel_t is std_logic_vector(1 downto 0);
+    subtype sel_st is std_logic_vector(1 downto 0);
 
     -- Seleciona o escravo 0 (a SDRAM).
-    constant SEL_0 : sel_t := "00";
+    constant SEL_0 : sel_st := "00";
     -- Seleciona o escravo 1 (a janela de periféricos).
-    constant SEL_1 : sel_t := "01";
+    constant SEL_1 : sel_st := "01";
     -- Nenhum escravo: a resposta é DECERR.
-    constant SEL_E : sel_t := "10";
+    constant SEL_E : sel_st := "10";
 
     -- Bases das janelas de periféricos, com a faixa normalizada.
     constant BASES : addr_array_t(0 to periph_count - 1) := periph_bases;
@@ -225,7 +225,7 @@ architecture rtl of axi_router is
     -- Escravo que atende o endereço a: o 0 na faixa da SDRAM, o 1 em alguma janela de periféricos, nenhum nos outros.
     function decode (
         a : addr_st
-    ) return sel_t is
+    ) return sel_st is
     begin
 
         if unsigned(a) >= unsigned(mem_base) and unsigned(a) <= unsigned(mem_last) then
@@ -251,17 +251,17 @@ architecture rtl of axi_router is
     -- Há uma leitura em andamento.
     signal rd_act  : std_logic            := '0';
     -- Escravo da escrita em andamento.
-    signal wr_sel  : sel_t                := SEL_0;
+    signal wr_sel  : sel_st                := SEL_0;
     -- Escravo da leitura em andamento.
-    signal rd_sel  : sel_t                := SEL_0;
+    signal rd_sel  : sel_st                := SEL_0;
     -- Beats de uma leitura com erro ainda por dar, menos um.
     signal rd_left : unsigned(7 downto 0) := (others => '0');
     -- Escravo decidido pelo endereço de escrita atual.
-    signal aw_dec  : sel_t;
+    signal aw_dec  : sel_st;
     -- Escravo dos beats de W atuais.
-    signal w_sel   : sel_t;
+    signal w_sel   : sel_st;
     -- Escravo decidido pelo endereço de leitura atual.
-    signal ar_dec  : sel_t;
+    signal ar_dec  : sel_st;
     -- Os beats de W podem seguir.
     signal w_en    : std_logic;
     -- Pronto para aceitar o endereço de escrita.
