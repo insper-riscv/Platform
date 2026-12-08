@@ -40,7 +40,7 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -w /w \
 | ASIC | `new-project`, o programa no `sim` e `asic check` |
 | SDK | Testes do SDK, um programa em C e um em C++ no `spike` e no `sim`, e a compilação de um numa placa |
 
-Nenhuma conferência usa o Quartus nem uma placa. O workflow `check` roda o mesmo script em todo Pull Request.
+Nenhuma conferência usa o Quartus nem uma placa. O job `Platform: Check` roda o mesmo script em todo Pull Request.
 
 ## 4. Pull Requests
 
