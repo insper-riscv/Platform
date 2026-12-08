@@ -27,8 +27,8 @@ exec 9>"${agent}/.rv32-extension-install.lock"
 flock --exclusive --timeout 120 9
 run=("${server}" --server-data-dir "${agent}"
   --extensions-dir "${agent}/extensions")
-if "${run[@]}" --list-extensions 9>&- 2>/dev/null \
-  | grep -qx insper-riscv.rv32-development; then
+installed="$("${run[@]}" --list-extensions 9>&- 2>/dev/null || true)"
+if grep -qx insper-riscv.rv32-development <<<"${installed}"; then
   exit 0
 fi
 vsix="${RV32_VSIX:-}"

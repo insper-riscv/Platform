@@ -9,8 +9,8 @@ if command -v clangd >/dev/null 2>&1; then
 fi
 
 if [[ "${1:-}" == --install ]]; then
-  if [[ "$(id -u)" != 0 ||
-  (! -f /.dockerenv && ! -f /run/.containerenv) ]]; then
+  if [[ "$(id -u)" != 0
+    || (! -f /.dockerenv && ! -f /run/.containerenv) ]]; then
     echo 'A instalação das dependências do editor exige o root' \
       'do container.' >&2
     exit 1

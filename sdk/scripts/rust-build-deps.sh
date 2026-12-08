@@ -19,8 +19,8 @@ if available; then
   exit 0
 fi
 if [[ "${1:-}" == --install ]]; then
-  if [[ "$(id -u)" != 0 ||
-  (! -f /.dockerenv && ! -f /run/.containerenv) ]]; then
+  if [[ "$(id -u)" != 0
+    || (! -f /.dockerenv && ! -f /run/.containerenv) ]]; then
     echo 'A instalação do clang exige o root do container.' >&2
     exit 1
   fi
