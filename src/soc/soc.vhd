@@ -90,6 +90,9 @@ entity soc is
         dcache_scratch_kib     : natural range 0 to 256        := 0;
         -- Base em KiB da memória interna da cache de dados, um múltiplo do tamanho dela.
         dcache_scratch_base_kib : natural                      := 0;
+        -- Clocks de um acerto da cache de dados, 1 ou 2: com 1 a cache lê as RAMs um ciclo antes, com o endereço efetivo que o
+        -- estágio EX entrega (o_ex_ea do núcleo); 2 é o comportamento sem a leitura adiantada.
+        dcache_hit_latency     : natural range 1 to 2          := 2;
         -- Largura da janela de endereços das caches, em bits: a tag guarda os bits abaixo dela (26 é 64 MiB, 27 é 128
         -- MiB); I_CACHE_WINDOW_BITS e D_CACHE_WINDOW_BITS do pacote de mapa têm o mesmo valor.
         cache_window_bits      : natural range 26 to 29        := 26;
@@ -801,6 +804,8 @@ architecture behaviour of soc is
     signal sdram_wren    : std_logic;
     -- O acesso externo do núcleo cai numa memória do barramento (a FLASH ou a RAM), classificado e registrado pelo núcleo.
     signal sdram_is_mem  : std_logic;
+    -- Endereço efetivo do acesso que está em EX, que a cache de dados lê um ciclo antes do acesso (dcache_hit_latency = 1).
+    signal ex_ea_nx      : addr_st;
     -- Dado lido do barramento externo devolvido ao núcleo.
     signal sdram_rdata   : word_st := (others => '0');
     -- Resposta do barramento externo pronta ('1' = pronta).
@@ -1260,6 +1265,7 @@ begin
             o_ext_rden         => sdram_rden,
             o_ext_wren         => sdram_wren,
             o_ext_is_mem       => sdram_is_mem,
+            o_ex_ea            => ex_ea_nx,
             i_ext_rdata        => sdram_rdata,
             i_ext_ready        => sdram_ready,
             i_ext_error        => ext_error,
@@ -1637,6 +1643,7 @@ begin
                 write_buffer  => dcache_write_buffer,
                 scratch_kib   => dcache_scratch_kib,
                 scratch_base_kib => dcache_scratch_base_kib,
+                hit_latency   => dcache_hit_latency,
                 flash_base_kib  => BOOT_KIB,
                 flash_end_kib   => rom_end_kib
             )
@@ -1644,6 +1651,7 @@ begin
                 i_clk          => i_clk_core,
                 i_rst          => i_rst,
                 i_addr         => m_addr,
+                i_addr_nx      => ex_ea_nx,
                 i_wdata        => m_wdata,
                 i_byteena      => m_byteena,
                 i_rden         => m_rden,
