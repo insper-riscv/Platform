@@ -37,7 +37,7 @@ Cada arquivo de `targets/` traz os padrões de um alvo, e o projeto criado os he
 | Campo | Padrão |
 | :--- | :--- |
 | `core` | RV32I com as extensões `Zifencei`, `M`, `Zicclsm`, `Zicntr`, `Zihpm`, `Zimop` e `Zicond`, e os hints `Zihintntl` e `Zihintpause` |
-| `cache` | Instruções e dados com 32768 bits cada |
+| `cache` | Instruções e dados com 4096 bits cada |
 | `clocks` | Núcleo e busca a 50 MHz, com o núcleo defasado em 8250 ps, e `mem` a 100 MHz para a SDRAM |
 | `memory` | BOOT_MEMORY de 4K em `0x00000000`, FLASH emulada em `0x00001000` com setores de 4096 bytes, e dados em `0x40000000` |
 | `console` | `jtag` |

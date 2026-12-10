@@ -37,7 +37,7 @@ Each file in `targets/` holds the defaults of one target, and the created projec
 | Field | Default |
 | :--- | :--- |
 | `core` | RV32I with the `Zifencei`, `M`, `Zicclsm`, `Zicntr`, `Zihpm`, `Zimop` and `Zicond` extensions, and the `Zihintntl` and `Zihintpause` hints |
-| `cache` | Instructions and data with 32768 bits each |
+| `cache` | Instructions and data with 4096 bits each |
 | `clocks` | Core and fetch at 50 MHz, with the core delayed by 8250 ps, and `mem` at 100 MHz for the SDRAM |
 | `memory` | 4K BOOT_MEMORY at `0x00000000`, emulated FLASH at `0x00001000` with 4096-byte sectors, and data at `0x40000000` |
 | `console` | `jtag` |

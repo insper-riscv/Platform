@@ -9,7 +9,7 @@ core:
   extensions: [Zifencei, M, Zicclsm, Zicntr, Zihpm, Zimop, Zicond]
   hints: [Zihintntl, Zihintpause]
 
-cache: {instructions_bits: 32768, data_bits: 32768}
+cache: {instructions_bits: 4096, data_bits: 4096}
 
 # O núcleo atrasado contra a busca de instrução; `mem` é o relógio da SDRAM e só vale com ela.
 clocks:
