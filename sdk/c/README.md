@@ -15,7 +15,7 @@ $SDK/rv32-project --project apps/meu-programa spike
 $SDK/rv32-project --project apps/meu-programa simulate
 ```
 
-O `simulate` vale num projeto de simulação. Num projeto de placa, use `build` e `fpga --mode full`. Os comandos estão no [guia do SDK](../README.md).
+O `simulate` vale num projeto de simulação ou ASIC. Num projeto de placa, use `build` e `fpga --mode full`. Os comandos estão no [guia do SDK](../README.md).
 
 ## 2. Memória
 
