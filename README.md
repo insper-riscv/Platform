@@ -19,7 +19,7 @@ Base comum dos projetos do Insper-RISC-V: o que o `riscv-tools` e o PlatformApp 
 | `paths.yaml` | Componentes e suas fontes |
 | `tool/` | Script `check.py`, que cria projetos de cada alvo e os confere |
 | `stubs/` | Declarações de tipos do módulo `yaml`, para a verificação de tipos do Python |
-| `pyproject.toml` | Configuração do pyright e do ruff sobre `sdk/`, `testbench/` e `tool/` |
+| `pyproject.toml` | Configuração das ferramentas Python (ruff, pyright, pyrefly, pylint, pytest e complexipy) sobre `sdk/`, `testbench/` e `tool/` |
 | `Common-Components/`, `Core/`, `Memory/`, `Peripherals/` | Submódulos, nas revisões que um projeto novo usa |
 
 ## 2. Uso
@@ -56,7 +56,7 @@ Cada arquivo de `targets/` traz os padrões de um alvo, e o projeto criado os he
 | `memory` | BOOT_MEMORY de 4K em `0x00000000`, instruções de 64K em `0x00001000` e dados de 64K em `0x00100000`, todas `onchip` |
 | `console` | `jtag` |
 | `interrupts` | `clock_hz` e `mtime_hz` a 10 MHz e prioridades do PLIC com 3 bits |
-| `peripherals` | `uart`, `clint`, `plic`, `timer`, `sw`, `key` e `display`, os que o topo modela, ligados pelos generics `HAS_*` |
+| `peripherals` | `uart`, `clint`, `plic`, `timer`, `sw`, `key` e `display`, os que o topo modela. `clint` e `plic` entram no SoC pela configuração gerada do núcleo, e os demais pelos generics `HAS_*` do topo |
 
 ### 3.3. ASIC
 
@@ -70,7 +70,7 @@ riscv-tools --root . --config src/asic/meu-asic/config.yaml compile --emit mif
 riscv-tools --root . --config src/asic/meu-asic/config.yaml sim
 ```
 
-O primeiro comando de `riscv-tools --root .` confere a netlist sintetizada e os dois últimos rodam no topo, com os modelos das macros, os programas de `tests/c`. Só a netlist conferida e simulada é dita verificada.
+O primeiro comando de `riscv-tools --root .` confere a netlist sintetizada, o segundo compila os programas de `tests/c` e o terceiro os roda no topo, com os modelos das macros. Só a netlist conferida e simulada é dita verificada.
 
 ## 4. Arquivos de configuração
 
@@ -82,7 +82,7 @@ Cada pasta `boards/<placa>/` tem três arquivos.
 | :--- | :--- |
 | `board.yaml` | `board` (o nome da pasta), `name`, `family` (um arquivo de `boards/families/`), `device`, `speed_grade`, `target_level`, `jtag` (cabo e cadeia com o IDCODE de cada dispositivo), `resources` (lógica, RAM de blocos, multiplicadores, PLLs e pinos), `clocks` (entradas, referência e reset), `io` (papéis de E/S como `leds`, `switches`, `keys`, `display` e `gpio`, com os sinais e a polaridade), `memories` (a SDRAM, nas placas que a têm), `buses` (papéis de pino dos periféricos externos, como `ps2`, `sd` e `i2c`), `console`, `pins` (o arquivo de pinos) e `notes` |
 | `defaults.yaml` | `board` e `memory`, com `instructions` e `data`, cada uma com `type` (`emulated` ou `sdram`) e `size`, que são as memórias de um projeto novo na placa |
-| `pins.yaml` | `board`, `device`, `signals` (por sinal: `name`, `pin`, `io_standard`, `direction`, `source` e `confirmed`), e, em algumas placas, `conflicts` (pinos com mais de um sinal) e `notes` |
+| `pins.yaml` | `board`, `device`, `signals` (por sinal: `name`, `pin`, `io_standard`, `direction`, `source`, `confirmed` e, em alguns, `note`), e, em algumas placas, `conflicts` (pinos com mais de um sinal) e `notes` |
 
 O campo `confirmed` de um pino é `manual` (lido no manual da placa), `repo` (lido no `.qsf` do repositório de origem) ou `inferred` (deduzido de fonte de terceiros). A pasta `boards/mkr-vidor-4000/` segue a licença descrita na seção 5.
 
@@ -90,8 +90,8 @@ Os demais arquivos de `boards/` são lidos pelo `riscv-tools` junto com os da pl
 
 | Arquivo | Conteúdo |
 | :--- | :--- |
-| `families/<família>.yaml` | Dados da família de FPGA (`quartus_family`, `logic_unit`, `pll`, `block_ram`, `memory_ip`, `virtual_jtag`, `onchip_flash`, `fmax` e `calibration`) |
-| `calibration/` | Medidas do estimador de cabimento de cada família, com os perfis em `profiles/` e as medidas brutas em `raw/` |
+| `families/<família>.yaml` | Dados da família de FPGA (`quartus_family`, `logic_unit`, `pll`, `block_ram`, `memory_ip`, `virtual_jtag`, `onchip_flash`, `fmax` e `calibration`) e, em algumas famílias, `slew_rate` e `qsf` |
+| `calibration/` | Medidas do estimador de cabimento de cada família, com os perfis em `profiles/`, as medidas brutas em `raw/` e a conferência do estimador em outras placas em `verification/` |
 | `video-modes.yaml` | Modos de vídeo em `modes`, cada um com `pixel_clock_mhz`, `horizontal` e `vertical` (`total`, `sync`, `back_porch`, `visible`, `front_porch` e `polarity`) e `source` |
 
 ### 4.2. Configurações de ferramentas
@@ -111,7 +111,7 @@ Cada arquivo de `config/` é a base do `config.yaml` de um projeto, que acrescen
 | `isa` | `base`, `default_ext` e `canonical_order` |
 | `paths` | `build_dir`, `c_dir`, `asm_dir` e `sources` |
 | `emulator` | `sources` e `gcc_flags` do Spike |
-| `quartus` | `rom_mif_target`, `boot_memory_mif_target`, `rom_write_method`, `rom_mem_instances`, `program_wait_seconds`, `poll_interval_seconds`, `default_timeout_s`, `ram_backend` e, com a SDRAM, `sdram_debug_instance` e `sdram_debug_protocol` |
+| `quartus` | `rom_mif_target`, `boot_memory_mif_target`, `rom_write_method`, `rom_mem_instances`, `program_wait_seconds`, `poll_interval_seconds`, `default_timeout_s`, `ram_backend`, com a RAM em blocos do FPGA, `ram_mem_instance` e, com a SDRAM, `sdram_debug_instance` e `sdram_debug_protocol` |
 | `sim` | `toplevel`, `test_module`, `python_path`, `ghdl_std`, `image`, `run_files`, `env` e `parameters` |
 
 ### 4.3. Variáveis da simulação
@@ -131,7 +131,18 @@ O testbench `testbench/test_c_program.py` lê estas variáveis, que a seção `s
 | `SIM_TICKS_PER_CORE_CYCLE` | Ciclos do relógio base por ciclo do núcleo | `3` |
 | `SIM_TIMEOUT_CYCLES` | Limite da simulação, em ciclos do núcleo | `2000000` |
 | `SIM_UART_BIT_CYCLES` | Ciclos do relógio base por bit da UART; sem ele a UART dos pinos não é decodificada | `0` |
-| `SIM_TRACE_IRQ` | Com `1`, registra cada mudança das linhas do PLIC e do MEIP | desligado |
+| `SIM_TRACE_IRQ` | Com qualquer valor não vazio, registra cada mudança das linhas do PLIC e do MEIP | desligado |
+
+O `riscv-tools` e o SDK passam ao testbench as variáveis abaixo, que o `config.yaml` não define.
+
+| Variável | Significado | Quem define |
+| :--- | :--- | :--- |
+| `TOHOST_ADDR` | Endereço da palavra que o programa escreve para terminar, obrigatória | `riscv-tools`, pelo mapa de memória |
+| `STDOUT_ADDR` | Endereço do buffer de `stdout` na RAM | `riscv-tools`, pelo mapa de memória |
+| `RAM_BASE` | Endereço inicial da RAM | `riscv-tools` |
+| `TEST_NAME` | Nome do teste nas mensagens | `riscv-tools` |
+| `GOLDEN_PATH` | Conteúdo esperado da RAM, num teste de memória | `riscv-tools` |
+| `RV32_SIM_STDOUT_FILE` | Arquivo que recebe o `stdout` do programa | SDK, em `sim.env` |
 
 ## 5. Licença
 
