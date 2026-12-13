@@ -91,7 +91,7 @@ With several instruction memories, the program is linked in the whole range they
 
 ## 7. VS Code
 
-The `RV32:` tasks call the commands of section 4. The extension of the [insper-riscv/VSCode](https://github.com/insper-riscv/VSCode) repository is installed in the Dev Container and offers the same commands. Its commands that create projects do not generate the format of this SDK, so create with `rv32-new`.
+The `RV32:` tasks call the commands of section 4. The extension of the [insper-riscv/VSCode](https://github.com/insper-riscv/VSCode) repository is installed in the Dev Container and has buttons and commands to prepare, check, generate the drivers, simulate, program the board and read `stdout`. `build` and `spike` are in the `RV32:` tasks. Its commands that create projects do not generate the format of this SDK, so create with `rv32-new`.
 
 To program boards from inside the container, set `RV32_QUARTUS_DIR` on the computer to the Quartus `25.1std` folder before opening the container.
 
