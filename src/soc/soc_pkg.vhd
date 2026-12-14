@@ -1,9 +1,10 @@
 -- =============================================================================
 -- Constantes, funções e tipos dos barramentos entre os blocos do SoC
 --
--- O pacote guarda o que os blocos do SoC dividem: as linhas fixas do PLIC, os records
--- dos sinais que cruzam blocos, com os valores de um barramento parado, e as funções
--- que a validação dos generics usa nas asserções da entidade soc.
+-- O pacote guarda o que os blocos do SoC dividem: as linhas padrão do PLIC, os records
+-- dos sinais que cruzam blocos, com os valores de um barramento parado, e a tabela de
+-- periféricos, que a entidade soc monta dos generics e confere nas asserções. Cada linha
+-- da tabela diz se o periférico existe, a janela dele e a fonte do PLIC (zero é sem linha).
 --
 --   | Record                  | De               | Para              |
 --   | soc_periph_req_t        | soc_tile         | interrupções e periféricos |
@@ -21,8 +22,8 @@ use work.interconnect_pkg.all;
 
 package soc_pkg is
 
-    -- Linhas do PLIC: o identificador da fonte de cada periférico, o mesmo em toda plataforma (as listas
-    -- `interrupts.sources` dos platform.yaml repetem estes números, e `make check-irq-sources` os confere).
+    -- Linhas padrão do PLIC, os valores dos generics *_irq_id do SoC quando o topo não os passa: os mesmos números
+    -- que as listas `interrupts.sources` dos platform.yaml dão a cada periférico.
     -- UART serial pelos pinos.
     constant LINE_UART      : positive := 1;
     -- UART sobre JTAG.
@@ -31,7 +32,7 @@ package soc_pkg is
     constant LINE_SWITCHES  : positive := 3;
     -- Botões KEY (GPIO).
     constant LINE_KEYS      : positive := 4;
-    -- Os temporizadores de uso geral não têm linha fixa: cada um usa a sua de timer_irq_ids (a 5 é a primeira livre).
+    -- Os temporizadores de uso geral não têm linha padrão: cada um usa a sua de timer_irq_ids (a 5 é a primeira livre).
     -- Controlador de FLASH (só a plataforma de0-cv tem o chip).
     constant LINE_FLASH     : positive := 6;
 
@@ -146,37 +147,47 @@ package soc_pkg is
     -- limitado ao tamanho do alias para a soma com a base dele caber nos 32 bits de endereço.
     function fetch_instr_window_kib (rom_end_kib : natural) return natural;
 
-    -- Os periféricos presentes têm índice dentro da tabela e dois deles não dividem o mesmo índice.
-    function indices_valid (present : boolean_vector; indices : integer_vector; periph_count : natural) return boolean;
+    -- Uma linha da tabela de periféricos do SoC.
+    type soc_periph_row_t is record
+        -- O periférico existe na plataforma.
+        present : boolean;
+        -- Índice da janela na tabela de janelas do interconector.
+        index   : integer;
+        -- Fonte do PLIC; zero deixa o periférico sem linha.
+        irq_id  : integer;
+    end record soc_periph_row_t;
 
-    -- Cada temporizador tem índice dentro da tabela, que não é o de outro periférico nem o de outro temporizador.
-    function timer_indices_valid (
-        present       : boolean_vector;
-        indices       : integer_vector;
+    -- A tabela de periféricos do SoC.
+    type soc_periph_table_t is array (natural range <>) of soc_periph_row_t;
+
+    -- Monta a tabela: as linhas de instância única, seguidas de uma por temporizador e uma por periférico externo.
+    function soc_periph_table (
+        single        : soc_periph_table_t;
         timer_indices : integer_vector;
-        periph_count  : natural
-    ) return boolean;
-
-    -- As linhas do PLIC dos temporizadores: cada uma cabe no PLIC, não é linha fixa de outro periférico e não repete
-    -- (zero deixa o temporizador sem linha).
-    function timer_lines_valid (timer_irq_ids : integer_vector; n_sources : natural) return boolean;
-
-    -- Cada periférico externo tem índice dentro da tabela, que não é o de outro periférico, o de um temporizador nem o
-    -- de outro periférico externo.
-    function ext_indices_valid (
-        present       : boolean_vector;
-        indices       : integer_vector;
-        timer_indices : integer_vector;
-        ext_indices   : integer_vector;
-        periph_count  : natural
-    ) return boolean;
-
-    -- As linhas do PLIC dos periféricos externos: cada uma cabe no PLIC, não é linha fixa de outro periférico, não é a
-    -- de um temporizador e não repete (zero deixa o periférico sem linha).
-    function ext_lines_valid (
-        ext_irq_ids   : integer_vector;
         timer_irq_ids : integer_vector;
-        n_sources     : natural
+        ext_indices   : integer_vector;
+        ext_irq_ids   : integer_vector
+    ) return soc_periph_table_t;
+
+    -- Algum periférico da tabela existe.
+    function any_present (table : soc_periph_table_t) return boolean;
+
+    -- Cada periférico presente das linhas first a last tem índice dentro da tabela de janelas, que não é o de outro
+    -- periférico presente de uma linha anterior.
+    function table_indices_valid (
+        table        : soc_periph_table_t;
+        first        : natural;
+        last         : integer;
+        periph_count : natural
+    ) return boolean;
+
+    -- A fonte do PLIC de cada periférico presente das linhas first a last cabe no PLIC e não é a de outro periférico
+    -- presente de uma linha anterior (zero é sem linha e pode repetir).
+    function table_lines_valid (
+        table     : soc_periph_table_t;
+        first     : natural;
+        last      : integer;
+        n_sources : natural
     ) return boolean;
 
 end package soc_pkg;
@@ -197,180 +208,135 @@ package body soc_pkg is
 
     end function fetch_instr_window_kib;
 
-    function indices_valid (present : boolean_vector; indices : integer_vector; periph_count : natural) return boolean is
-    begin
-
-        for i in present'range loop
-
-            if present(i) and indices(i) >= periph_count then
-                return false;
-            end if;
-
-            for j in 0 to i - 1 loop
-
-                if present(i) and present(j) and indices(i) = indices(j) then
-                    return false;
-                end if;
-
-            end loop;
-
-        end loop;
-
-        return true;
-
-    end function indices_valid;
-
-    function timer_indices_valid (
-        present       : boolean_vector;
-        indices       : integer_vector;
+    function soc_periph_table (
+        single        : soc_periph_table_t;
         timer_indices : integer_vector;
-        periph_count  : natural
-    ) return boolean is
-    begin
-
-        for t in timer_indices'low to timer_indices'low + count_of(timer_indices) - 1 loop
-
-            if timer_indices(t) < 0 or timer_indices(t) >= periph_count then
-                return false;
-            end if;
-
-            for i in present'range loop
-
-                if present(i) and indices(i) = timer_indices(t) then
-                    return false;
-                end if;
-
-            end loop;
-
-            for u in timer_indices'low to t - 1 loop
-
-                if timer_indices(u) = timer_indices(t) then
-                    return false;
-                end if;
-
-            end loop;
-
-        end loop;
-
-        return true;
-
-    end function timer_indices_valid;
-
-    function timer_lines_valid (timer_irq_ids : integer_vector; n_sources : natural) return boolean is
-    begin
-
-        for t in timer_irq_ids'low to timer_irq_ids'low + count_of(timer_irq_ids) - 1 loop
-
-            if timer_irq_ids(t) < 0 or timer_irq_ids(t) > n_sources then
-                return false;
-            end if;
-
-            if timer_irq_ids(t) /= 0
-               and (timer_irq_ids(t) = LINE_UART or timer_irq_ids(t) = LINE_UART_JTAG
-                    or timer_irq_ids(t) = LINE_SWITCHES or timer_irq_ids(t) = LINE_KEYS
-                    or timer_irq_ids(t) = LINE_FLASH) then
-                return false;
-            end if;
-
-            for u in timer_irq_ids'low to t - 1 loop
-
-                if timer_irq_ids(t) /= 0 and timer_irq_ids(u) = timer_irq_ids(t) then
-                    return false;
-                end if;
-
-            end loop;
-
-        end loop;
-
-        return true;
-
-    end function timer_lines_valid;
-
-    function ext_indices_valid (
-        present       : boolean_vector;
-        indices       : integer_vector;
-        timer_indices : integer_vector;
-        ext_indices   : integer_vector;
-        periph_count  : natural
-    ) return boolean is
-    begin
-
-        for e in ext_indices'low to ext_indices'low + count_of(ext_indices) - 1 loop
-
-            if ext_indices(e) < 0 or ext_indices(e) >= periph_count then
-                return false;
-            end if;
-
-            for i in present'range loop
-
-                if present(i) and indices(i) = ext_indices(e) then
-                    return false;
-                end if;
-
-            end loop;
-
-            for t in timer_indices'range loop
-
-                if timer_indices(t) = ext_indices(e) then
-                    return false;
-                end if;
-
-            end loop;
-
-            for u in ext_indices'low to e - 1 loop
-
-                if ext_indices(u) = ext_indices(e) then
-                    return false;
-                end if;
-
-            end loop;
-
-        end loop;
-
-        return true;
-
-    end function ext_indices_valid;
-
-    function ext_lines_valid (
-        ext_irq_ids   : integer_vector;
         timer_irq_ids : integer_vector;
-        n_sources     : natural
+        ext_indices   : integer_vector;
+        ext_irq_ids   : integer_vector
+    ) return soc_periph_table_t is
+
+        -- Quantidade de temporizadores.
+        constant TIMER_N : natural := count_of(timer_indices);
+        -- Quantidade de periféricos externos.
+        constant EXT_N   : natural := count_of(ext_indices);
+        -- Tabela montada linha a linha.
+        variable table   : soc_periph_table_t(0 to single'length + TIMER_N + EXT_N - 1);
+        -- Próxima linha a preencher.
+        variable row     : natural := 0;
+
+    begin
+
+        for i in single'range loop
+
+            table(row) := single(i);
+            row        := row + 1;
+
+        end loop;
+
+        for t in 0 to TIMER_N - 1 loop
+
+            table(row) := (true, timer_indices(timer_indices'low + t), 0);
+
+            if t < count_of(timer_irq_ids) then
+                table(row).irq_id := timer_irq_ids(timer_irq_ids'low + t);
+            end if;
+
+            row := row + 1;
+
+        end loop;
+
+        for e in 0 to EXT_N - 1 loop
+
+            table(row) := (true, ext_indices(ext_indices'low + e), 0);
+
+            if e < count_of(ext_irq_ids) then
+                table(row).irq_id := ext_irq_ids(ext_irq_ids'low + e);
+            end if;
+
+            row := row + 1;
+
+        end loop;
+
+        return table;
+
+    end function soc_periph_table;
+
+    function any_present (table : soc_periph_table_t) return boolean is
+    begin
+
+        for i in table'range loop
+
+            if table(i).present then
+                return true;
+            end if;
+
+        end loop;
+
+        return false;
+
+    end function any_present;
+
+    function table_indices_valid (
+        table        : soc_periph_table_t;
+        first        : natural;
+        last         : integer;
+        periph_count : natural
     ) return boolean is
     begin
 
-        for e in ext_irq_ids'low to ext_irq_ids'low + count_of(ext_irq_ids) - 1 loop
+        for i in first to last loop
 
-            if ext_irq_ids(e) < 0 or ext_irq_ids(e) > n_sources then
-                return false;
-            end if;
-
-            if ext_irq_ids(e) /= 0
-               and (ext_irq_ids(e) = LINE_UART or ext_irq_ids(e) = LINE_UART_JTAG
-                    or ext_irq_ids(e) = LINE_SWITCHES or ext_irq_ids(e) = LINE_KEYS
-                    or ext_irq_ids(e) = LINE_FLASH) then
-                return false;
-            end if;
-
-            for t in timer_irq_ids'range loop
-
-                if ext_irq_ids(e) /= 0 and timer_irq_ids(t) = ext_irq_ids(e) then
+            if table(i).present then
+                if table(i).index < 0 or table(i).index >= periph_count then
                     return false;
                 end if;
 
-            end loop;
+                for j in table'low to i - 1 loop
 
-            for u in ext_irq_ids'low to e - 1 loop
+                    if table(j).present and table(j).index = table(i).index then
+                        return false;
+                    end if;
 
-                if ext_irq_ids(e) /= 0 and ext_irq_ids(u) = ext_irq_ids(e) then
-                    return false;
-                end if;
+                end loop;
 
-            end loop;
+            end if;
 
         end loop;
 
         return true;
 
-    end function ext_lines_valid;
+    end function table_indices_valid;
+
+    function table_lines_valid (
+        table     : soc_periph_table_t;
+        first     : natural;
+        last      : integer;
+        n_sources : natural
+    ) return boolean is
+    begin
+
+        for i in first to last loop
+
+            if table(i).present and table(i).irq_id /= 0 then
+                if table(i).irq_id < 0 or table(i).irq_id > n_sources then
+                    return false;
+                end if;
+
+                for j in table'low to i - 1 loop
+
+                    if table(j).present and table(j).irq_id = table(i).irq_id then
+                        return false;
+                    end if;
+
+                end loop;
+
+            end if;
+
+        end loop;
+
+        return true;
+
+    end function table_lines_valid;
 
 end package body soc_pkg;

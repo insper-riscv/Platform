@@ -49,6 +49,7 @@ use work.config_pkg.word_st;
 use work.config_pkg.XLEN;
 use work.config_pkg.ADDR_BITS;
 use work.interconnect_pkg.all;
+use work.soc_pkg.all;
 
 entity modular_sim_top is
     generic (
@@ -106,7 +107,16 @@ entity modular_sim_top is
         clint_index              : natural                  := index_of(addr_array_t(PERIPH_BASES), addr_from(x"E0000000"));
         -- Índice do PLIC na tabela de periféricos: o da janela de base 0xF0000000.
         plic_index               : natural                  := index_of(addr_array_t(PERIPH_BASES), addr_from(x"F0000000"));
-        -- Número de fontes do PLIC: as seis linhas fixas do SoC e as dos temporizadores do mapa (TIMER_IRQ_IDS).
+        -- Fonte do PLIC da UART via pinos; zero a deixa sem linha.
+        uart_pins_irq_id         : natural                  := LINE_UART;
+        -- Fonte do PLIC da UART via JTAG; zero a deixa sem linha.
+        uart_jtag_irq_id         : natural                  := LINE_UART_JTAG;
+        -- Fonte do PLIC das chaves; zero as deixa sem linha.
+        switches_irq_id          : natural                  := LINE_SWITCHES;
+        -- Fonte do PLIC dos botões; zero os deixa sem linha.
+        keys_irq_id              : natural                  := LINE_KEYS;
+        -- Número de fontes do PLIC: no mínimo 6 e as dos temporizadores do mapa (TIMER_IRQ_IDS); o SoC recebe ao menos a
+        -- maior fonte dos periféricos acima.
         plic_n_sources           : positive range 6 to 1023 := max_of(6, TIMER_IRQ_IDS);
         -- Largura da prioridade e do limiar do PLIC, em bits.
         plic_priority_bits       : positive range 1 to 32   := 3;
@@ -362,7 +372,9 @@ begin
             clint_tick_cycles      => clint_tick_cycles,
             clint_index            => clint_index,
             plic_index             => plic_index,
-            plic_n_sources         => plic_n_sources,
+            plic_n_sources         => max_of(
+                plic_n_sources, (uart_pins_irq_id, uart_jtag_irq_id, switches_irq_id, keys_irq_id)
+            ),
             plic_priority_bits     => plic_priority_bits,
             plic_addr_width        => plic_addr_width,
             timer_indices          => only_if(soc_timer, TIMER_INDICES),
@@ -384,7 +396,11 @@ begin
             soc_uart_pins          => soc_uart_pins,
             uart_pins_index        => uart_pins_index,
             uart_tx_invert         => uart_tx_invert,
-            uart_rx_invert         => uart_rx_invert
+            uart_rx_invert         => uart_rx_invert,
+            uart_pins_irq_id       => uart_pins_irq_id,
+            uart_jtag_irq_id       => uart_jtag_irq_id,
+            switches_irq_id        => switches_irq_id,
+            keys_irq_id            => keys_irq_id
         )
         port map (
             i_clk_core        => pll_clk_idexmem,
