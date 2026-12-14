@@ -14,7 +14,13 @@ provides:
       - src/interconnect/ext_axi_interconnect.vhd
   soc:
     requires: [ext_interconnect, Common-Components/utils, Core/core, Memory/dcache, Memory/icache, Memory/flash_arbiter, Memory/mem_region_router, Memory/ifetch_bridge, Peripherals/CLINT, Peripherals/PLIC, Peripherals/TIMER, Peripherals/GPIO, Peripherals/display, Peripherals/console, Peripherals/flash-controller]
-    sources: [src/soc/soc.vhd]
+    sources:
+      - src/soc/soc_pkg.vhd
+      - src/soc/soc_tile.vhd
+      - src/soc/soc_memory.vhd
+      - src/soc/soc_interrupts.vhd
+      - src/soc/soc_peripherals.vhd
+      - src/soc/soc.vhd
   clk_gen_3way:
     requires: []
     sources: [src/simulation/clk_gen_3way.vhd]
