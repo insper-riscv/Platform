@@ -75,7 +75,17 @@ entity soc_peripherals is
         -- Inverte o nível do pino de transmissão.
         uart_tx_invert      : boolean;
         -- Inverte o nível do pino de recepção.
-        uart_rx_invert      : boolean
+        uart_rx_invert      : boolean;
+        -- Fonte do PLIC da UART via pinos.
+        uart_pins_irq_id    : natural;
+        -- Fonte do PLIC da UART via JTAG.
+        uart_jtag_irq_id    : natural;
+        -- Fonte do PLIC das chaves.
+        switches_irq_id     : natural;
+        -- Fonte do PLIC dos botões.
+        keys_irq_id         : natural;
+        -- Fonte do PLIC do controlador de FLASH.
+        flash_irq_id        : natural
     );
     port (
         -- Relógio do núcleo.
@@ -227,6 +237,16 @@ architecture behaviour of soc_peripherals is
     -- Interrupção de overflow de cada temporizador, na ordem de timer_indices.
     signal timer_irq : std_logic_vector(timer_indices'low to timer_indices'low + last_index(TIMER_N)) :=
         (others => '0');
+    -- Interrupção das chaves.
+    signal switches_irq : std_logic;
+    -- Interrupção dos botões.
+    signal keys_irq : std_logic;
+    -- Interrupção da UART via JTAG.
+    signal uart_jtag_irq : std_logic;
+    -- Interrupção do controlador de FLASH.
+    signal flash_irq : std_logic;
+    -- Interrupção da UART via pinos.
+    signal uart_pins_irq : std_logic;
     -- Janela de periféricos: dados lidos, 32 bits por periférico.
     signal p_rdata   : std_logic_vector(periph_count * XLEN - 1 downto 0) := (others => '0');
 
@@ -240,6 +260,34 @@ begin
         p_rdata(XLEN * clint_index + XLEN - 1 downto XLEN * clint_index) <= i_clint_rdata;
         p_rdata(XLEN * plic_index + XLEN - 1 downto XLEN * plic_index)   <= i_plic_rdata;
     end generate gen_interrupt_rdata;
+
+    -- Cada interrupção vai à linha do PLIC que a tabela dá ao periférico; fonte zero a deixa sem linha. Uma fonte
+    -- acima de plic_n_sources não é ligada aqui, para a asserção do soc a recusar com o nome do generic.
+
+    gen_switches_line : if has_switches_role and switches_irq_id > 0 and switches_irq_id <= plic_n_sources generate
+    begin
+        irq_lines(switches_irq_id) <= switches_irq;
+    end generate gen_switches_line;
+
+    gen_keys_line : if has_keys_role and keys_irq_id > 0 and keys_irq_id <= plic_n_sources generate
+    begin
+        irq_lines(keys_irq_id) <= keys_irq;
+    end generate gen_keys_line;
+
+    gen_uart_jtag_line : if soc_uart_jtag and uart_jtag_irq_id > 0 and uart_jtag_irq_id <= plic_n_sources generate
+    begin
+        irq_lines(uart_jtag_irq_id) <= uart_jtag_irq;
+    end generate gen_uart_jtag_line;
+
+    gen_flash_line : if soc_flash_ctrl and flash_irq_id > 0 and flash_irq_id <= plic_n_sources generate
+    begin
+        irq_lines(flash_irq_id) <= flash_irq;
+    end generate gen_flash_line;
+
+    gen_uart_pins_line : if soc_uart_pins and uart_pins_irq_id > 0 and uart_pins_irq_id <= plic_n_sources generate
+    begin
+        irq_lines(uart_pins_irq_id) <= uart_pins_irq;
+    end generate gen_uart_pins_line;
 
     gen_switches : if has_switches_role generate
     begin
@@ -262,7 +310,7 @@ begin
                 i_write      => i_periph_we(switches_index),
                 i_read       => i_periph_re(switches_index),
                 o_data_out   => p_rdata(XLEN * switches_index + XLEN - 1 downto XLEN * switches_index),
-                o_irq        => irq_lines(LINE_SWITCHES),
+                o_irq        => switches_irq,
                 io_gpio_pins => io_switches
             );
 
@@ -289,7 +337,7 @@ begin
                 i_write      => i_periph_we(keys_index),
                 i_read       => i_periph_re(keys_index),
                 o_data_out   => p_rdata(XLEN * keys_index + XLEN - 1 downto XLEN * keys_index),
-                o_irq        => irq_lines(LINE_KEYS),
+                o_irq        => keys_irq,
                 io_gpio_pins => io_keys
             );
 
@@ -341,7 +389,7 @@ begin
                 i_we        => i_periph_we(uart_jtag_index),
                 i_re        => i_periph_re(uart_jtag_index),
                 o_rdata     => p_rdata(XLEN * uart_jtag_index + XLEN - 1 downto XLEN * uart_jtag_index),
-                o_irq       => irq_lines(LINE_UART_JTAG),
+                o_irq       => uart_jtag_irq,
                 o_tx        => open,
                 i_tck       => i_uart_tck,
                 i_tdi       => i_uart_tdi,
@@ -367,7 +415,7 @@ begin
                 i_write     => i_periph_we(flash_ctrl_index),
                 i_read      => i_periph_re(flash_ctrl_index),
                 o_data_out  => p_rdata(XLEN * flash_ctrl_index + XLEN - 1 downto XLEN * flash_ctrl_index),
-                o_irq       => irq_lines(LINE_FLASH),
+                o_irq       => flash_irq,
                 o_cmd_valid => o_flash_cmd_valid,
                 o_cmd_op    => o_flash_cmd_op,
                 o_cmd_addr  => o_flash_cmd_addr,
@@ -468,7 +516,7 @@ begin
                 i_we    => i_periph_we(uart_pins_index),
                 i_re    => i_periph_re(uart_pins_index),
                 o_rdata => p_rdata(XLEN * uart_pins_index + XLEN - 1 downto XLEN * uart_pins_index),
-                o_irq   => irq_lines(LINE_UART),
+                o_irq   => uart_pins_irq,
                 i_rx    => i_uart_rx,
                 o_tx    => o_uart_tx,
                 o_tdo   => open

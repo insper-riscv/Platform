@@ -45,7 +45,9 @@
 --
 -- Os periféricos (chaves, botões, display, UART, temporizador, CLINT e PLIC) ficam atrás do interconector,
 -- nas janelas da tabela de periféricos da plataforma (periph_bases e periph_masks, do pacote
--- de mapa), e o SoC liga cada um pelo índice dele na tabela (os generics *_index). Os papéis de
+-- de mapa), e o SoC liga cada um pelo índice dele na tabela (os generics *_index). A fonte do PLIC de cada um
+-- também é generic (*_irq_id, timer_irq_ids e ext_irq_ids), e um periférico novo entra por ext_indices e
+-- ext_irq_ids, sem editar o SoC. Os papéis de
 -- E/S têm a largura por generic (switches_width, keys_width e display_digits), e um papel de largura zero é
 -- omitido. A polaridade dos pinos é um generic por papel,
 -- resolvido por quem instancia o SoC; o periférico vê sempre o programa ativo em '1'.
@@ -116,7 +118,7 @@ entity soc is
         clint_index             : natural                       := 6;
         -- Índice do PLIC, o controlador das interrupções externas, na tabela de periféricos.
         plic_index              : natural                       := 7;
-        -- Número de fontes do PLIC; as linhas são as LINE_* abaixo, a partir da 1.
+        -- Número de fontes do PLIC, no mínimo a maior fonte dos periféricos presentes.
         plic_n_sources          : positive range 6 to 1023      := 6;
         -- Largura da prioridade e do limiar do PLIC, em bits.
         plic_priority_bits      : positive range 1 to 32        := 3;
@@ -196,7 +198,17 @@ entity soc is
         -- Polaridade do pino de transmissão do console em pinos: verdadeiro inverte o nível de o_uart_tx.
         uart_tx_invert          : boolean                       := false;
         -- Polaridade do pino de recepção do console em pinos: verdadeiro inverte o nível de i_uart_rx.
-        uart_rx_invert          : boolean                       := false
+        uart_rx_invert          : boolean                       := false;
+        -- Fonte do PLIC da UART via pinos; zero a deixa sem linha.
+        uart_pins_irq_id        : natural                       := LINE_UART;
+        -- Fonte do PLIC da UART via JTAG; zero a deixa sem linha.
+        uart_jtag_irq_id        : natural                       := LINE_UART_JTAG;
+        -- Fonte do PLIC das chaves; zero as deixa sem linha.
+        switches_irq_id         : natural                       := LINE_SWITCHES;
+        -- Fonte do PLIC dos botões; zero os deixa sem linha.
+        keys_irq_id             : natural                       := LINE_KEYS;
+        -- Fonte do PLIC do controlador de FLASH; zero o deixa sem linha.
+        flash_irq_id            : natural                       := LINE_FLASH
     );
     port (
         -- Relógio do núcleo e das memórias de dados (estágios ID, EX e MEM).
@@ -405,11 +417,6 @@ architecture behaviour of soc is
     -- Número de fontes do PLIC dos temporizadores: os elementos de timer_irq_ids, ou zero com o valor padrão.
     constant TIMER_IRQ_N : natural := count_of(timer_irq_ids);
 
-    -- Há algum periférico na janela de periféricos: o CLINT e o PLIC, ou os do topo da placa.
-    constant SOC_PERIPHERALS : boolean :=
-        PRIV_M_INTERRUPTS or HAS_SWITCHES_ROLE or HAS_KEYS_ROLE or HAS_DISPLAY_ROLE or soc_uart_jtag or soc_uart_pins
-        or TIMER_N > 0 or count_of(ext_indices) > 0;
-
     -- Janela, em KiB, do chip da FLASH nos roteadores dos dados e da busca, que as asserções conferem.
     constant D_INSTR_WINDOW_KIB : natural := data_instr_window_kib(MEM_L1D, BOOT_KIB, rom_end_kib);
     -- Janela, em KiB, do chip da FLASH no roteador da busca.
@@ -418,15 +425,27 @@ architecture behaviour of soc is
     -- Primeiro KiB da memória de instruções, do config_pkg: ela pode começar bem acima da BOOT_MEMORY.
     constant INSTR_FIRST_KIB : natural := to_integer(shift_right(work.config_pkg.INSTR_BASE, 10));
 
-    -- Periféricos de instância única que o SoC liga, na ordem em que as asserções os conferem: CLINT, PLIC, chaves,
-    -- botões, display, UART via JTAG, UART via pinos e controlador de FLASH.
-    constant PRESENT : boolean_vector(0 to 7) :=
-        (PRIV_M_INTERRUPTS, PRIV_M_INTERRUPTS, HAS_SWITCHES_ROLE, HAS_KEYS_ROLE, HAS_DISPLAY_ROLE,
-         soc_uart_jtag, soc_uart_pins, soc_flash_ctrl);
-    -- Índice de cada um desses periféricos na tabela de janelas.
-    constant INDICES : integer_vector(0 to 7) :=
-        (clint_index, plic_index, switches_index, keys_index, display_index, uart_jtag_index,
-         uart_pins_index, flash_ctrl_index);
+    -- Periféricos de instância única: se existem, a janela e a fonte do PLIC de cada um. O CLINT e o PLIC não são
+    -- fontes do PLIC.
+    constant SINGLE_PERIPHERALS : soc_periph_table_t(0 to 7) := (
+        (PRIV_M_INTERRUPTS, clint_index, 0),
+        (PRIV_M_INTERRUPTS, plic_index, 0),
+        (HAS_SWITCHES_ROLE, switches_index, switches_irq_id),
+        (HAS_KEYS_ROLE, keys_index, keys_irq_id),
+        (HAS_DISPLAY_ROLE, display_index, 0),
+        (soc_uart_jtag, uart_jtag_index, uart_jtag_irq_id),
+        (soc_uart_pins, uart_pins_index, uart_pins_irq_id),
+        (soc_flash_ctrl, flash_ctrl_index, flash_irq_id)
+    );
+    -- A tabela de periféricos inteira: os de instância única, os temporizadores e os externos.
+    constant PERIPHERAL_TABLE : soc_periph_table_t := soc_periph_table(
+        SINGLE_PERIPHERALS, timer_indices, timer_irq_ids, ext_indices, ext_irq_ids
+    );
+    -- Primeira linha dos periféricos externos na tabela.
+    constant EXT_FIRST : natural := SINGLE_PERIPHERALS'length + TIMER_N;
+
+    -- Há algum periférico na janela de periféricos.
+    constant SOC_PERIPHERALS : boolean := any_present(PERIPHERAL_TABLE);
 
     -- Tamanho máximo, em KiB, de uma região que a janela das caches cobre.
     constant CACHE_WINDOW_KIB : natural := 2 ** (cache_window_bits - 10);
@@ -588,20 +607,24 @@ begin
                & "a polaridade só vale para os pinos TX e RX"
         severity failure;
 
-    assert indices_valid(PRESENT, INDICES, periph_count)
+    assert table_indices_valid(PERIPHERAL_TABLE, 0, SINGLE_PERIPHERALS'length - 1, periph_count)
         report "clint_index, plic_index, switches_index, keys_index, display_index, uart_jtag_index, "
                & "uart_pins_index e flash_ctrl_index: um periférico presente fica fora da tabela ou dois usam o mesmo índice"
+        severity failure;
+    assert table_lines_valid(PERIPHERAL_TABLE, 0, SINGLE_PERIPHERALS'length - 1, plic_n_sources)
+        report "switches_irq_id, keys_irq_id, uart_jtag_irq_id, uart_pins_irq_id e flash_irq_id: uma fonte passa de "
+               & "plic_n_sources ou dois periféricos presentes usam a mesma"
         severity failure;
 
     -- Um temporizador por elemento de timer_indices, cada um com a sua linha do PLIC.
     assert TIMER_IRQ_N = TIMER_N
         report "timer_indices e timer_irq_ids têm tamanhos diferentes: cada temporizador tem uma fonte do PLIC"
         severity failure;
-    assert timer_indices_valid(PRESENT, INDICES, timer_indices, periph_count)
+    assert table_indices_valid(PERIPHERAL_TABLE, SINGLE_PERIPHERALS'length, EXT_FIRST - 1, periph_count)
         report "timer_indices: um temporizador fica fora da tabela de periféricos ou usa o índice de outro periférico"
         severity failure;
-    assert timer_lines_valid(timer_irq_ids, plic_n_sources)
-        report "timer_irq_ids: uma fonte passa de plic_n_sources, é linha fixa de outro periférico ou se repete"
+    assert table_lines_valid(PERIPHERAL_TABLE, SINGLE_PERIPHERALS'length, EXT_FIRST - 1, plic_n_sources)
+        report "timer_irq_ids: uma fonte passa de plic_n_sources, é a de outro periférico presente ou se repete"
         severity failure;
 
     -- Um periférico externo por elemento de ext_indices, cada um com a sua fonte do PLIC.
@@ -611,11 +634,11 @@ begin
     assert ext_addr_width <= plic_addr_width
         report "ext_addr_width passa da largura do endereço da janela de periféricos"
         severity failure;
-    assert ext_indices_valid(PRESENT, INDICES, timer_indices, ext_indices, periph_count)
+    assert table_indices_valid(PERIPHERAL_TABLE, EXT_FIRST, PERIPHERAL_TABLE'high, periph_count)
         report "ext_indices: um periférico externo fica fora da tabela de periféricos ou repete o índice de outro"
         severity failure;
-    assert ext_lines_valid(ext_irq_ids, timer_irq_ids, plic_n_sources)
-        report "ext_irq_ids: uma fonte passa de plic_n_sources, é linha fixa de outro periférico ou se repete"
+    assert table_lines_valid(PERIPHERAL_TABLE, EXT_FIRST, PERIPHERAL_TABLE'high, plic_n_sources)
+        report "ext_irq_ids: uma fonte passa de plic_n_sources, é a de outro periférico presente ou se repete"
         severity failure;
 
     -- As faces dos chips: cada porta do SoC num campo do pedido ou da resposta.
@@ -788,7 +811,12 @@ begin
             soc_uart_pins       => soc_uart_pins,
             uart_pins_index     => uart_pins_index,
             uart_tx_invert      => uart_tx_invert,
-            uart_rx_invert      => uart_rx_invert
+            uart_rx_invert      => uart_rx_invert,
+            uart_pins_irq_id    => uart_pins_irq_id,
+            uart_jtag_irq_id    => uart_jtag_irq_id,
+            switches_irq_id     => switches_irq_id,
+            keys_irq_id         => keys_irq_id,
+            flash_irq_id        => flash_irq_id
         )
         port map (
             i_clk               => i_clk_core,
