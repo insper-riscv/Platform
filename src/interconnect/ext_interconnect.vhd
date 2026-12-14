@@ -5,7 +5,7 @@
 -- entre dois tipos de escravo, ou o recusa, e devolve ao core o ready, o error e o dado desse escravo:
 --
 --   memória        o endereço cai na memória de instruções ou na de dados que a plataforma alcança pelo barramento
---                  (flash_on_bus e ram_on_bus): a porta passa direto, com os pulsos de leitura e
+--                  (instr_on_bus e data_on_bus): a porta passa direto, com os pulsos de leitura e
 --                  escrita retidos enquanto outro escravo está selecionado
 --   periférico i   (endereço and periph_masks(i)) = periph_bases(i): uma janela de periféricos da
 --                  tabela da plataforma, com os bits periph_addr_width+1:2 (janela de 64 KiB com o
@@ -46,18 +46,18 @@ entity ext_interconnect is
         strict_periph     : boolean                    := true;
         -- Largura do deslocamento de palavra entregue ao periférico (14 é a janela de 64 KiB; o PLIC pede 20).
         periph_addr_width : positive range 2 to 30     := 14;
-        -- A memória de instruções é alcançada pelo barramento (FLASH_ON_BUS).
-        flash_on_bus      : boolean                    := false;
+        -- A memória de instruções é alcançada pelo barramento (INSTR_ON_BUS).
+        instr_on_bus      : boolean                    := false;
         -- Primeiro endereço da memória de instruções.
-        flash_base        : addr_st                     := (others => '0');
+        instr_base        : addr_st                     := (others => '0');
         -- Último endereço da memória de instruções, inclusive.
-        flash_last        : addr_st                     := (others => '0');
-        -- A memória de dados é alcançada pelo barramento (RAM_ON_BUS).
-        ram_on_bus        : boolean                    := true;
+        instr_last        : addr_st                     := (others => '0');
+        -- A memória de dados é alcançada pelo barramento (DATA_ON_BUS).
+        data_on_bus       : boolean                    := true;
         -- Primeiro endereço da memória de dados.
-        ram_base          : addr_st                     := std_logic_vector(resize(unsigned'(x"40000000"), ADDR_BITS));
+        data_base         : addr_st                     := std_logic_vector(resize(unsigned'(x"40000000"), ADDR_BITS));
         -- Último endereço da memória de dados, inclusive.
-        ram_last          : addr_st                     := std_logic_vector(resize(unsigned'(x"43FFFFFF"), ADDR_BITS));
+        data_last         : addr_st                     := std_logic_vector(resize(unsigned'(x"43FFFFFF"), ADDR_BITS));
         -- Verdadeiro: a classificação do endereço como memória do barramento vem do pino i_is_mem, decidida pelo núcleo
         -- em EX e registrada, e não da comparação do endereço com as duas memórias; vale o mesmo mapa.
         mem_flag          : boolean                    := false
@@ -115,7 +115,8 @@ entity ext_interconnect is
         o_p_we      : out   std_logic_vector(periph_count - 1 downto 0);
         -- Janela de periféricos: pulso de leitura, um bit por periférico (one-hot com o índice da tabela).
         o_p_re      : out   std_logic_vector(periph_count - 1 downto 0);
-        -- Janela de periféricos: dados lidos, uma palavra por periférico (o do índice i nos bits XLEN i + XLEN - 1 a XLEN i).
+        -- Janela de periféricos: dados lidos, uma palavra por periférico (o do índice i nos bits XLEN i + XLEN - 1 a
+        -- XLEN i).
         i_p_rdata   : in    std_logic_vector(periph_count * XLEN - 1 downto 0)
     );
 end entity ext_interconnect;
@@ -234,8 +235,8 @@ begin
 
     active    <= i_rden or i_wren;
     is_periph <= '1' when any_hit = '1' and (not strict_periph or in_reg_q(idx) = '1') else '0';
-    is_dec <= '1' when (flash_on_bus and in_range(i_addr, flash_base, flash_last)) or
-                         (ram_on_bus and in_range(i_addr, ram_base, ram_last)) else '0';
+    is_dec <= '1' when (instr_on_bus and in_range(i_addr, instr_base, instr_last)) or
+                         (data_on_bus and in_range(i_addr, data_base, data_last)) else '0';
     is_mem <= i_is_mem when mem_flag else is_dec;
 
     -- Com a classificação vinda do núcleo, a simulação confere a cada acesso que ela é a da comparação do endereço.

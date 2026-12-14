@@ -8,38 +8,38 @@
 --
 --   | Região        | Face do SoC                                   | Backend que o topo liga                  |
 --   | BOOT_MEMORY   | o_if_addr, o_if_rden e i_boot_data            | bloco de memória do FPGA                  |
---   | FLASH direta  | o_if_addr e o_rom_addr2 com i_rom_data(2)     | bloco de memória de duas portas           |
---   | FLASH no bus  | o_flash_* e i_flash_*                         | chip de FLASH (modelo ou dispositivo)     |
---   | RAM direta    | o_ram_* e i_ram_rdata                         | bloco de memória do FPGA                  |
---   | RAM no bus    | o_ramd_* e o_rami_* com i_ramd_* e i_rami_*   | chip de RAM (modelo ou dispositivo)       |
+--   | Instr. direta | o_if_addr e o_imem_addr2 com i_imem_data(2)   | bloco de memória de duas portas           |
+--   | Instr. no bus | o_imem_* e i_imem_*                           | chip de FLASH (modelo ou dispositivo)     |
+--   | Dados direta  | o_dmem_* e i_dmem_rdata                       | bloco de memória do FPGA                  |
+--   | Dados no bus  | o_dmemd_* e o_dmemi_* com i_dmemd_* e i_dmemi_* | chip de RAM (modelo ou dispositivo)     |
 --
---   rom_via_port = rom_external (FLASH_ON_BUS do config_pkg)
---   ram_via_port = ram_external (RAM_ON_BUS do config_pkg)
+--   instr_via_port = instr_external (INSTR_ON_BUS do config_pkg)
+--   data_via_port = data_external (DATA_ON_BUS do config_pkg)
 --
--- Uma cache só existe do lado do protocolo do barramento: a de instruções exige rom_external e a de dados,
--- ram_external (a regra do check_isa do config_pkg). O núcleo conhece só a BOOT_MEMORY, a FLASH e a RAM, e
--- todo endereço fora delas, ou numa região que está no barramento, sai pela porta externa e chega ao
--- interconector. A face de uma região que não está no barramento fica parada (saídas em zero, entradas
--- ignoradas).
+-- Uma cache só existe do lado do protocolo do barramento: a de instruções exige instr_external e a de dados,
+-- data_external (a regra do check_isa do config_pkg). O núcleo conhece só a BOOT_MEMORY, a memória de instruções e a
+-- de dados, e todo endereço fora delas, ou numa região que está no barramento, sai pela porta externa e chega ao
+-- interconector. A face de uma região que não está no barramento fica parada (saídas em zero, entradas ignoradas).
 --
---   | Lado da FLASH                | Busca de instrução                | Dado da FLASH                  |
---   | direta                       | FLASH interna do núcleo           | segunda porta da FLASH interna |
+--   | Lado das instruções          | Busca de instrução                | Dado das instruções            |
+--   | direta                       | memória de instruções do núcleo   | segunda porta da memória       |
 --   | no barramento, sem cache     | ponte de busca (ifetch_bridge)    | roteador, árbitro e chip       |
 --   | no barramento, com cache     | cache de instruções               | roteador, árbitro e chip       |
 --
---   | Lado da RAM                  | Acesso a dados                    |
---   | direta                       | RAM interna do núcleo             |
+--   | Lado dos dados               | Acesso a dados                    |
+--   | direta                       | memória de dados do núcleo        |
 --   | no barramento, sem cache     | interconexão direto ao chip       |
---   | no barramento, com cache     | interconexão, cache de dados e chip |
+--   | no barramento, com cache     | interconexão, cache e chip        |
 --
--- Com a FLASH e a RAM no barramento, um roteador por mestre separa a ROM da RAM, e a ROM tem um árbitro entre
--- a busca e os dados. Com só a FLASH no barramento, o roteador dos dados leva o pedido à FLASH e responde zero
--- fora dela. Com só a RAM no barramento, a cache de dados (ou a interconexão, sem ela) fala direto com o chip.
+-- Com as duas memórias no barramento, um roteador por mestre as separa, e a de instruções tem um árbitro entre
+-- a busca e os dados. Com só a de instruções no barramento, o roteador dos dados leva o pedido a ela e responde zero
+-- fora dela. Com só a de dados no barramento, a cache de dados (ou a interconexão, sem ela) fala direto com o chip.
 --
 -- Os periféricos (chaves, botões, display, UART, temporizador, CLINT e PLIC) ficam atrás do interconector,
 -- nas janelas da tabela de periféricos da plataforma (periph_bases e periph_masks, do pacote
 -- de mapa), e o SoC liga cada um pelo índice dele na tabela (os generics *_index). Os papéis de
--- E/S têm a largura por generic (switches_width, keys_width e display_digits), e um papel de largura zero é omitido. A polaridade dos pinos é um generic por papel,
+-- E/S têm a largura por generic (switches_width, keys_width e display_digits), e um papel de largura zero é
+-- omitido. A polaridade dos pinos é um generic por papel,
 -- resolvido por quem instancia o SoC; o periférico vê sempre o programa ativo em '1'.
 --
 -- O núcleo e o SoC leem a ISA (base, extensões, interrupções e a cache de dados) do config_pkg gerado do
@@ -59,132 +59,135 @@ use work.interconnect_pkg.all;
 entity soc is
     generic (
         -- Tamanho da BOOT_MEMORY em bytes, uma potência de dois de pelo menos 1 KiB.
-        boot_memory_size_bytes : positive;
-        -- Fim exclusivo, em KiB, da FLASH, que começa logo depois da BOOT_MEMORY.
-        rom_end_kib          : natural;
-        -- Base, em KiB, da RAM.
-        ram_base_kib           : natural;
-        -- Fim exclusivo, em KiB, da RAM.
-        ram_end_kib            : natural;
-        -- A FLASH é alcançada pelo barramento, um chip fora do núcleo (FLASH_ON_BUS do pacote de mapa).
-        rom_external           : boolean                       := false;
-        -- A RAM é alcançada pelo barramento, um chip fora do núcleo (RAM_ON_BUS do pacote de mapa).
-        ram_external           : boolean                       := false;
+        boot_memory_size_bytes  : positive;
+        -- Fim exclusivo, em KiB, da memória de instruções, que começa logo depois da BOOT_MEMORY.
+        rom_end_kib             : natural;
+        -- Base, em KiB, da memória de dados.
+        data_base_kib           : natural;
+        -- Fim exclusivo, em KiB, da memória de dados.
+        ram_end_kib             : natural;
+        -- A memória de instruções é alcançada pelo barramento, um chip fora do núcleo (INSTR_ON_BUS do pacote de mapa).
+        instr_external          : boolean                       := false;
+        -- A memória de dados é alcançada pelo barramento, um chip fora do núcleo (DATA_ON_BUS do pacote de mapa).
+        data_external           : boolean                       := false;
         -- Número de janelas da tabela de periféricos (PERIPH_COUNT do pacote de mapa).
-        periph_count           : natural                       := DEFAULT_PERIPH_COUNT;
+        periph_count            : natural                       := DEFAULT_PERIPH_COUNT;
         -- Base de cada janela de periférico (PERIPH_BASES do pacote de mapa).
-        periph_bases           : addr_array_t                  := default_bases;
+        periph_bases            : addr_array_t                  := default_bases;
         -- Máscara de cada janela de periférico (PERIPH_MASKS do pacote de mapa).
-        periph_masks           : addr_array_t                  := default_masks;
+        periph_masks            : addr_array_t                  := default_masks;
         -- O padding de uma janela de periférico termina em erro (STRICT_PERIPH do pacote de mapa).
-        strict_periph          : boolean                       := true;
-        -- Existe cache de instruções; sem ela, a ROM via porta é lida pela ponte de busca.
-        mem_l1i             : boolean                       := false;
+        strict_periph           : boolean                       := true;
+        -- Existe cache de instruções; sem ela, a memória de instruções via porta é lida pela ponte de busca.
+        mem_l1i                 : boolean                       := false;
         -- Tamanho da cache de instruções em bits, uma potência de dois (4096 é 4 kbit).
-        icache_size_bits       : positive                      := 4096;
+        icache_size_bits        : positive                      := 4096;
         -- Tamanho da cache de dados em bits, uma potência de dois (4096 é 4 kbit).
-        dcache_size_bits       : positive                      := 4096;
+        dcache_size_bits        : positive                      := 4096;
         -- Palavras da fila de escrita da cache de dados (0 não tem fila); exige a escrita direta, que o SoC sempre usa.
-        dcache_write_buffer    : natural                       := 0;
+        dcache_write_buffer     : natural                       := 0;
         -- Tamanho em KiB da memória interna da cache de dados, uma potência de dois (0 não tem).
-        dcache_scratch_kib     : natural range 0 to 256        := 0;
+        dcache_scratch_kib      : natural range 0 to 256        := 0;
         -- Base em KiB da memória interna da cache de dados, um múltiplo do tamanho dela.
         dcache_scratch_base_kib : natural                      := 0;
-        -- Clocks de um acerto da cache de dados, 1 ou 2: com 1 a cache lê as RAMs um ciclo antes, com o endereço efetivo que o
-        -- estágio EX entrega (o_ex_ea do núcleo); 2 é o comportamento sem a leitura adiantada.
-        dcache_hit_latency     : natural range 1 to 2          := 2;
+        -- Clocks de um acerto da cache de dados, 1 ou 2: com 1 a cache lê as RAMs um ciclo antes, com o endereço
+        -- efetivo que o estágio EX entrega (o_ex_ea do núcleo); 2 é o comportamento sem a leitura adiantada.
+        dcache_hit_latency      : natural range 1 to 2          := 2;
         -- Largura da janela de endereços das caches, em bits: a tag guarda os bits abaixo dela (26 é 64 MiB, 27 é 128
         -- MiB); I_CACHE_WINDOW_BITS e D_CACHE_WINDOW_BITS do pacote de mapa têm o mesmo valor.
-        cache_window_bits      : natural range 26 to 29        := 26;
+        cache_window_bits       : natural range 26 to 29        := 26;
         -- Quantidade de contadores de eventos do Zihpm (de 0 a 29), com os índices a partir de 3.
-        hpm_counters           : natural range 0 to 29         := 29;
+        hpm_counters            : natural range 0 to 29         := 29;
         -- Largura, em bits, de cada contador de eventos do Zihpm.
-        hpm_width              : natural range 0 to 64         := 64;
+        hpm_width               : natural range 0 to 64         := 64;
         -- Ciclos de clock do núcleo por incremento do mtime do CLINT.
-        clint_tick_cycles      : positive                      := 1;
-        -- Índice do CLINT na tabela de periféricos (CLINT_INDEX do pacote de mapa); o padrão é o da tabela padrão de oito janelas.
-        clint_index            : natural                       := 6;
+        clint_tick_cycles       : positive                      := 1;
+        -- Índice do CLINT na tabela de periféricos (CLINT_INDEX do pacote de mapa); o padrão é o da tabela padrão de
+        -- oito janelas.
+        clint_index             : natural                       := 6;
         -- Índice do PLIC, o controlador das interrupções externas, na tabela de periféricos.
-        plic_index             : natural                       := 7;
+        plic_index              : natural                       := 7;
         -- Número de fontes do PLIC; as linhas são as LINE_* abaixo, a partir da 1.
-        plic_n_sources         : positive range 6 to 1023      := 6;
+        plic_n_sources          : positive range 6 to 1023      := 6;
         -- Largura da prioridade e do limiar do PLIC, em bits.
-        plic_priority_bits     : positive range 1 to 32        := 3;
+        plic_priority_bits      : positive range 1 to 32        := 3;
         -- Largura do endereço de palavra da janela do PLIC (a janela tem 2**(plic_addr_width + 2) bytes).
-        plic_addr_width        : positive range 20 to 26       := 20;
+        plic_addr_width         : positive range 20 to 26       := 20;
         -- As três linhas de interrupção entram no núcleo por um registrador (um ciclo de latência a mais), o que
         -- tira o árbitro do PLIC e o comparador do mtime do caminho que decide a tomada da interrupção.
-        registered_irqs        : boolean                       := false;
+        registered_irqs         : boolean                       := false;
         -- A cache de instruções escolhe a região pelo endereço registrado, sem a porta de seleção e sem conferir o
         -- endereço a cada consulta: tira a decodificação do PC do caminho até a cache (exige os dois clocks defasados).
-        fast_icache_select     : boolean                       := false;
-        -- As memórias de instrução (BOOT_MEMORY, FLASH interna e a cache de instruções) leem o endereço do PC do ciclo
-        -- seguinte (o_if_addr_nx do núcleo) na mesma borda do clock do núcleo, no lugar do PC atual numa borda adiantada:
-        -- o laço do PC até a cache deixa de depender da fase do clock de busca, que tem de ter a fase do núcleo. A
-        -- instrução do alvo de um desvio, salto ou exceção chega um ciclo depois. Sem cache de instruções vale para a
-        -- BOOT_MEMORY e a FLASH interna.
-        early_fetch_addr       : boolean                       := false;
-        -- A última página de 4 KiB da RAM (bits ADDR_BITS-1:12 em bypass_page) nunca é guardada na cache de dados: ali ficam as
+        fast_icache_select      : boolean                       := false;
+        -- As memórias de instrução (BOOT_MEMORY, memória de instruções interna e a cache de instruções) leem o endereço
+        -- do PC do ciclo seguinte (o_if_addr_nx do núcleo) na mesma borda do clock do núcleo, no lugar do PC atual numa
+        -- borda adiantada: o laço do PC até a cache deixa de depender da fase do clock de busca, que tem de ter a fase
+        -- do núcleo. A instrução do alvo de um desvio, salto ou exceção chega um ciclo depois. Sem cache de instruções
+        -- vale para a BOOT_MEMORY e a memória de instruções interna.
+        early_fetch_addr        : boolean                       := false;
+        -- A última página de 4 KiB da memória de dados (bits ADDR_BITS-1:12 em bypass_page) nunca é guardada na cache
+        -- de dados: ali ficam as
         -- palavras que o hospedeiro compartilha com o programa.
-        mem_l1d_bypass      : boolean                       := false;
+        mem_l1d_bypass          : boolean                       := false;
         -- Página de 4 KiB, bits 31:12 do endereço, que a cache de dados não guarda com mem_l1d_bypass.
-        bypass_page            : std_logic_vector(ADDR_BITS - 13 downto 0) := (others => '0');
+        bypass_page             : std_logic_vector(ADDR_BITS - 13 downto 0) := (others => '0');
         -- Controlador de FLASH da atualização de programa: comandos do chip (apagar, gravar, proteger) pela janela
         -- flash_ctrl_index, com a interrupção na linha LINE_FLASH e a invalidação das caches pela região gravada.
-        soc_flash_ctrl         : boolean                       := false;
+        soc_flash_ctrl          : boolean                       := false;
         -- Índice do controlador de FLASH na tabela de periféricos.
-        flash_ctrl_index       : natural                       := 3;
+        flash_ctrl_index        : natural                       := 3;
         -- Índice de cada temporizador de uso geral na tabela de periféricos (TIMER_INDICES do pacote de mapa): uma
         -- instância por elemento, sem teto; o valor padrão (NO_INTEGERS)
         -- não instancia nenhum.
-        timer_indices          : integer_vector                := NO_INTEGERS;
+        timer_indices           : integer_vector                := NO_INTEGERS;
         -- Fonte do PLIC de cada temporizador, na mesma ordem (TIMER_IRQ_IDS do pacote de mapa); zero deixa a
         -- interrupção do temporizador sem linha.
-        timer_irq_ids          : integer_vector                := NO_INTEGERS;
+        timer_irq_ids           : integer_vector                := NO_INTEGERS;
         -- Índice de cada periférico externo (vídeo, PS/2 e os demais de Peripherals que o topo da placa instancia) na
         -- tabela de periféricos (EXT_INDICES do pacote de mapa): o SoC só leva a janela deles à porta o_ext_*.
-        ext_indices            : integer_vector                := NO_INTEGERS;
+        ext_indices             : integer_vector                := NO_INTEGERS;
         -- Fonte do PLIC de cada periférico externo, na mesma ordem (EXT_IRQ_IDS do pacote de mapa); zero deixa a
         -- interrupção sem linha.
-        ext_irq_ids            : integer_vector                := NO_INTEGERS;
-        -- Largura do endereço de palavra que a porta o_ext_addr leva aos periféricos externos (a maior janela entre eles).
-        ext_addr_width         : positive range 1 to 26        := 16;
+        ext_irq_ids             : integer_vector                := NO_INTEGERS;
+        -- Largura do endereço de palavra que a porta o_ext_addr leva aos periféricos externos (a maior janela entre
+        -- eles).
+        ext_addr_width          : positive range 1 to 26        := 16;
         -- Papel das chaves, num bloco GPIO; omitido quando switches_width é zero.
-        soc_switches           : boolean                       := false;
+        soc_switches            : boolean                       := false;
         -- Índice das chaves na tabela de periféricos.
-        switches_index         : natural                       := 1;
+        switches_index          : natural                       := 1;
         -- Número de chaves (largura do papel); zero omite o papel.
-        switches_width         : natural range 0 to 32         := 10;
+        switches_width          : natural range 0 to 32         := 10;
         -- Chaves ativas em nível baixo no pino (o programa as vê ativas em '1').
-        switches_active_low    : boolean                       := false;
+        switches_active_low     : boolean                       := false;
         -- Papel dos botões, num bloco GPIO; omitido quando keys_width é zero.
-        soc_keys               : boolean                       := false;
+        soc_keys                : boolean                       := false;
         -- Índice dos botões na tabela de periféricos.
-        keys_index             : natural                       := 2;
+        keys_index              : natural                       := 2;
         -- Número de botões (largura do papel); zero omite o papel.
-        keys_width             : natural range 0 to 32         := 4;
+        keys_width              : natural range 0 to 32         := 4;
         -- Botões ativos em nível baixo no pino (o programa os vê ativos em '1').
-        keys_active_low        : boolean                       := false;
+        keys_active_low         : boolean                       := false;
         -- Papel do display de sete segmentos; omitido quando display_digits é zero.
-        soc_display            : boolean                       := false;
+        soc_display             : boolean                       := false;
         -- Índice do display na tabela de periféricos.
-        display_index          : natural                       := 5;
+        display_index           : natural                       := 5;
         -- Número de dígitos do display (largura do papel); zero omite o papel.
-        display_digits         : natural range 0 to 8          := 6;
+        display_digits          : natural range 0 to 8          := 6;
         -- Segmentos acesos em nível baixo no pino.
-        display_active_low     : boolean                       := true;
+        display_active_low      : boolean                       := true;
         -- UART cuja outra ponta é o hospedeiro no JTAG.
-        soc_uart_jtag          : boolean                       := false;
+        soc_uart_jtag           : boolean                       := false;
         -- Índice da UART via JTAG na tabela de periféricos.
-        uart_jtag_index        : natural                       := 4;
+        uart_jtag_index         : natural                       := 4;
         -- UART cuja outra ponta são dois pinos (TX e RX) da placa.
-        soc_uart_pins          : boolean                       := false;
+        soc_uart_pins           : boolean                       := false;
         -- Índice da UART via pinos na tabela de periféricos.
-        uart_pins_index        : natural                       := 3;
+        uart_pins_index         : natural                       := 3;
         -- Polaridade do pino de transmissão do console em pinos: verdadeiro inverte o nível de o_uart_tx.
-        uart_tx_invert         : boolean                       := false;
+        uart_tx_invert          : boolean                       := false;
         -- Polaridade do pino de recepção do console em pinos: verdadeiro inverte o nível de i_uart_rx.
-        uart_rx_invert         : boolean                       := false
+        uart_rx_invert          : boolean                       := false
     );
     port (
         -- Relógio do núcleo e das memórias de dados (estágios ID, EX e MEM).
@@ -195,50 +198,50 @@ entity soc is
         i_rst               : in    std_logic                     := '0';
         -- Pulso de retirada de instrução do núcleo, que o testbench conta para o CPI.
         o_retire            : out   std_logic;
-        -- Endereço de palavra da busca de instrução, para a BOOT_MEMORY e a ROM interna.
+        -- Endereço de palavra da busca de instrução, para a BOOT_MEMORY e a memória de instruções interna.
         o_if_addr           : out   std_logic_vector(ADDR_BITS - 3 downto 0);
         -- Habilitação de leitura da busca de instrução ('1' = lê).
         o_if_rden           : out   std_logic;
         -- Palavra de instrução lida da BOOT_MEMORY.
         i_boot_data         : in    word_st := (others => '0');
-        -- Palavra de instrução lida da ROM interna.
-        i_rom_data          : in    word_st := (others => '0');
-        -- Endereço de palavra da segunda porta da ROM interna (estágio MEM).
-        o_rom_addr2         : out   std_logic_vector(ADDR_BITS - 3 downto 0);
-        -- Habilitação de leitura da segunda porta da ROM interna ('1' = lê).
-        o_rom_rden2         : out   std_logic;
-        -- Palavra de dado lida da segunda porta da ROM interna.
-        i_rom_data2         : in    word_st := (others => '0');
-        -- Habilita geral da RAM interna do núcleo (estágio MEM).
-        o_ram_en            : out   std_logic;
-        -- Habilita de escrita da RAM interna do núcleo.
-        o_ram_wren          : out   std_logic;
-        -- Habilita de leitura da RAM interna do núcleo.
-        o_ram_rden          : out   std_logic;
-        -- Endereço de byte do acesso à RAM interna do núcleo.
-        o_ram_addr          : out   addr_st;
-        -- Dado de escrita da RAM interna do núcleo.
-        o_ram_wdata         : out   word_st;
-        -- Habilita de bytes da escrita na RAM interna do núcleo.
-        o_ram_byteena       : out   std_logic_vector(3 downto 0);
-        -- Dado lido da RAM interna do núcleo.
-        i_ram_rdata         : in    word_st := (others => '0');
+        -- Palavra de instrução lida da memória de instruções interna.
+        i_imem_data         : in    word_st := (others => '0');
+        -- Endereço de palavra da segunda porta da memória de instruções interna (estágio MEM).
+        o_imem_addr2        : out   std_logic_vector(ADDR_BITS - 3 downto 0);
+        -- Habilitação de leitura da segunda porta da memória de instruções interna ('1' = lê).
+        o_imem_rden2        : out   std_logic;
+        -- Palavra de dado lida da segunda porta da memória de instruções interna.
+        i_imem_data2        : in    word_st := (others => '0');
+        -- Habilita geral da memória de dados interna do núcleo (estágio MEM).
+        o_dmem_en           : out   std_logic;
+        -- Habilita de escrita da memória de dados interna do núcleo.
+        o_dmem_wren         : out   std_logic;
+        -- Habilita de leitura da memória de dados interna do núcleo.
+        o_dmem_rden         : out   std_logic;
+        -- Endereço de byte do acesso à memória de dados interna do núcleo.
+        o_dmem_addr         : out   addr_st;
+        -- Dado de escrita da memória de dados interna do núcleo.
+        o_dmem_wdata        : out   word_st;
+        -- Habilita de bytes da escrita na memória de dados interna do núcleo.
+        o_dmem_byteena      : out   std_logic_vector(3 downto 0);
+        -- Dado lido da memória de dados interna do núcleo.
+        i_dmem_rdata        : in    word_st := (others => '0');
         -- Chip de FLASH: endereço de byte do acesso.
-        o_flash_addr        : out   addr_st;
+        o_imem_addr         : out   addr_st;
         -- Chip de FLASH: habilitação de leitura ('1' = lê).
-        o_flash_rden        : out   std_logic;
+        o_imem_rden         : out   std_logic;
         -- Chip de FLASH: pedido de linha inteira de cache ('1' = acesso em linha).
-        o_flash_line        : out   std_logic;
+        o_imem_line         : out   std_logic;
         -- Chip de FLASH: avanço para a próxima palavra da linha ('1' = avança).
-        o_flash_advance     : out   std_logic;
+        o_imem_advance      : out   std_logic;
         -- Chip de FLASH: acesso concluído ('1' = pronto).
-        i_flash_ready       : in    std_logic                     := '0';
+        i_imem_ready        : in    std_logic                     := '0';
         -- Chip de FLASH: ocupado com um acesso, evento do Zihpm ('1' = ocupado).
-        i_flash_busy        : in    std_logic                     := '0';
+        i_imem_busy         : in    std_logic                     := '0';
         -- Chip de FLASH: palavra lida.
-        i_flash_rdata       : in    word_st := (others => '0');
+        i_imem_rdata        : in    word_st := (others => '0');
         -- Chip de FLASH: linha lida, barramento largo de 96 bits.
-        i_flash_rdata_x     : in    std_logic_vector(3 * XLEN - 1 downto 0) := (others => '0');
+        i_imem_rdata_x      : in    std_logic_vector(3 * XLEN - 1 downto 0) := (others => '0');
         -- Controlador de FLASH: pulso que entrega um comando ao chip.
         o_flash_cmd_valid   : out   std_logic;
         -- Controlador de FLASH: código do comando (001 habilitar escrita, 010 apagar, 011 gravar, 100 proteger, 101
@@ -263,41 +266,41 @@ entity soc is
         -- Região da FLASH regravada: último endereço de byte.
         i_inval_last        : in    addr_st := (others => '0');
         -- Chip de RAM, porta de dados: endereço de byte do acesso.
-        o_ramd_addr         : out   addr_st;
+        o_dmemd_addr        : out   addr_st;
         -- Chip de RAM, porta de dados: dado de escrita.
-        o_ramd_wdata        : out   word_st;
+        o_dmemd_wdata       : out   word_st;
         -- Chip de RAM, porta de dados: habilitação de bytes da escrita.
-        o_ramd_byteena      : out   std_logic_vector(3 downto 0);
+        o_dmemd_byteena     : out   std_logic_vector(3 downto 0);
         -- Chip de RAM, porta de dados: habilitação de leitura ('1' = lê).
-        o_ramd_rden         : out   std_logic;
+        o_dmemd_rden        : out   std_logic;
         -- Chip de RAM, porta de dados: habilitação de escrita ('1' = escreve).
-        o_ramd_wren         : out   std_logic;
+        o_dmemd_wren        : out   std_logic;
         -- Chip de RAM, porta de dados: pedido de linha inteira de cache ('1' = acesso em linha).
-        o_ramd_line         : out   std_logic;
+        o_dmemd_line        : out   std_logic;
         -- Chip de RAM, porta de dados: avanço para a próxima palavra da linha ('1' = avança).
-        o_ramd_advance      : out   std_logic;
+        o_dmemd_advance     : out   std_logic;
         -- Chip de RAM, porta de dados: linha a escrever, barramento largo de 96 bits.
-        o_ramd_wdata_x      : out   std_logic_vector(3 * XLEN - 1 downto 0);
+        o_dmemd_wdata_x     : out   std_logic_vector(3 * XLEN - 1 downto 0);
         -- Chip de RAM, porta de dados: acesso concluído ('1' = pronto).
-        i_ramd_ready        : in    std_logic                     := '0';
+        i_dmemd_ready       : in    std_logic                     := '0';
         -- Chip de RAM, porta de dados: palavra lida.
-        i_ramd_rdata        : in    word_st := (others => '0');
+        i_dmemd_rdata       : in    word_st := (others => '0');
         -- Chip de RAM, porta de dados: linha lida, barramento largo de 96 bits.
-        i_ramd_rdata_x      : in    std_logic_vector(3 * XLEN - 1 downto 0) := (others => '0');
+        i_dmemd_rdata_x     : in    std_logic_vector(3 * XLEN - 1 downto 0) := (others => '0');
         -- Chip de RAM, porta de instruções: endereço de byte do acesso.
-        o_rami_addr         : out   addr_st;
+        o_dmemi_addr        : out   addr_st;
         -- Chip de RAM, porta de instruções: habilitação de leitura ('1' = lê).
-        o_rami_rden         : out   std_logic;
+        o_dmemi_rden        : out   std_logic;
         -- Chip de RAM, porta de instruções: pedido de linha inteira de cache ('1' = acesso em linha).
-        o_rami_line         : out   std_logic;
+        o_dmemi_line        : out   std_logic;
         -- Chip de RAM, porta de instruções: avanço para a próxima palavra da linha ('1' = avança).
-        o_rami_advance      : out   std_logic;
+        o_dmemi_advance     : out   std_logic;
         -- Chip de RAM, porta de instruções: acesso concluído ('1' = pronto).
-        i_rami_ready        : in    std_logic                     := '0';
+        i_dmemi_ready       : in    std_logic                     := '0';
         -- Chip de RAM, porta de instruções: palavra lida.
-        i_rami_rdata        : in    word_st := (others => '0');
+        i_dmemi_rdata       : in    word_st := (others => '0');
         -- Chip de RAM, porta de instruções: linha lida, barramento largo de 96 bits.
-        i_rami_rdata_x      : in    std_logic_vector(3 * XLEN - 1 downto 0) := (others => '0');
+        i_dmemi_rdata_x     : in    std_logic_vector(3 * XLEN - 1 downto 0) := (others => '0');
         -- Chaves (pinos do GPIO), uma por bit do papel.
         io_switches         : inout std_logic_vector(switches_width - 1 downto 0);
         -- Botões (pinos do GPIO), um por bit do papel.
@@ -363,19 +366,23 @@ end entity soc;
 
 architecture behaviour of soc is
 
-    -- Tamanho da BOOT_MEMORY em KiB: onde a ROM começa, o que a cache de instruções usa para reconhecê-la.
+    -- Tamanho da BOOT_MEMORY em KiB: onde a memória de instruções começa, o que a cache de instruções usa para
+    -- reconhecê-la.
     constant BOOT_KIB : natural := boot_memory_size_bytes / 1024;
 
-    -- Existe cache de dados no núcleo, do config_pkg; sem ela, a RAM via porta é acessada direto, palavra a palavra.
+    -- Existe cache de dados no núcleo, do config_pkg; sem ela, a memória de dados via porta é acessada direto, palavra
+    -- a palavra.
     constant MEM_L1D : boolean := work.config_pkg.MEM_L1D;
     -- Interrupções de máquina, do config_pkg: o CLINT e o controlador externo ficam na janela de periféricos e as
     -- três linhas chegam ao núcleo, que só as habilita com Zicsr.
     constant PRIV_M_INTERRUPTS : boolean := work.config_pkg.PRIV_M_INTERRUPTS;
 
-    -- A ROM é alcançada pela porta do núcleo, pelo barramento: está fora do chip, com ou sem cache de instruções.
-    constant ROM_PORT : boolean := rom_external;
-    -- A RAM é alcançada pela porta do núcleo, pelo barramento: está fora do chip, com ou sem cache de dados.
-    constant RAM_PORT : boolean := ram_external;
+    -- A memória de instruções é alcançada pela porta do núcleo, pelo barramento: está fora do chip, com ou sem cache de
+    -- instruções.
+    constant INSTR_PORT : boolean := instr_external;
+    -- A memória de dados é alcançada pela porta do núcleo, pelo barramento: está fora do chip, com ou sem cache de
+    -- dados.
+    constant DATA_PORT : boolean := data_external;
 
     -- O papel de E/S existe: pedido pelo generic e com largura maior que zero.
     constant HAS_SWITCHES_ROLE : boolean := soc_switches and switches_width > 0;
@@ -463,30 +470,31 @@ architecture behaviour of soc is
 
     end function ic_select_from;
 
-    -- Base, em KiB, do alias da FLASH que a cache de dados entrega ao roteador (0x20000000, bits 31:26 em "001000").
-    constant FLASH_ALIAS_BASE_KIB : natural := 2 ** 19;
-    -- Fim exclusivo, em KiB, do alias da FLASH (0x40000000), o dobro da base.
-    constant FLASH_ALIAS_END_KIB  : natural := 2 * FLASH_ALIAS_BASE_KIB;
+    -- Base, em KiB, do alias das instruções que a cache de dados entrega ao roteador (0x20000000, bits 31:26 em
+    -- "001000").
+    constant INSTR_ALIAS_BASE_KIB : natural := 2 ** 19;
+    -- Fim exclusivo, em KiB, do alias das instruções (0x40000000), o dobro da base.
+    constant INSTR_ALIAS_END_KIB  : natural := 2 * INSTR_ALIAS_BASE_KIB;
 
-    -- Base da região da ROM, em KiB, nos endereços que o roteador dos dados vê: a cache de dados os
-    -- troca pelos do alias da FLASH, e sem ela chegam os do mapa.
-    constant D_ROM_BASE_KIB : natural := pick(MEM_L1D, FLASH_ALIAS_BASE_KIB, BOOT_KIB);
-    -- Fim exclusivo da região da ROM, em KiB, nos endereços que o roteador dos dados vê.
-    constant D_ROM_END_KIB  : natural := pick(MEM_L1D, FLASH_ALIAS_END_KIB, rom_end_kib);
+    -- Base da região de instruções, em KiB, nos endereços que o roteador dos dados vê: a cache de dados os
+    -- troca pelos do alias das instruções, e sem ela chegam os do mapa.
+    constant D_INSTR_BASE_KIB : natural := pick(MEM_L1D, INSTR_ALIAS_BASE_KIB, BOOT_KIB);
+    -- Fim exclusivo da região de instruções, em KiB, nos endereços que o roteador dos dados vê.
+    constant D_INSTR_END_KIB  : natural := pick(MEM_L1D, INSTR_ALIAS_END_KIB, rom_end_kib);
 
-    -- Primeiro KiB da FLASH, do config_pkg: a FLASH pode começar bem acima da BOOT_MEMORY.
-    constant ROM_FIRST_KIB : natural := to_integer(shift_right(work.config_pkg.FLASH_BASE, 10));
-    -- Fim da FLASH dentro do alias, em KiB: rom_end_kib, limitado ao tamanho do alias para a soma com a base dele caber
-    -- nos 32 bits de endereço com a FLASH num endereço alto.
-    constant ALIAS_SPAN_KIB : natural := pick(rom_end_kib < FLASH_ALIAS_BASE_KIB, rom_end_kib, FLASH_ALIAS_BASE_KIB);
+    -- Primeiro KiB da memória de instruções, do config_pkg: ela pode começar bem acima da BOOT_MEMORY.
+    constant INSTR_FIRST_KIB : natural := to_integer(shift_right(work.config_pkg.INSTR_BASE, 10));
+    -- Fim da memória de instruções dentro do alias, em KiB: rom_end_kib, limitado ao tamanho do alias para a soma com a
+    -- base dele caber nos 32 bits de endereço com as instruções num endereço alto.
+    constant ALIAS_SPAN_KIB : natural := pick(rom_end_kib < INSTR_ALIAS_BASE_KIB, rom_end_kib, INSTR_ALIAS_BASE_KIB);
 
     -- Janela, em KiB, que o chip da FLASH atende a partir da base que o roteador dos dados vê: da base da região até o
-    -- fim da FLASH. Com a cache de dados o endereço chega no alias e conserva os bits baixos, então a janela conta
-    -- desde o começo do alias; sem ela conta desde a BOOT_MEMORY.
-    constant D_ROM_WINDOW_KIB : natural := pick(MEM_L1D, ALIAS_SPAN_KIB, rom_end_kib - BOOT_KIB);
+    -- fim da memória de instruções. Com a cache de dados o endereço chega no alias e conserva os bits baixos, então a
+    -- janela conta desde o começo do alias; sem ela conta desde a BOOT_MEMORY.
+    constant D_INSTR_WINDOW_KIB : natural := pick(MEM_L1D, ALIAS_SPAN_KIB, rom_end_kib - BOOT_KIB);
     -- Janela, em KiB, que o chip da FLASH atende a partir da base do alias da
     -- cache de instruções.
-    constant I_ROM_WINDOW_KIB : natural := ALIAS_SPAN_KIB;
+    constant I_INSTR_WINDOW_KIB : natural := ALIAS_SPAN_KIB;
 
     -- Periféricos de instância única que o SoC liga, na ordem em que as asserções os conferem: CLINT, PLIC, chaves,
     -- botões, display, UART via JTAG, UART via pinos e controlador de FLASH.
@@ -719,19 +727,19 @@ architecture behaviour of soc is
 
     end function ext_lines_valid;
 
-    -- Primeiro endereço da FLASH, do config_pkg.
-    constant FLASH_FIRST : addr_st := std_logic_vector(work.config_pkg.FLASH_BASE(ADDR_BITS - 1 downto 0));
-    -- Último endereço da FLASH, do config_pkg.
-    constant FLASH_LAST  : addr_st := std_logic_vector(resize(work.config_pkg.FLASH_END - 1, ADDR_BITS));
-    -- Primeiro endereço da RAM, do config_pkg.
-    constant RAM_FIRST   : addr_st := std_logic_vector(work.config_pkg.RAM_BASE(ADDR_BITS - 1 downto 0));
-    -- Último endereço da RAM, do config_pkg.
-    constant RAM_LAST    : addr_st := std_logic_vector(resize(work.config_pkg.RAM_END - 1, ADDR_BITS));
+    -- Primeiro endereço da memória de instruções, do config_pkg.
+    constant INSTR_FIRST : addr_st := std_logic_vector(work.config_pkg.INSTR_BASE(ADDR_BITS - 1 downto 0));
+    -- Último endereço da memória de instruções, do config_pkg.
+    constant INSTR_LAST  : addr_st := std_logic_vector(resize(work.config_pkg.INSTR_END - 1, ADDR_BITS));
+    -- Primeiro endereço da memória de dados, do config_pkg.
+    constant DATA_FIRST   : addr_st := std_logic_vector(work.config_pkg.DATA_BASE(ADDR_BITS - 1 downto 0));
+    -- Último endereço da memória de dados, do config_pkg.
+    constant DATA_LAST    : addr_st := std_logic_vector(resize(work.config_pkg.DATA_END - 1, ADDR_BITS));
 
     -- Tamanho máximo, em KiB, de uma região que a janela das caches cobre.
     constant CACHE_WINDOW_KIB : natural := 2 ** (cache_window_bits - 10);
 
-    -- Sinais do núcleo: busca de instrução e FLASH interna.
+    -- Sinais do núcleo: busca de instrução e memória de instruções interna.
     signal if_addr     : addr_st;
     -- Endereço de busca do PC do ciclo seguinte (o_if_addr_nx do núcleo).
     signal if_addr_nx  : addr_st;
@@ -739,23 +747,23 @@ architecture behaviour of soc is
     signal if_addr_mem : addr_st;
     -- Habilitação de leitura da busca de instrução ('1' = lê).
     signal if_rden     : std_logic;
-    -- Endereço da segunda porta da FLASH (estágio MEM).
-    signal flash_addr2 : addr_st;
-    -- Habilitação de leitura da segunda porta da FLASH ('1' = lê).
-    signal flash_rden2 : std_logic;
+    -- Endereço da segunda porta das instruções (estágio MEM).
+    signal imem_addr2 : addr_st;
+    -- Habilitação de leitura da segunda porta das instruções ('1' = lê).
+    signal imem_rden2 : std_logic;
 
     -- Sinais do núcleo: RAM interna.
-    signal ram_addr    : addr_st;
-    -- Dado de escrita na RAM do núcleo.
-    signal ram_wdata   : word_st;
-    -- Habilitação geral da RAM do núcleo (estágio MEM).
-    signal ram_en      : std_logic;
-    -- Habilitação de escrita da RAM do núcleo ('1' = escreve).
-    signal ram_wren    : std_logic;
-    -- Habilitação de leitura da RAM do núcleo ('1' = lê).
-    signal ram_rden    : std_logic;
-    -- Habilitação de bytes da escrita na RAM do núcleo.
-    signal ram_byteena : std_logic_vector(3 downto 0);
+    signal dmem_addr    : addr_st;
+    -- Dado de escrita na memória de dados do núcleo.
+    signal dmem_wdata   : word_st;
+    -- Habilitação geral da memória de dados do núcleo (estágio MEM).
+    signal dmem_en      : std_logic;
+    -- Habilitação de escrita da memória de dados do núcleo ('1' = escreve).
+    signal dmem_wren    : std_logic;
+    -- Habilitação de leitura da memória de dados do núcleo ('1' = lê).
+    signal dmem_rden    : std_logic;
+    -- Habilitação de bytes da escrita na memória de dados do núcleo.
+    signal dmem_byteena : std_logic_vector(3 downto 0);
 
     -- Interrupções de máquina do núcleo: timer (MTIP) e software (MSIP) do CLINT, externa (MEIP) do controlador.
     signal irq_timer      : std_logic                                 := '0';
@@ -802,9 +810,11 @@ architecture behaviour of soc is
     signal sdram_rden    : std_logic;
     -- Habilitação de escrita do barramento externo ('1' = escreve).
     signal sdram_wren    : std_logic;
-    -- O acesso externo do núcleo cai numa memória do barramento (a FLASH ou a RAM), classificado e registrado pelo núcleo.
+    -- O acesso externo do núcleo cai numa memória do barramento (a de instruções ou a de dados), classificado e
+    -- registrado pelo núcleo.
     signal sdram_is_mem  : std_logic;
-    -- Endereço efetivo do acesso que está em EX, que a cache de dados lê um ciclo antes do acesso (dcache_hit_latency = 1).
+    -- Endereço efetivo do acesso que está em EX, que a cache de dados lê um ciclo antes do acesso (dcache_hit_latency =
+    -- 1).
     signal ex_ea_nx      : addr_st;
     -- Dado lido do barramento externo devolvido ao núcleo.
     signal sdram_rdata   : word_st := (others => '0');
@@ -817,7 +827,7 @@ architecture behaviour of soc is
     signal ic_data  : word_st := (others => '0');
     -- Cache de instruções pronta com a palavra pedida ('1' = pronta).
     signal ic_ready : std_logic                     := '1';
-    -- Seleciona a cache de instruções para a região da ROM ('1' = selecionada).
+    -- Seleciona a cache de instruções para a região de instruções ('1' = selecionada).
     signal ic_sel   : std_logic;
     -- Invalidação da cache de instruções pelo FENCE.I ('1' = invalida).
     signal ic_inval : std_logic;
@@ -829,13 +839,13 @@ architecture behaviour of soc is
     -- O acesso externo do núcleo terminou sem escravo que o atenda: falha de acesso, junto com o ready.
     signal ext_error   : std_logic;
 
-    -- Eventos das caches e da FLASH para o Zihpm.
+    -- Eventos das caches e do chip de FLASH para o Zihpm.
     signal ic_miss        : std_logic := '0';
     -- Pulso de falha (miss) na cache de dados, evento do Zihpm.
     signal dc_miss        : std_logic := '0';
     -- Chip de FLASH ocupado com um acesso, evento do Zihpm ('1' = ocupado).
     signal flash_busy     : std_logic;
-    -- Eventos externos do Zihpm: bit 0 falha de instrução, bit 1 falha de dados, bit 2 FLASH ocupada.
+    -- Eventos externos do Zihpm: bit 0 falha de instrução, bit 1 falha de dados, bit 2 chip de FLASH ocupado.
     signal hpm_ext_events : std_logic_vector(2 downto 0);
 
     -- Interconexão e cache de dados: lado do núcleo e lado da memória.
@@ -896,25 +906,25 @@ architecture behaviour of soc is
 
     -- Roteadores por região (as duas memórias externas): lado do chip de RAM de cada um.
     signal si_addr  : addr_st;
-    -- Roteador da ROM para o chip de RAM: dado de escrita.
+    -- Roteador da busca para o chip de RAM: dado de escrita.
     signal si_wdata : word_st;
-    -- Roteador da ROM para o chip de RAM: habilitação de bytes da escrita.
+    -- Roteador da busca para o chip de RAM: habilitação de bytes da escrita.
     signal si_be    : std_logic_vector(3 downto 0);
-    -- Roteador da ROM para o chip de RAM: habilitação de leitura ('1' = lê).
+    -- Roteador da busca para o chip de RAM: habilitação de leitura ('1' = lê).
     signal si_rden  : std_logic;
-    -- Roteador da ROM para o chip de RAM: habilitação de escrita ('1' = escreve).
+    -- Roteador da busca para o chip de RAM: habilitação de escrita ('1' = escreve).
     signal si_wren  : std_logic;
-    -- Roteador da ROM para o chip de RAM: pedido de linha inteira de cache ('1' = acesso em linha).
+    -- Roteador da busca para o chip de RAM: pedido de linha inteira de cache ('1' = acesso em linha).
     signal si_line  : std_logic;
-    -- Roteador da ROM para o chip de RAM: avanço para a próxima palavra da linha ('1' = avança).
+    -- Roteador da busca para o chip de RAM: avanço para a próxima palavra da linha ('1' = avança).
     signal si_adv   : std_logic;
-    -- Roteador da ROM para o chip de RAM: acesso concluído ('1' = pronto).
+    -- Roteador da busca para o chip de RAM: acesso concluído ('1' = pronto).
     signal si_ready : std_logic;
-    -- Roteador da ROM para o chip de RAM: dado lido.
+    -- Roteador da busca para o chip de RAM: dado lido.
     signal si_rdata : word_st;
-    -- Roteador da ROM para o chip de RAM: linha a escrever, barramento largo de 96 bits.
+    -- Roteador da busca para o chip de RAM: linha a escrever, barramento largo de 96 bits.
     signal si_wdx   : std_logic_vector(3 * XLEN - 1 downto 0);
-    -- Roteador da ROM para o chip de RAM: linha lida, barramento largo de 96 bits.
+    -- Roteador da busca para o chip de RAM: linha lida, barramento largo de 96 bits.
     signal si_rdx   : std_logic_vector(3 * XLEN - 1 downto 0);
     -- Roteador de dados para o chip de RAM: endereço de byte do acesso.
     signal sd_addr  : addr_st;
@@ -1037,65 +1047,68 @@ begin
                & "o endereço da BOOT_MEMORY é um corte de bits"
         severity failure;
 
-    -- O mapa é ordenado, sem sobreposição: BOOT_MEMORY, FLASH e RAM.
+    -- O mapa é ordenado, sem sobreposição: BOOT_MEMORY, instruções e dados.
     assert rom_end_kib >= BOOT_KIB
         report "rom_end_kib deve ser no mínimo o tamanho da BOOT_MEMORY em KiB, "
-               & "a ROM começa logo depois dela"
+               & "a memória de instruções começa logo depois dela"
         severity failure;
-    assert ram_base_kib >= rom_end_kib
-        report "ram_base_kib deve ser no mínimo rom_end_kib, a RAM não pode sobrepor a ROM"
+    assert data_base_kib >= rom_end_kib
+        report "data_base_kib deve ser no mínimo rom_end_kib, os dados não podem sobrepor as instruções"
         severity failure;
-    assert ram_end_kib > ram_base_kib
-        report "ram_end_kib deve ser maior que ram_base_kib, a RAM precisa de ao menos 1 KiB"
+    assert ram_end_kib > data_base_kib
+        report "ram_end_kib deve ser maior que data_base_kib, a memória de dados precisa de ao menos 1 KiB"
         severity failure;
-    -- A janela do chip da FLASH nos roteadores cobre a FLASH inteira, senão a leitura acima dela devolveria zero.
-    assert (not ROM_PORT) or
-        (D_ROM_WINDOW_KIB >= rom_end_kib - ROM_FIRST_KIB and I_ROM_WINDOW_KIB >= rom_end_kib - ROM_FIRST_KIB)
-        report "a janela da FLASH dos roteadores não cobre a FLASH inteira"
+    -- A janela do chip da FLASH nos roteadores cobre as instruções inteiras, senão a leitura acima dela devolveria
+    -- zero.
+    assert (not INSTR_PORT) or
+        (D_INSTR_WINDOW_KIB >= rom_end_kib - INSTR_FIRST_KIB and I_INSTR_WINDOW_KIB >= rom_end_kib - INSTR_FIRST_KIB)
+        report "a janela dos roteadores não cobre a memória de instruções inteira"
         severity failure;
 
     -- O núcleo lê o mapa do config_pkg da plataforma, e os genéricos do SoC (que o topo lê do pacote do mapa)
     -- têm de concordar com ele, senão o roteamento do SoC e a decodificação do núcleo divergem.
-    assert shift_left(resize(to_unsigned(rom_end_kib, 32), work.config_pkg.ADDR_BITS + 1), 10) = work.config_pkg.FLASH_END
-        report "rom_end_kib difere de FLASH_END do config_pkg"
+    assert shift_left(resize(to_unsigned(rom_end_kib, 32), work.config_pkg.ADDR_BITS + 1), 10)
+        = work.config_pkg.INSTR_END
+        report "rom_end_kib difere de INSTR_END do config_pkg"
         severity failure;
-    assert shift_left(resize(to_unsigned(ram_base_kib, 32), work.config_pkg.ADDR_BITS + 1), 10) =
-         work.config_pkg.RAM_BASE
-        report "ram_base_kib difere de RAM_BASE do config_pkg"
+    assert shift_left(resize(to_unsigned(data_base_kib, 32), work.config_pkg.ADDR_BITS + 1), 10) =
+         work.config_pkg.DATA_BASE
+        report "data_base_kib difere de DATA_BASE do config_pkg"
         severity failure;
-    assert shift_left(resize(to_unsigned(ram_end_kib, 32), work.config_pkg.ADDR_BITS + 1), 10) = work.config_pkg.RAM_END
-        report "ram_end_kib difere de RAM_END do config_pkg"
+    assert shift_left(resize(to_unsigned(ram_end_kib, 32), work.config_pkg.ADDR_BITS + 1), 10)
+        = work.config_pkg.DATA_END
+        report "ram_end_kib difere de DATA_END do config_pkg"
         severity failure;
     assert log2_exact(boot_memory_size_bytes) = work.config_pkg.BOOT_MEMORY_BITS
         report "boot_memory_size_bytes difere de BOOT_MEMORY_BITS do config_pkg"
         severity failure;
-    assert ROM_PORT = work.config_pkg.FLASH_ON_BUS and RAM_PORT = work.config_pkg.RAM_ON_BUS
-        report "rom_external e ram_external diferem de FLASH_ON_BUS e RAM_ON_BUS do config_pkg"
+    assert INSTR_PORT = work.config_pkg.INSTR_ON_BUS and DATA_PORT = work.config_pkg.DATA_ON_BUS
+        report "instr_external e data_external diferem de INSTR_ON_BUS e DATA_ON_BUS do config_pkg"
         severity failure;
-    -- A cache de instruções exige a FLASH no barramento e a de dados, a RAM (a regra estrita do config_pkg).
-    assert (not mem_l1i) or rom_external
-        report "mem_l1i exige rom_external, a cache de instruções só existe do lado do barramento"
+    -- A cache de instruções exige as instruções no barramento e a de dados, os dados (a regra estrita do config_pkg).
+    assert (not mem_l1i) or instr_external
+        report "mem_l1i exige instr_external, a cache de instruções só existe do lado do barramento"
         severity failure;
     assert (not work.config_pkg.MEM_L1I) or mem_l1i
         report "o config_pkg tem MEM_L1I, e o SoC não instancia a cache de instruções"
         severity failure;
-    assert (not MEM_L1D) or ram_external
-        report "MEM_L1D exige ram_external, a cache de dados só existe do lado do barramento"
+    assert (not MEM_L1D) or data_external
+        report "MEM_L1D exige data_external, a cache de dados só existe do lado do barramento"
         severity failure;
     -- As regiões alcançadas pelas caches ou pela ponte de busca cabem na janela de
     -- 2**cache_window_bits bytes. O que conta é o tamanho da região, não o endereço dela: a tag e o alias guardam os
     -- bits baixos, que não se repetem dentro de uma janela.
-    assert (not ROM_PORT) or rom_end_kib <= ROM_FIRST_KIB + CACHE_WINDOW_KIB
+    assert (not INSTR_PORT) or rom_end_kib <= INSTR_FIRST_KIB + CACHE_WINDOW_KIB
         report "cache_window_bits pequeno demais, "
-               & "a FLASH (da base dela a rom_end_kib) não cabe na janela da busca de instruções"
+               & "a memória de instruções (da base dela a rom_end_kib) não cabe na janela da busca de instruções"
         severity failure;
-    assert (not (ROM_PORT and MEM_L1D)) or rom_end_kib <= ROM_FIRST_KIB + CACHE_WINDOW_KIB
+    assert (not (INSTR_PORT and MEM_L1D)) or rom_end_kib <= INSTR_FIRST_KIB + CACHE_WINDOW_KIB
         report "cache_window_bits pequeno demais, "
-               & "a FLASH (da base dela a rom_end_kib) não cabe na janela da cache de dados"
+               & "a memória de instruções (da base dela a rom_end_kib) não cabe na janela da cache de dados"
         severity failure;
-    assert (not (RAM_PORT and MEM_L1D)) or ram_end_kib <= ram_base_kib + CACHE_WINDOW_KIB
+    assert (not (DATA_PORT and MEM_L1D)) or ram_end_kib <= data_base_kib + CACHE_WINDOW_KIB
         report "cache_window_bits pequeno demais, "
-               & "a RAM (ram_base_kib até ram_end_kib) não cabe na janela da cache de dados"
+               & "a memória de dados (data_base_kib até ram_end_kib) não cabe na janela da cache de dados"
         severity failure;
 
     -- A tabela de janelas é a do interconector: alinhada, de máscara contígua e sem sobreposição, e o índice de
@@ -1166,44 +1179,44 @@ begin
     if_addr_mem   <= if_addr_nx when early_fetch_addr else if_addr;
     o_if_addr     <= if_addr_mem(ADDR_BITS - 1 downto 2);
     o_if_rden     <= if_rden;
-    o_rom_addr2   <= flash_addr2(ADDR_BITS - 1 downto 2);
-    o_rom_rden2   <= flash_rden2;
-    o_ram_en      <= ram_en;
-    o_ram_wren    <= ram_wren;
-    o_ram_rden    <= ram_rden;
-    o_ram_addr    <= ram_addr(ADDR_BITS - 1 downto 0);
-    o_ram_wdata   <= ram_wdata;
-    o_ram_byteena <= ram_byteena;
+    o_imem_addr2   <= imem_addr2(ADDR_BITS - 1 downto 2);
+    o_imem_rden2   <= imem_rden2;
+    o_dmem_en      <= dmem_en;
+    o_dmem_wren    <= dmem_wren;
+    o_dmem_rden    <= dmem_rden;
+    o_dmem_addr    <= dmem_addr(ADDR_BITS - 1 downto 0);
+    o_dmem_wdata   <= dmem_wdata;
+    o_dmem_byteena <= dmem_byteena;
 
     -- As respostas dos chips chegam pelas portas do SoC.
-    flash_busy <= i_flash_busy;
-    fc_ready   <= i_flash_ready;
-    fc_rdata   <= i_flash_rdata;
-    fc_rdx     <= i_flash_rdata_x;
-    rc_d_ready <= i_ramd_ready;
-    rc_d_rdata <= i_ramd_rdata;
-    rc_d_rdx   <= i_ramd_rdata_x;
-    rc_i_ready <= i_rami_ready;
-    rc_i_rdata <= i_rami_rdata;
-    rc_i_rdx   <= i_rami_rdata_x;
+    flash_busy <= i_imem_busy;
+    fc_ready   <= i_imem_ready;
+    fc_rdata   <= i_imem_rdata;
+    fc_rdx     <= i_imem_rdata_x;
+    rc_d_ready <= i_dmemd_ready;
+    rc_d_rdata <= i_dmemd_rdata;
+    rc_d_rdx   <= i_dmemd_rdata_x;
+    rc_i_ready <= i_dmemi_ready;
+    rc_i_rdata <= i_dmemi_rdata;
+    rc_i_rdx   <= i_dmemi_rdata_x;
 
     -- As requisições aos chips saem pelas portas do SoC.
-    o_flash_addr    <= fc_addr;
-    o_flash_rden    <= fc_rden;
-    o_flash_line    <= fc_line;
-    o_flash_advance <= fc_adv;
-    o_ramd_addr     <= rc_d_addr;
-    o_ramd_wdata    <= rc_d_wdata;
-    o_ramd_byteena  <= rc_d_be;
-    o_ramd_rden     <= rc_d_rden;
-    o_ramd_wren     <= rc_d_wren;
-    o_ramd_line     <= rc_d_line;
-    o_ramd_advance  <= rc_d_adv;
-    o_ramd_wdata_x  <= rc_d_wdx;
-    o_rami_addr     <= rc_i_addr;
-    o_rami_rden     <= rc_i_rden;
-    o_rami_line     <= rc_i_line;
-    o_rami_advance  <= rc_i_adv;
+    o_imem_addr    <= fc_addr;
+    o_imem_rden    <= fc_rden;
+    o_imem_line    <= fc_line;
+    o_imem_advance <= fc_adv;
+    o_dmemd_addr     <= rc_d_addr;
+    o_dmemd_wdata    <= rc_d_wdata;
+    o_dmemd_byteena  <= rc_d_be;
+    o_dmemd_rden     <= rc_d_rden;
+    o_dmemd_wren     <= rc_d_wren;
+    o_dmemd_line     <= rc_d_line;
+    o_dmemd_advance  <= rc_d_adv;
+    o_dmemd_wdata_x  <= rc_d_wdx;
+    o_dmemi_addr     <= rc_i_addr;
+    o_dmemi_rden     <= rc_i_rden;
+    o_dmemi_line     <= rc_i_line;
+    o_dmemi_advance  <= rc_i_adv;
 
     hpm_ext_events <= flash_busy & dc_miss & ic_miss;
 
@@ -1248,17 +1261,17 @@ begin
             o_if_addr_nx       => if_addr_nx,
             o_if_rden          => if_rden,
             i_boot_memory_data => i_boot_data,
-            i_flash_data       => i_rom_data,
-            o_flash_addr2      => flash_addr2,
-            o_flash_rden2      => flash_rden2,
-            i_flash_data2      => i_rom_data2,
-            o_ram_addr         => ram_addr,
-            o_ram_wdata        => ram_wdata,
-            i_ram_rdata        => i_ram_rdata,
-            o_ram_en           => ram_en,
-            o_ram_wren         => ram_wren,
-            o_ram_rden         => ram_rden,
-            o_ram_byteena      => ram_byteena,
+            i_imem_data        => i_imem_data,
+            o_imem_addr2       => imem_addr2,
+            o_imem_rden2       => imem_rden2,
+            i_imem_data2       => i_imem_data2,
+            o_dmem_addr        => dmem_addr,
+            o_dmem_wdata       => dmem_wdata,
+            i_dmem_rdata       => i_dmem_rdata,
+            o_dmem_en          => dmem_en,
+            o_dmem_wren        => dmem_wren,
+            o_dmem_rden        => dmem_rden,
+            o_dmem_byteena     => dmem_byteena,
             o_ext_addr         => sdram_addr,
             o_ext_wdata        => sdram_wdata,
             o_ext_byteena      => sdram_byteena,
@@ -1287,7 +1300,7 @@ begin
     -- sem ela, direto ao lado da memória. Existe quando há dados via porta ou interrupções (o CLINT
     -- e o controlador externo ficam na janela); sem dados via porta, o lado da memória responde zero.
 
-    gen_data_port : if ROM_PORT or RAM_PORT or SOC_PERIPHERALS generate
+    gen_data_port : if INSTR_PORT or DATA_PORT or SOC_PERIPHERALS generate
     begin
 
         inst_interconnect : entity work.ext_interconnect
@@ -1298,12 +1311,12 @@ begin
                 periph_sizes      => window_sizes(periph_masks),
                 strict_periph     => strict_periph,
                 periph_addr_width => plic_addr_width,
-                flash_on_bus      => ROM_PORT,
-                flash_base        => FLASH_FIRST,
-                flash_last        => FLASH_LAST,
-                ram_on_bus        => RAM_PORT,
-                ram_base          => RAM_FIRST,
-                ram_last          => RAM_LAST,
+                instr_on_bus      => INSTR_PORT,
+                instr_base        => INSTR_FIRST,
+                instr_last        => INSTR_LAST,
+                data_on_bus       => DATA_PORT,
+                data_base         => DATA_FIRST,
+                data_last         => DATA_LAST,
                 mem_flag          => true
             )
             port map (
@@ -1336,7 +1349,7 @@ begin
 
     end generate gen_data_port;
 
-    gen_no_data_port : if not (ROM_PORT or RAM_PORT) generate
+    gen_no_data_port : if not (INSTR_PORT or DATA_PORT) generate
     begin
         m_ready <= '1';
         m_rdata <= (others => '0');
@@ -1344,7 +1357,7 @@ begin
 
     -- Sem interconexão, nenhum endereço fora das memórias diretas do núcleo tem escravo: o acesso termina em erro.
 
-    gen_no_interconnect : if not (ROM_PORT or RAM_PORT or SOC_PERIPHERALS) generate
+    gen_no_interconnect : if not (INSTR_PORT or DATA_PORT or SOC_PERIPHERALS) generate
     begin
         ext_error <= sdram_rden or sdram_wren;
     end generate gen_no_interconnect;
@@ -1632,7 +1645,7 @@ begin
 
     -- Com cache de dados, ela fica entre a interconexão e a memória.
 
-    gen_dcache : if (ROM_PORT or RAM_PORT) and MEM_L1D generate
+    gen_dcache : if (INSTR_PORT or DATA_PORT) and MEM_L1D generate
     begin
 
         inst_dcache : entity work.dcache
@@ -1685,7 +1698,7 @@ begin
 
     -- Sem cache de dados, o pedido da interconexão segue palavra a palavra, com os endereços do mapa.
 
-    gen_no_dcache : if (ROM_PORT or RAM_PORT) and not MEM_L1D generate
+    gen_no_dcache : if (INSTR_PORT or DATA_PORT) and not MEM_L1D generate
     begin
         dd_addr  <= m_addr;
         dd_wdata <= m_wdata;
@@ -1701,7 +1714,7 @@ begin
 
     -- Instruções via porta, com cache: a cache de instruções entre o núcleo e a memória.
 
-    gen_icache : if ROM_PORT and mem_l1i generate
+    gen_icache : if INSTR_PORT and mem_l1i generate
     begin
 
         inst_icache : entity work.icache
@@ -1739,7 +1752,7 @@ begin
 
     -- Instruções via porta, sem cache: a ponte de busca, que guarda só a linha corrente.
 
-    gen_ifetch : if ROM_PORT and not mem_l1i generate
+    gen_ifetch : if INSTR_PORT and not mem_l1i generate
     begin
 
         inst_ifetch : entity work.ifetch_bridge
@@ -1769,9 +1782,9 @@ begin
 
     end generate gen_ifetch;
 
-    -- Sem a ROM via porta, a face do chip de FLASH fica parada.
+    -- Sem a memória de instruções via porta, a face do chip de FLASH fica parada.
 
-    gen_flash_idle : if not ROM_PORT generate
+    gen_flash_idle : if not INSTR_PORT generate
     begin
         fc_addr <= (others => '0');
         fc_rden <= '0';
@@ -1779,9 +1792,9 @@ begin
         fc_adv  <= '0';
     end generate gen_flash_idle;
 
-    -- Só a RAM via porta: o lado da memória dos dados fala direto com o chip de RAM.
+    -- Só a memória de dados via porta: o lado da memória dos dados fala direto com o chip de RAM.
 
-    gen_direct_data : if RAM_PORT and not ROM_PORT generate
+    gen_direct_data : if DATA_PORT and not INSTR_PORT generate
     begin
         rc_d_addr  <= dd_addr;
         rc_d_wdata <= dd_wdata;
@@ -1796,9 +1809,10 @@ begin
         dd_rdx     <= rc_d_rdx;
     end generate gen_direct_data;
 
-    -- Só a ROM via porta: o roteador leva os dados da ROM à FLASH, e o que cai fora dela responde zero.
+    -- Só a memória de instruções via porta: o roteador leva os dados das instruções ao chip, e o que cai fora dela
+    -- responde zero.
 
-    gen_rom_only : if ROM_PORT and not RAM_PORT generate
+    gen_instr_only : if INSTR_PORT and not DATA_PORT generate
     begin
         sd_ready <= '1';
         sd_rdata <= (others => '0');
@@ -1810,18 +1824,18 @@ begin
         id_ready <= fa_ready;
         id_rdata <= fa_rdata;
         id_rdx   <= fa_rdx;
-    end generate gen_rom_only;
+    end generate gen_instr_only;
 
-    -- A ROM via porta: o roteador dos dados e o árbitro entre a busca e os dados na FLASH.
+    -- A memória de instruções via porta: o roteador dos dados e o árbitro entre a busca e os dados no chip de FLASH.
 
-    gen_rom_path : if ROM_PORT generate
+    gen_instr_path : if INSTR_PORT generate
     begin
 
         inst_router_d : entity work.mem_region_router
             generic map (
-                flash_base_kib => D_ROM_BASE_KIB,
-                flash_end_kib  => D_ROM_END_KIB,
-                flash_window_kib => D_ROM_WINDOW_KIB,
+                flash_base_kib => D_INSTR_BASE_KIB,
+                flash_end_kib  => D_INSTR_END_KIB,
+                flash_window_kib => D_INSTR_WINDOW_KIB,
                 hold_rdata   => not MEM_L1D
             )
             port map (
@@ -1885,17 +1899,17 @@ begin
                 i_rdata_x   => fc_rdx
             );
 
-    end generate gen_rom_path;
+    end generate gen_instr_path;
 
-    -- As duas memórias via porta: o roteador da busca separa a FLASH do chip de RAM, e o dos dados
-    -- entrega o que não é da FLASH ao chip.
+    -- As duas memórias via porta: o roteador da busca separa as instruções do chip de RAM, e o dos dados
+    -- entrega o que não é instrução ao chip.
 
-    gen_routed : if ROM_PORT and RAM_PORT generate
+    gen_routed : if INSTR_PORT and DATA_PORT generate
     begin
 
         inst_router_i : entity work.mem_region_router
             generic map (
-                flash_window_kib => I_ROM_WINDOW_KIB
+                flash_window_kib => I_INSTR_WINDOW_KIB
             )
             port map (
                 i_clk       => i_clk_core,

@@ -27,7 +27,7 @@ O `riscv-tools` e o SDK passam ao testbench as variáveis abaixo, que o `config.
 | :--- | :--- | :--- |
 | `TOHOST_ADDR` | Endereço da palavra que o programa escreve para terminar, obrigatória | `riscv-tools`, pelo mapa de memória |
 | `STDOUT_ADDR` | Endereço do buffer de `stdout` na memória de dados | `riscv-tools`, pelo mapa de memória |
-| `RAM_BASE` | Endereço inicial da memória de dados | `riscv-tools` |
+| `DATA_BASE` | Endereço inicial da memória de dados | `riscv-tools` |
 | `TEST_NAME` | Nome do teste nas mensagens | `riscv-tools` |
 | `GOLDEN_PATH` | Conteúdo esperado da memória de dados, num teste de memória | `riscv-tools` |
 | `RV32_SIM_STDOUT_FILE` | Arquivo que recebe o `stdout` do programa | SDK, em `sim.env` |

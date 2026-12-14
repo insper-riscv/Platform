@@ -94,12 +94,12 @@ def start(dut: Any, period_ns: float) -> UartMonitor | None:
     return UartMonitor(dut, cycles * period_ns)
 
 
-def stdout_bytes(ram_bytes: dict[int, int], offset: int) -> bytes:
+def stdout_bytes(data_bytes: dict[int, int], offset: int) -> bytes:
     """Reconstrói o ``stdout`` das escritas vistas na memória de dados.
 
     Parameters
     ----------
-    ram_bytes : dict of {int: int}
+    data_bytes : dict of {int: int}
         Bytes escritos, por endereço a partir da base da memória de dados.
     offset : int
         Posição do buffer a partir da base da memória de dados.
@@ -109,6 +109,6 @@ def stdout_bytes(ram_bytes: dict[int, int], offset: int) -> bytes:
     bytes
         Os bytes contados pelo comprimento do buffer.
     """
-    length = sum(ram_bytes.get(offset + i, 0) << (8 * i) for i in range(4))
+    length = sum(data_bytes.get(offset + i, 0) << (8 * i) for i in range(4))
     data = offset + HEADER_BYTES
-    return bytes(ram_bytes.get(data + i, 0) for i in range(length))
+    return bytes(data_bytes.get(data + i, 0) for i in range(length))
