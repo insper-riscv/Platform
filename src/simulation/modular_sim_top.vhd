@@ -14,12 +14,12 @@
 --
 -- Um único topo, configurado por genéricos, monta o núcleo com quatro escolhas independentes: a ROM
 -- e a RAM dentro ou fora do chip (rom_external e ram_external) e a cache de instruções e a de dados
--- (has_icache e has_dcache). Uma memória que o núcleo alcança pelo barramento (com ou sem
+-- (mem_l1i e mem_l1d). Uma memória que o núcleo alcança pelo barramento (com ou sem
 -- cache) fica num modelo de chip simulado (flash_chip para a ROM, ram_chip para a RAM), de tamanho
 -- configurável; a que não é alcançada pela porta é o vetor do próprio núcleo.
 --
---   rom_via_port = rom_external ou has_icache
---   ram_via_port = ram_external ou has_dcache
+--   rom_via_port = rom_external ou mem_l1i
+--   ram_via_port = ram_external ou mem_l1d
 --
 -- O mapa vem dos genéricos, cujo valor padrão é o do pacote modular_map_pkg, gerado do platform.yaml da
 -- plataforma: a BOOT_MEMORY em [0, tamanho), a FLASH logo depois dela até rom_end_kib e a RAM em
@@ -79,10 +79,10 @@ entity modular_sim_top is
         ram_end_kib            : natural                  := RAM_END_KIB;
         -- Existe cache de instruções; sem ela, a ROM via porta é lida pela ponte de busca. Por padrão, a
         -- cache existe quando a ROM é externa ou o pacote a liga.
-        has_icache             : boolean                  := rom_external or HAS_ICACHE;
+        mem_l1i             : boolean                  := rom_external or work.config_pkg.MEM_L1I;
         -- Existe cache de dados; sem ela, a RAM via porta é acessada direto, palavra a palavra. Por
         -- padrão, a cache existe quando a RAM é externa ou o pacote a liga.
-        has_dcache             : boolean                  := ram_external or HAS_DCACHE;
+        mem_l1d             : boolean                  := ram_external or work.config_pkg.MEM_L1D;
         -- Tamanho da cache de instruções em bits, uma potência de dois (4096 é 4 kbit).
         icache_size_bits       : positive                 := 4096;
         -- Tamanho da cache de dados em bits, uma potência de dois (4096 é 4 kbit).
@@ -114,9 +114,9 @@ entity modular_sim_top is
         plic_addr_width        : positive range 20 to 26  := 20;
         -- Temporizadores de uso geral do mapa (TIMER_INDICES e TIMER_IRQ_IDS), cada um com a interrupção de overflow
         -- na sua fonte do PLIC; falso não instancia nenhum.
-        has_timer              : boolean                  := false;
+        soc_timer              : boolean                  := false;
         -- Chaves SW da placa, num bloco GPIO (plataformas da FPGA).
-        has_switches           : boolean                  := false;
+        soc_switches           : boolean                  := false;
         -- Índice das chaves na tabela de periféricos: o da janela de base 0x90000000.
         switches_index         : natural                  := index_of(addr_array_t(PERIPH_BASES), addr_from(x"90000000"));
         -- Número de chaves; zero omite o papel.
@@ -124,7 +124,7 @@ entity modular_sim_top is
         -- Chaves ativas em nível baixo no pino.
         switches_active_low    : boolean                  := false;
         -- Botões KEY da placa, num bloco GPIO (plataformas da FPGA).
-        has_keys               : boolean                  := false;
+        soc_keys               : boolean                  := false;
         -- Índice dos botões na tabela de periféricos: o da janela de base 0xA0000000.
         keys_index             : natural                  := index_of(addr_array_t(PERIPH_BASES), addr_from(x"A0000000"));
         -- Número de botões; zero omite o papel.
@@ -132,7 +132,7 @@ entity modular_sim_top is
         -- Botões ativos em nível baixo no pino.
         keys_active_low        : boolean                  := false;
         -- Displays de 7 segmentos (plataformas da FPGA).
-        has_display            : boolean                  := false;
+        soc_display            : boolean                  := false;
         -- Índice do display na tabela de periféricos: o da janela de base 0xD0000000.
         display_index          : natural                  := index_of(addr_array_t(PERIPH_BASES), addr_from(x"D0000000"));
         -- Número de dígitos do display; zero omite o papel.
@@ -140,11 +140,11 @@ entity modular_sim_top is
         -- Segmentos acesos em nível baixo no pino.
         display_active_low     : boolean                  := true;
         -- UART cuja outra ponta é o hospedeiro no JTAG.
-        has_uart_jtag          : boolean                  := false;
+        soc_uart_jtag          : boolean                  := false;
         -- Índice da UART via JTAG na tabela de periféricos: o da janela de base 0xC0000000.
         uart_jtag_index        : natural                  := index_of(addr_array_t(PERIPH_BASES), addr_from(x"C0000000"));
         -- UART cuja outra ponta são dois pinos (TX e RX) da placa.
-        has_uart_pins          : boolean                  := false;
+        soc_uart_pins          : boolean                  := false;
         -- Índice da UART via pinos na tabela de periféricos: o da janela de base 0xB0000000.
         uart_pins_index        : natural                  := index_of(addr_array_t(PERIPH_BASES), addr_from(x"B0000000"));
         -- Polaridade do pino de transmissão do console em pinos.
@@ -205,9 +205,9 @@ end entity modular_sim_top;
 architecture behaviour of modular_sim_top is
 
     -- A ROM é alcançada pela porta do núcleo: está fora do chip ou atrás da cache de instruções.
-    constant ROM_PORT : boolean := rom_external or has_icache;
+    constant ROM_PORT : boolean := rom_external or mem_l1i;
     -- A RAM é alcançada pela porta do núcleo: está fora do chip ou atrás da cache de dados.
-    constant RAM_PORT : boolean := ram_external or has_dcache;
+    constant RAM_PORT : boolean := ram_external or mem_l1d;
 
     -- Clock da busca de instrução, primeira fase do gerador de clock.
     signal pll_clk_if      : std_logic;
@@ -317,8 +317,8 @@ architecture behaviour of modular_sim_top is
 begin
 
     -- O SoC lê a cache de dados do config_pkg; a que este topo supõe (RAM_PORT, o modelo do chip) tem de ser a mesma.
-    assert has_dcache = work.config_pkg.HAS_DCACHE
-        report "has_dcache difere de HAS_DCACHE do config_pkg"
+    assert mem_l1d = work.config_pkg.MEM_L1D
+        report "mem_l1d difere de MEM_L1D do config_pkg"
         severity failure;
 
     -- Endereços dentro do armazenamento da ROM: o do SoC menos o da primeira palavra dele.
@@ -350,7 +350,7 @@ begin
             periph_bases           => addr_array_t(PERIPH_BASES),
             periph_masks           => addr_array_t(PERIPH_MASKS),
             strict_periph          => STRICT_PERIPH,
-            has_icache             => has_icache,
+            mem_l1i             => mem_l1i,
             icache_size_bits       => icache_size_bits,
             dcache_size_bits       => dcache_size_bits,
             cache_window_bits      => cache_window_bits,
@@ -362,23 +362,23 @@ begin
             plic_n_sources         => plic_n_sources,
             plic_priority_bits     => plic_priority_bits,
             plic_addr_width        => plic_addr_width,
-            timer_indices          => only_if(has_timer, TIMER_INDICES),
-            timer_irq_ids          => only_if(has_timer, TIMER_IRQ_IDS),
-            has_switches           => has_switches,
+            timer_indices          => only_if(soc_timer, TIMER_INDICES),
+            timer_irq_ids          => only_if(soc_timer, TIMER_IRQ_IDS),
+            soc_switches           => soc_switches,
             switches_index            => switches_index,
             switches_width         => switches_width,
             switches_active_low    => switches_active_low,
-            has_keys               => has_keys,
+            soc_keys               => soc_keys,
             keys_index                => keys_index,
             keys_width             => keys_width,
             keys_active_low        => keys_active_low,
-            has_display            => has_display,
+            soc_display            => soc_display,
             display_index             => display_index,
             display_digits         => display_digits,
             display_active_low     => display_active_low,
-            has_uart_jtag          => has_uart_jtag,
+            soc_uart_jtag          => soc_uart_jtag,
             uart_jtag_index           => uart_jtag_index,
-            has_uart_pins          => has_uart_pins,
+            soc_uart_pins          => soc_uart_pins,
             uart_pins_index           => uart_pins_index,
             uart_tx_invert         => uart_tx_invert,
             uart_rx_invert         => uart_rx_invert

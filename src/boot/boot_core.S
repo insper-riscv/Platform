@@ -23,7 +23,7 @@
  *     vazar para o próximo.
  *  2. Zera `x1` a `x31` (`x1` a `x15` no RV32E).
  *  3. Inclui os fragmentos do Core, um por extensão, sempre nesta ordem: Zicsr, Zicntr, Zihpm,
- *     Sscofpmf e Zifencei. Cada um se desliga sozinho com `#if RV32_HAS_<EXTENSÃO>`, usa só `t0`,
+ *     Sscofpmf e Zifencei. Cada um se desliga sozinho com `#if RV_ISA_<EXTENSÃO>`, usa só `t0`,
  *     `t1` e `t2` e rótulos numéricos locais. O `fence.i` é o do fragmento Zifencei, e por isso só
  *     existe quando o núcleo tem Zifencei.
  *  4. Se a plataforma define `RV32_BOOT_RAM_SIGNATURE`, aceita um programa deixado na RAM pelo
@@ -126,7 +126,7 @@ boot_start:
     .irp r, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
     li   x\r, 0
     .endr
-#if !RV32_IS_E
+#if !RV_RVE
     .irp r, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31
     li   x\r, 0
     .endr
@@ -134,7 +134,7 @@ boot_start:
 
     /* Os fragmentos usam csr* e fence.i, que o montador só aceita com Zicsr e Zifencei no -march, e o
      * -march da BOOT é só a base (rv32i ou rv32e). A diretiva liga as duas extensões para o montador
-     * e só aqui: cada fragmento se desliga sozinho com #if RV32_HAS_<EXTENSÃO>, então nenhuma
+     * e só aqui: cada fragmento se desliga sozinho com #if RV_ISA_<EXTENSÃO>, então nenhuma
      * instrução de extensão sai num núcleo que não a tem. */
     .option push
     .option arch, +zicsr, +zifencei

@@ -79,7 +79,7 @@ entity soc is
         -- O padding de uma janela de periférico termina em erro (STRICT_PERIPH do pacote de mapa).
         strict_periph          : boolean                       := true;
         -- Existe cache de instruções; sem ela, a ROM via porta é lida pela ponte de busca.
-        has_icache             : boolean                       := false;
+        mem_l1i             : boolean                       := false;
         -- Tamanho da cache de instruções em bits, uma potência de dois (4096 é 4 kbit).
         icache_size_bits       : positive                      := 4096;
         -- Tamanho da cache de dados em bits, uma potência de dois (4096 é 4 kbit).
@@ -126,12 +126,12 @@ entity soc is
         early_fetch_addr       : boolean                       := false;
         -- A última página de 4 KiB da RAM (bits ADDR_BITS-1:12 em bypass_page) nunca é guardada na cache de dados: ali ficam as
         -- palavras que o hospedeiro compartilha com o programa.
-        has_dcache_bypass      : boolean                       := false;
-        -- Página de 4 KiB, bits 31:12 do endereço, que a cache de dados não guarda com has_dcache_bypass.
+        mem_l1d_bypass      : boolean                       := false;
+        -- Página de 4 KiB, bits 31:12 do endereço, que a cache de dados não guarda com mem_l1d_bypass.
         bypass_page            : std_logic_vector(ADDR_BITS - 13 downto 0) := (others => '0');
         -- Controlador de FLASH da atualização de programa: comandos do chip (apagar, gravar, proteger) pela janela
         -- flash_ctrl_index, com a interrupção na linha LINE_FLASH e a invalidação das caches pela região gravada.
-        has_flash_ctrl         : boolean                       := false;
+        soc_flash_ctrl         : boolean                       := false;
         -- Índice do controlador de FLASH na tabela de periféricos.
         flash_ctrl_index       : natural                       := 3;
         -- Índice de cada temporizador de uso geral na tabela de periféricos (TIMER_INDICES do pacote de mapa): uma
@@ -150,7 +150,7 @@ entity soc is
         -- Largura do endereço de palavra que a porta o_ext_addr leva aos periféricos externos (a maior janela entre eles).
         ext_addr_width         : positive range 1 to 26        := 16;
         -- Papel das chaves, num bloco GPIO; omitido quando switches_width é zero.
-        has_switches           : boolean                       := false;
+        soc_switches           : boolean                       := false;
         -- Índice das chaves na tabela de periféricos.
         switches_index         : natural                       := 1;
         -- Número de chaves (largura do papel); zero omite o papel.
@@ -158,7 +158,7 @@ entity soc is
         -- Chaves ativas em nível baixo no pino (o programa as vê ativas em '1').
         switches_active_low    : boolean                       := false;
         -- Papel dos botões, num bloco GPIO; omitido quando keys_width é zero.
-        has_keys               : boolean                       := false;
+        soc_keys               : boolean                       := false;
         -- Índice dos botões na tabela de periféricos.
         keys_index             : natural                       := 2;
         -- Número de botões (largura do papel); zero omite o papel.
@@ -166,7 +166,7 @@ entity soc is
         -- Botões ativos em nível baixo no pino (o programa os vê ativos em '1').
         keys_active_low        : boolean                       := false;
         -- Papel do display de sete segmentos; omitido quando display_digits é zero.
-        has_display            : boolean                       := false;
+        soc_display            : boolean                       := false;
         -- Índice do display na tabela de periféricos.
         display_index          : natural                       := 5;
         -- Número de dígitos do display (largura do papel); zero omite o papel.
@@ -174,11 +174,11 @@ entity soc is
         -- Segmentos acesos em nível baixo no pino.
         display_active_low     : boolean                       := true;
         -- UART cuja outra ponta é o hospedeiro no JTAG.
-        has_uart_jtag          : boolean                       := false;
+        soc_uart_jtag          : boolean                       := false;
         -- Índice da UART via JTAG na tabela de periféricos.
         uart_jtag_index        : natural                       := 4;
         -- UART cuja outra ponta são dois pinos (TX e RX) da placa.
-        has_uart_pins          : boolean                       := false;
+        soc_uart_pins          : boolean                       := false;
         -- Índice da UART via pinos na tabela de periféricos.
         uart_pins_index        : natural                       := 3;
         -- Polaridade do pino de transmissão do console em pinos: verdadeiro inverte o nível de o_uart_tx.
@@ -367,10 +367,10 @@ architecture behaviour of soc is
     constant BOOT_KIB : natural := boot_memory_size_bytes / 1024;
 
     -- Existe cache de dados no núcleo, do config_pkg; sem ela, a RAM via porta é acessada direto, palavra a palavra.
-    constant HAS_DCACHE : boolean := work.config_pkg.HAS_DCACHE;
+    constant MEM_L1D : boolean := work.config_pkg.MEM_L1D;
     -- Interrupções de máquina, do config_pkg: o CLINT e o controlador externo ficam na janela de periféricos e as
     -- três linhas chegam ao núcleo, que só as habilita com Zicsr.
-    constant HAS_INTERRUPTS : boolean := work.config_pkg.HAS_INTERRUPTS;
+    constant PRIV_M_INTERRUPTS : boolean := work.config_pkg.PRIV_M_INTERRUPTS;
 
     -- A ROM é alcançada pela porta do núcleo, pelo barramento: está fora do chip, com ou sem cache de instruções.
     constant ROM_PORT : boolean := rom_external;
@@ -378,11 +378,11 @@ architecture behaviour of soc is
     constant RAM_PORT : boolean := ram_external;
 
     -- O papel de E/S existe: pedido pelo generic e com largura maior que zero.
-    constant HAS_SWITCHES_ROLE : boolean := has_switches and switches_width > 0;
+    constant HAS_SWITCHES_ROLE : boolean := soc_switches and switches_width > 0;
     -- O papel dos botões existe: pedido pelo generic e com largura maior que zero.
-    constant HAS_KEYS_ROLE     : boolean := has_keys and keys_width > 0;
+    constant HAS_KEYS_ROLE     : boolean := soc_keys and keys_width > 0;
     -- O papel do display existe: pedido pelo generic e com pelo menos um dígito.
-    constant HAS_DISPLAY_ROLE  : boolean := has_display and display_digits > 0;
+    constant HAS_DISPLAY_ROLE  : boolean := soc_display and display_digits > 0;
 
     -- Número de temporizadores de uso geral: os elementos de timer_indices, ou zero com o valor padrão NO_INTEGERS.
     constant TIMER_N : natural := count_of(timer_indices);
@@ -390,8 +390,8 @@ architecture behaviour of soc is
     constant TIMER_IRQ_N : natural := count_of(timer_irq_ids);
 
     -- Há algum periférico na janela de periféricos: o CLINT e o PLIC, ou os do topo da placa.
-    constant HAS_PERIPHERALS : boolean :=
-        HAS_INTERRUPTS or HAS_SWITCHES_ROLE or HAS_KEYS_ROLE or HAS_DISPLAY_ROLE or has_uart_jtag or has_uart_pins
+    constant SOC_PERIPHERALS : boolean :=
+        PRIV_M_INTERRUPTS or HAS_SWITCHES_ROLE or HAS_KEYS_ROLE or HAS_DISPLAY_ROLE or soc_uart_jtag or soc_uart_pins
         or TIMER_N > 0 or count_of(ext_indices) > 0;
 
     -- Linhas do PLIC: o identificador da fonte de cada periférico, o mesmo em toda plataforma (as listas
@@ -470,9 +470,9 @@ architecture behaviour of soc is
 
     -- Base da região da ROM, em KiB, nos endereços que o roteador dos dados vê: a cache de dados os
     -- troca pelos do alias da FLASH, e sem ela chegam os do mapa.
-    constant D_ROM_BASE_KIB : natural := pick(HAS_DCACHE, FLASH_ALIAS_BASE_KIB, BOOT_KIB);
+    constant D_ROM_BASE_KIB : natural := pick(MEM_L1D, FLASH_ALIAS_BASE_KIB, BOOT_KIB);
     -- Fim exclusivo da região da ROM, em KiB, nos endereços que o roteador dos dados vê.
-    constant D_ROM_END_KIB  : natural := pick(HAS_DCACHE, FLASH_ALIAS_END_KIB, rom_end_kib);
+    constant D_ROM_END_KIB  : natural := pick(MEM_L1D, FLASH_ALIAS_END_KIB, rom_end_kib);
 
     -- Primeiro KiB da FLASH, do config_pkg: a FLASH pode começar bem acima da BOOT_MEMORY.
     constant ROM_FIRST_KIB : natural := to_integer(shift_right(work.config_pkg.FLASH_BASE, 10));
@@ -483,7 +483,7 @@ architecture behaviour of soc is
     -- Janela, em KiB, que o chip da FLASH atende a partir da base que o roteador dos dados vê: da base da região até o
     -- fim da FLASH. Com a cache de dados o endereço chega no alias e conserva os bits baixos, então a janela conta
     -- desde o começo do alias; sem ela conta desde a BOOT_MEMORY.
-    constant D_ROM_WINDOW_KIB : natural := pick(HAS_DCACHE, ALIAS_SPAN_KIB, rom_end_kib - BOOT_KIB);
+    constant D_ROM_WINDOW_KIB : natural := pick(MEM_L1D, ALIAS_SPAN_KIB, rom_end_kib - BOOT_KIB);
     -- Janela, em KiB, que o chip da FLASH atende a partir da base do alias da
     -- cache de instruções.
     constant I_ROM_WINDOW_KIB : natural := ALIAS_SPAN_KIB;
@@ -491,8 +491,8 @@ architecture behaviour of soc is
     -- Periféricos de instância única que o SoC liga, na ordem em que as asserções os conferem: CLINT, PLIC, chaves,
     -- botões, display, UART via JTAG, UART via pinos e controlador de FLASH.
     constant PRESENT : boolean_vector(0 to 7) :=
-        (HAS_INTERRUPTS, HAS_INTERRUPTS, HAS_SWITCHES_ROLE, HAS_KEYS_ROLE, HAS_DISPLAY_ROLE,
-         has_uart_jtag, has_uart_pins, has_flash_ctrl);
+        (PRIV_M_INTERRUPTS, PRIV_M_INTERRUPTS, HAS_SWITCHES_ROLE, HAS_KEYS_ROLE, HAS_DISPLAY_ROLE,
+         soc_uart_jtag, soc_uart_pins, soc_flash_ctrl);
     -- Índice de cada um desses periféricos na tabela de janelas.
     constant INDICES : integer_vector(0 to 7) :=
         (clint_index, plic_index, switches_index, keys_index, display_index, uart_jtag_index,
@@ -759,7 +759,7 @@ architecture behaviour of soc is
 
     -- Interrupções de máquina do núcleo: timer (MTIP) e software (MSIP) do CLINT, externa (MEIP) do controlador.
     signal irq_timer      : std_logic                                 := '0';
-    -- Endereço de dado em uma página que a cache de dados não guarda (has_dcache_bypass).
+    -- Endereço de dado em uma página que a cache de dados não guarda (mem_l1d_bypass).
     signal dc_bypass      : std_logic                                 := '0';
     -- mtime do CLINT, que o CSR time do núcleo espelha (zero sem CLINT).
     signal clint_mtime    : std_logic_vector(63 downto 0)             := (others => '0');
@@ -1073,14 +1073,14 @@ begin
         report "rom_external e ram_external diferem de FLASH_ON_BUS e RAM_ON_BUS do config_pkg"
         severity failure;
     -- A cache de instruções exige a FLASH no barramento e a de dados, a RAM (a regra estrita do config_pkg).
-    assert (not has_icache) or rom_external
-        report "has_icache exige rom_external, a cache de instruções só existe do lado do barramento"
+    assert (not mem_l1i) or rom_external
+        report "mem_l1i exige rom_external, a cache de instruções só existe do lado do barramento"
         severity failure;
-    assert (not work.config_pkg.HAS_ICACHE) or has_icache
-        report "o config_pkg tem HAS_ICACHE, e o SoC não instancia a cache de instruções"
+    assert (not work.config_pkg.MEM_L1I) or mem_l1i
+        report "o config_pkg tem MEM_L1I, e o SoC não instancia a cache de instruções"
         severity failure;
-    assert (not HAS_DCACHE) or ram_external
-        report "HAS_DCACHE exige ram_external, a cache de dados só existe do lado do barramento"
+    assert (not MEM_L1D) or ram_external
+        report "MEM_L1D exige ram_external, a cache de dados só existe do lado do barramento"
         severity failure;
     -- As regiões alcançadas pelas caches ou pela ponte de busca cabem na janela de
     -- 2**cache_window_bits bytes. O que conta é o tamanho da região, não o endereço dela: a tag e o alias guardam os
@@ -1089,11 +1089,11 @@ begin
         report "cache_window_bits pequeno demais, "
                & "a FLASH (da base dela a rom_end_kib) não cabe na janela da busca de instruções"
         severity failure;
-    assert (not (ROM_PORT and HAS_DCACHE)) or rom_end_kib <= ROM_FIRST_KIB + CACHE_WINDOW_KIB
+    assert (not (ROM_PORT and MEM_L1D)) or rom_end_kib <= ROM_FIRST_KIB + CACHE_WINDOW_KIB
         report "cache_window_bits pequeno demais, "
                & "a FLASH (da base dela a rom_end_kib) não cabe na janela da cache de dados"
         severity failure;
-    assert (not (RAM_PORT and HAS_DCACHE)) or ram_end_kib <= ram_base_kib + CACHE_WINDOW_KIB
+    assert (not (RAM_PORT and MEM_L1D)) or ram_end_kib <= ram_base_kib + CACHE_WINDOW_KIB
         report "cache_window_bits pequeno demais, "
                & "a RAM (ram_base_kib até ram_end_kib) não cabe na janela da cache de dados"
         severity failure;
@@ -1106,29 +1106,29 @@ begin
         severity failure;
 
     -- Cada cache tem ao menos duas linhas de 128 bits e tamanho em potência de dois.
-    assert (not has_icache) or (icache_size_bits >= 256 and is_power_of_two(icache_size_bits))
-        report "icache_size_bits deve ser potência de dois de pelo menos 256 bits com has_icache"
+    assert (not mem_l1i) or (icache_size_bits >= 256 and is_power_of_two(icache_size_bits))
+        report "icache_size_bits deve ser potência de dois de pelo menos 256 bits com mem_l1i"
         severity failure;
-    assert (not HAS_DCACHE) or (dcache_size_bits >= 256 and is_power_of_two(dcache_size_bits))
-        report "dcache_size_bits deve ser potência de dois de pelo menos 256 bits com HAS_DCACHE"
+    assert (not MEM_L1D) or (dcache_size_bits >= 256 and is_power_of_two(dcache_size_bits))
+        report "dcache_size_bits deve ser potência de dois de pelo menos 256 bits com MEM_L1D"
         severity failure;
 
     -- Opções que só existem dentro de uma cache não valem sem ela.
-    assert HAS_DCACHE or (not has_dcache_bypass)
-        report "has_dcache_bypass exige HAS_DCACHE, a página de desvio só existe na cache de dados"
+    assert MEM_L1D or (not mem_l1d_bypass)
+        report "mem_l1d_bypass exige MEM_L1D, a página de desvio só existe na cache de dados"
         severity failure;
     -- Sem a cache, early_fetch_addr só muda o endereço que a BOOT_MEMORY lê: a ponte de busca segue no PC atual.
-    assert fast_icache_select or (not (has_icache and early_fetch_addr))
+    assert fast_icache_select or (not (mem_l1i and early_fetch_addr))
         report "early_fetch_addr exige fast_icache_select, a seleção da cache sai do endereço registrado"
         severity failure;
-    assert has_icache or (not fast_icache_select)
-        report "fast_icache_select exige has_icache, "
+    assert mem_l1i or (not fast_icache_select)
+        report "fast_icache_select exige mem_l1i, "
                & "a seleção pelo endereço registrado só existe na cache de instruções"
         severity failure;
 
     -- A polaridade dos pinos da UART só tem efeito no papel de pinos.
-    assert has_uart_pins or (not (uart_tx_invert or uart_rx_invert))
-        report "uart_tx_invert e uart_rx_invert exigem has_uart_pins, "
+    assert soc_uart_pins or (not (uart_tx_invert or uart_rx_invert))
+        report "uart_tx_invert e uart_rx_invert exigem soc_uart_pins, "
                & "a polaridade só vale para os pinos TX e RX"
         severity failure;
 
@@ -1234,7 +1234,7 @@ begin
         generic map (
             hpm_counters  => hpm_counters,
             hpm_width     => hpm_width,
-            time_external => HAS_INTERRUPTS,
+            time_external => PRIV_M_INTERRUPTS,
             early_addr    => early_fetch_addr
         )
         port map (
@@ -1287,7 +1287,7 @@ begin
     -- sem ela, direto ao lado da memória. Existe quando há dados via porta ou interrupções (o CLINT
     -- e o controlador externo ficam na janela); sem dados via porta, o lado da memória responde zero.
 
-    gen_data_port : if ROM_PORT or RAM_PORT or HAS_PERIPHERALS generate
+    gen_data_port : if ROM_PORT or RAM_PORT or SOC_PERIPHERALS generate
     begin
 
         inst_interconnect : entity work.ext_interconnect
@@ -1344,14 +1344,14 @@ begin
 
     -- Sem interconexão, nenhum endereço fora das memórias diretas do núcleo tem escravo: o acesso termina em erro.
 
-    gen_no_interconnect : if not (ROM_PORT or RAM_PORT or HAS_PERIPHERALS) generate
+    gen_no_interconnect : if not (ROM_PORT or RAM_PORT or SOC_PERIPHERALS) generate
     begin
         ext_error <= sdram_rden or sdram_wren;
     end generate gen_no_interconnect;
 
     -- CLINT e controlador de interrupção externa, no domínio de clock do núcleo (sem sincronizador).
 
-    gen_interrupts : if HAS_INTERRUPTS generate
+    gen_interrupts : if PRIV_M_INTERRUPTS generate
     begin
 
         inst_clint : entity work.clint
@@ -1478,7 +1478,7 @@ begin
 
     -- O console é um só bloco de periférico; o backend ("jtag" ou "pinos") é a escolha da instância.
 
-    gen_uart_jtag : if has_uart_jtag generate
+    gen_uart_jtag : if soc_uart_jtag generate
     begin
 
         inst_uart_jtag : entity work.console
@@ -1507,7 +1507,7 @@ begin
 
     end generate gen_uart_jtag;
 
-    gen_flash_ctrl : if has_flash_ctrl generate
+    gen_flash_ctrl : if soc_flash_ctrl generate
     begin
 
         inst_flash_ctrl : entity work.flash_controller
@@ -1538,7 +1538,7 @@ begin
         o_display_fail <= '0';
     end generate gen_no_display;
 
-    gen_no_flash_ctrl : if not has_flash_ctrl generate
+    gen_no_flash_ctrl : if not soc_flash_ctrl generate
     begin
         o_flash_cmd_valid <= '0';
         o_flash_cmd_op    <= (others => '0');
@@ -1603,7 +1603,7 @@ begin
 
     end generate gen_ext;
 
-    gen_uart_pins : if has_uart_pins generate
+    gen_uart_pins : if soc_uart_pins generate
     begin
 
         inst_uart_pins : entity work.console
@@ -1628,11 +1628,11 @@ begin
 
     end generate gen_uart_pins;
 
-    dc_bypass <= '1' when has_dcache_bypass and m_addr(ADDR_BITS - 1 downto 12) = bypass_page else '0';
+    dc_bypass <= '1' when mem_l1d_bypass and m_addr(ADDR_BITS - 1 downto 12) = bypass_page else '0';
 
     -- Com cache de dados, ela fica entre a interconexão e a memória.
 
-    gen_dcache : if (ROM_PORT or RAM_PORT) and HAS_DCACHE generate
+    gen_dcache : if (ROM_PORT or RAM_PORT) and MEM_L1D generate
     begin
 
         inst_dcache : entity work.dcache
@@ -1685,7 +1685,7 @@ begin
 
     -- Sem cache de dados, o pedido da interconexão segue palavra a palavra, com os endereços do mapa.
 
-    gen_no_dcache : if (ROM_PORT or RAM_PORT) and not HAS_DCACHE generate
+    gen_no_dcache : if (ROM_PORT or RAM_PORT) and not MEM_L1D generate
     begin
         dd_addr  <= m_addr;
         dd_wdata <= m_wdata;
@@ -1701,7 +1701,7 @@ begin
 
     -- Instruções via porta, com cache: a cache de instruções entre o núcleo e a memória.
 
-    gen_icache : if ROM_PORT and has_icache generate
+    gen_icache : if ROM_PORT and mem_l1i generate
     begin
 
         inst_icache : entity work.icache
@@ -1739,7 +1739,7 @@ begin
 
     -- Instruções via porta, sem cache: a ponte de busca, que guarda só a linha corrente.
 
-    gen_ifetch : if ROM_PORT and not has_icache generate
+    gen_ifetch : if ROM_PORT and not mem_l1i generate
     begin
 
         inst_ifetch : entity work.ifetch_bridge
@@ -1822,7 +1822,7 @@ begin
                 flash_base_kib => D_ROM_BASE_KIB,
                 flash_end_kib  => D_ROM_END_KIB,
                 flash_window_kib => D_ROM_WINDOW_KIB,
-                hold_rdata   => not HAS_DCACHE
+                hold_rdata   => not MEM_L1D
             )
             port map (
                 i_clk       => i_clk_core,
