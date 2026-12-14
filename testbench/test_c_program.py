@@ -47,10 +47,10 @@ TOHOST_ADDR = int(os.environ["TOHOST_ADDR"], 0)
 # fromhost fica 8 bytes acima de tohost; o programa pede ao hospedeiro
 # simulado o que fazer.
 FROMHOST_ADDR = TOHOST_ADDR + 8
-RAM_BASE = int(os.environ.get("RAM_BASE", "0"))
+DATA_BASE = int(os.environ.get("DATA_BASE", "0"))
 # A última página de 4 KiB da memória de dados guarda as palavras do
 # hospedeiro, então o fim dessa memória é o fim da página de tohost.
-RAM_END = (TOHOST_ADDR | 0xFFF) + 1
+DATA_END = (TOHOST_ADDR | 0xFFF) + 1
 # tohost, palavra baixa: 1 é aprovado, (código << 1) | 1 é falha com
 # esse código.
 TOHOST_PASS = 1
@@ -133,10 +133,10 @@ def bus_write(
     return address, wdata, byteena
 
 
-class RamImage:
+class DataImage:
     """Reconstrói a memória de dados das escritas vistas nos barramentos.
 
-    ``ram_bytes`` leva um endereço de byte relativo à base da memória de dados
+    ``data_bytes`` leva um endereço de byte relativo à base da memória de dados
     ao seu valor, atualizado em toda escrita completa, respeitando a
     habilitação de bytes como a própria memória.
     """
@@ -144,17 +144,17 @@ class RamImage:
     def __init__(self, dut: Any) -> None:
         """Vigia os barramentos de dados do topo dado."""
         self.dut = dut
-        self.ram_bytes: dict[int, int] = {}
+        self.data_bytes: dict[int, int] = {}
         self.host: peripheral_models.JtagHost | None = None
 
     def _record(self, address: int, wdata: int, byteena: int) -> None:
         """Guarda os bytes habilitados que caírem na memória de dados."""
-        if not RAM_BASE <= address < RAM_END:
+        if not DATA_BASE <= address < DATA_END:
             return
         word_base = address - (address % 4)
         for i in range(4):
             if byteena & (1 << i):
-                self.ram_bytes[word_base + i - RAM_BASE] = (
+                self.data_bytes[word_base + i - DATA_BASE] = (
                     wdata >> (8 * i)
                 ) & 0xFF
 
@@ -187,12 +187,12 @@ class RamImage:
         return None
 
 
-def finish_pass(image: RamImage, core_cycles: int, retired: int) -> None:
+def finish_pass(image: DataImage, core_cycles: int, retired: int) -> None:
     """Confere a memória de dados contra o golden depois de um PASS em tohost.
 
     Parameters
     ----------
-    image : RamImage
+    image : DataImage
         Conteúdo da memória de dados reconstruído dos barramentos.
     core_cycles : int
         Ciclos do núcleo até o PASS.
@@ -206,7 +206,7 @@ def finish_pass(image: RamImage, core_cycles: int, retired: int) -> None:
     if GOLDEN_PATH is None:
         return
     matches = compare_bytes(
-        image.ram_bytes,
+        image.data_bytes,
         load_golden(GOLDEN_PATH),
         actual_label=TEST_NAME,
         golden_label=GOLDEN_PATH.name,
@@ -218,7 +218,7 @@ def finish_pass(image: RamImage, core_cycles: int, retired: int) -> None:
     )
 
 
-def export_stdout(image: RamImage) -> None:
+def export_stdout(image: DataImage) -> None:
     """Grava o stdout da memória de dados no arquivo de RV32_SIM_STDOUT_FILE.
 
     O SDK define a variável para mostrar a saída do programa; sem ela
@@ -227,17 +227,17 @@ def export_stdout(image: RamImage) -> None:
 
     Parameters
     ----------
-    image : RamImage
+    image : DataImage
         Conteúdo da memória de dados reconstruído dos barramentos.
     """
     target = os.environ.get("RV32_SIM_STDOUT_FILE")
     if target:
-        offset = STDOUT_ADDR - RAM_BASE
+        offset = STDOUT_ADDR - DATA_BASE
         Path(target).write_bytes(
-            uart_monitor.stdout_bytes(image.ram_bytes, offset)
+            uart_monitor.stdout_bytes(image.data_bytes, offset)
         )
         # A palavra seguinte ao comprimento marca o buffer cheio.
-        if image.ram_bytes.get(offset + 4, 0):
+        if image.data_bytes.get(offset + 4, 0):
             Path(f"{target}.truncated").touch()
 
 
@@ -268,7 +268,7 @@ async def test_program(dut: Any) -> None:
     await ClockCycles(clock, RESET_CYCLES)
     reset.value = 1 - SIM_RESET_ACTIVE
 
-    image = RamImage(dut)
+    image = DataImage(dut)
     image.host = peripheral_models.start(dut)
     uart = uart_monitor.start(dut, SIM_CLOCK_PERIOD_NS)
     core_cycles = 0
@@ -287,7 +287,7 @@ async def test_program(dut: Any) -> None:
             if uart is not None:
                 await uart.drain(
                     uart_monitor.stdout_bytes(
-                        image.ram_bytes, STDOUT_ADDR - RAM_BASE
+                        image.data_bytes, STDOUT_ADDR - DATA_BASE
                     )
                 )
             return

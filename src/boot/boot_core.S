@@ -26,8 +26,8 @@
  *     Sscofpmf e Zifencei. Cada um se desliga sozinho com `#if RV_ISA_<EXTENSÃO>`, usa só `t0`,
  *     `t1` e `t2` e rótulos numéricos locais. O `fence.i` é o do fragmento Zifencei, e por isso só
  *     existe quando o núcleo tem Zifencei.
- *  4. Se a plataforma define `RV32_BOOT_RAM_SIGNATURE`, aceita um programa deixado na RAM pelo
- *     hospedeiro: a palavra em `RV32_RAM_END - 8` com a magia e a em `RV32_RAM_END - 4` com o ponto
+ *  4. Se a plataforma define `RV32_BOOT_DATA_SIGNATURE`, aceita um programa deixado na memória de dados pelo
+ *     hospedeiro: a palavra em `RV_DATA_END - 8` com a magia e a em `RV_DATA_END - 4` com o ponto
  *     de entrada. A magia é apagada, então a entrada vale uma vez.
  *  5. Com bancos, valida os dois (magia, CRC do cabeçalho, tamanho e CRC do conteúdo) e salta para a
  *     entrada (base + tamanho do cabeçalho) do banco válido de maior versão, A num empate. Um banco
@@ -70,9 +70,9 @@
 #define BOOT_HAS_BANKS 0
 #endif
 
-#if BOOT_HAS_BANKS || RV32_TEST_WAIT || defined(RV32_BOOT_RAM_SIGNATURE)
-#ifndef RV32_RAM_END
-#error "boot_core.S: memory_map.h sem RV32_RAM_END"
+#if BOOT_HAS_BANKS || RV32_TEST_WAIT || defined(RV32_BOOT_DATA_SIGNATURE)
+#ifndef RV_DATA_END
+#error "boot_core.S: memory_map.h sem RV_DATA_END"
 #endif
 #endif
 
@@ -95,10 +95,10 @@ _reset:
 rv32_wait_restart:
 #endif
 boot_park:
-    li   t0, RV32_RAM_END
+    li   t0, RV_DATA_END
 
 boot_park_poll:
-    lw   t1, RV32_FROMHOST_ADDR - RV32_RAM_END(t0)
+    lw   t1, RV32_FROMHOST_ADDR - RV_DATA_END(t0)
     beqz t1, boot_park_poll
     j    _reset
 #endif
@@ -113,11 +113,11 @@ rv32_boot_trap:
 
 boot_start:
 #if RV32_TEST_WAIT
-    li   t0, RV32_RAM_END
-    sw   x0, RV32_FROMHOST_ADDR - RV32_RAM_END(t0)
-    sw   x0, RV32_FROMHOST_ADDR - RV32_RAM_END + 4(t0)
-    sw   x0, RV32_TOHOST_ADDR - RV32_RAM_END(t0)
-    sw   x0, RV32_TOHOST_ADDR - RV32_RAM_END + 4(t0)
+    li   t0, RV_DATA_END
+    sw   x0, RV32_FROMHOST_ADDR - RV_DATA_END(t0)
+    sw   x0, RV32_FROMHOST_ADDR - RV_DATA_END + 4(t0)
+    sw   x0, RV32_TOHOST_ADDR - RV_DATA_END(t0)
+    sw   x0, RV32_TOHOST_ADDR - RV_DATA_END + 4(t0)
     li   t0, RV32_STDOUT_BASE    // cabeçalho do stdout
     sw   x0, 0(t0)               // tamanho
     sw   x0, 4(t0)               // truncado
@@ -145,10 +145,10 @@ boot_start:
 #include "../../../Core/src/Zifencei/boot.inc"
     .option pop
 
-#ifdef RV32_BOOT_RAM_SIGNATURE
-    li   t0, RV32_RAM_END        // programa deixado na RAM pelo hospedeiro (magia e entrada nos 8 últimos bytes)
+#ifdef RV32_BOOT_DATA_SIGNATURE
+    li   t0, RV_DATA_END        // programa deixado na memória de dados pelo hospedeiro (magia e entrada nos 8 últimos bytes)
     lw   t1, -8(t0)
-    li   t2, RV32_BOOT_RAM_SIGNATURE
+    li   t2, RV32_BOOT_DATA_SIGNATURE
 #if BOOT_HAS_BANKS
     bne  t1, t2, bank_select
 #else

@@ -7,35 +7,35 @@
 --
 --   | Região        | Modelo de simulação neste topo                              |
 --   | BOOT_MEMORY   | rom_simulation                                              |
---   | FLASH direta  | rom_simulation de duas portas                               |
---   | FLASH no bus  | flash_chip sobre um rom_simulation de armazenamento         |
---   | RAM direta    | ram_simulation                                              |
---   | RAM no bus    | ram_chip                                                    |
+--   | Instr. direta | rom_simulation de duas portas                               |
+--   | Instr. no bus | flash_chip sobre um rom_simulation de armazenamento         |
+--   | Dados direta  | ram_simulation                                              |
+--   | Dados no bus  | ram_chip                                                    |
 --
--- Um único topo, configurado por genéricos, monta o núcleo com quatro escolhas independentes: a ROM
--- e a RAM dentro ou fora do chip (rom_external e ram_external) e a cache de instruções e a de dados
+-- Um único topo, configurado por genéricos, monta o núcleo com quatro escolhas independentes: instruções
+-- e dados dentro ou fora do chip (instr_external e data_external) e a cache de instruções e a de dados
 -- (mem_l1i e mem_l1d). Uma memória que o núcleo alcança pelo barramento (com ou sem
--- cache) fica num modelo de chip simulado (flash_chip para a ROM, ram_chip para a RAM), de tamanho
+-- cache) fica num modelo de chip simulado (flash_chip para as instruções, ram_chip para os dados), de tamanho
 -- configurável; a que não é alcançada pela porta é o vetor do próprio núcleo.
 --
---   rom_via_port = rom_external ou mem_l1i
---   ram_via_port = ram_external ou mem_l1d
+--   rom_via_port = instr_external ou mem_l1i
+--   ram_via_port = data_external ou mem_l1d
 --
 -- O mapa vem dos genéricos, cujo valor padrão é o do pacote modular_map_pkg, gerado do platform.yaml da
--- plataforma: a BOOT_MEMORY em [0, tamanho), a FLASH logo depois dela até rom_end_kib e a RAM em
--- [ram_base_kib, ram_end_kib); os periféricos ficam nas janelas da tabela do mesmo pacote (PERIPH_COUNT,
+-- plataforma: a BOOT_MEMORY em [0, tamanho), as instruções logo depois dela até rom_end_kib e os dados em
+-- [data_base_kib, ram_end_kib); os periféricos ficam nas janelas da tabela do mesmo pacote (PERIPH_COUNT,
 -- PERIPH_BASES, PERIPH_MASKS e PERIPH_SIZES). O que o projeto escolhe fica no platform.yaml da plataforma.
 --
 -- Todos os tamanhos são genéricos em potência de dois (bytes para as memórias, bits para as
--- caches). Os valores padrão são os da simulação do ACT4: ROM e RAM de 1 MB e caches de 4 kbit.
+-- caches). Os valores padrão são os da simulação do ACT4: instruções e dados de 1 MB e caches de 4 kbit.
 --
 -- Os papéis de E/S têm a largura por generic: switches_width, keys_width e display_digits (zero omite o
 -- papel). A polaridade dos pinos é resolvida aqui, por generic: o SoC e os periféricos veem o programa
 -- ativo em '1'.
 --
 -- A porta de depuração lê uma palavra do chip de RAM, pelo índice a partir do seu início, sem
--- passar pelas caches: é como o testbench vê o HTIF tohost quando ele está no chip. Quando a RAM é
--- do núcleo, o testbench observa as saídas o_ram_*, que são o barramento de dados da RAM do núcleo; quando
+-- passar pelas caches: é como o testbench vê o HTIF tohost quando ele está no chip. Quando os dados são
+-- do núcleo, o testbench observa as saídas o_dmem_*, que são o barramento de dados da memória do núcleo; quando
 -- é via porta, observa o barramento externo do núcleo (sdram_*).
 -- =============================================================================
 
@@ -53,104 +53,104 @@ use work.interconnect_pkg.all;
 entity modular_sim_top is
     generic (
         -- Imagem da BOOT_MEMORY, uma palavra de 32 bits por linha em hexadecimal.
-        boot_memory_file       : string                   := "default.hex";
-        -- Imagem da ROM, a partir do seu início (interna, ou o armazenamento do chip de FLASH externo).
-        rom_file               : string                   := "default.hex";
-        -- Imagem inicial da RAM (interna, ou o chip de RAM externo); vazio deixa tudo em zero.
-        ram_file               : string                   := "";
-        -- A ROM é externa (um chip fora do núcleo, alcançado pelo barramento).
-        rom_external           : boolean                  := FLASH_ON_BUS;
-        -- A RAM é externa (um chip fora do núcleo, alcançada pelo barramento).
-        ram_external           : boolean                  := RAM_ON_BUS;
+        boot_memory_file         : string                   := "default.hex";
+        -- Imagem das instruções, a partir do seu início (interna, ou o armazenamento do chip de FLASH externo).
+        instr_file               : string                   := "default.hex";
+        -- Imagem inicial da memória de dados (interna, ou o chip de RAM externo); vazio deixa tudo em zero.
+        data_file                : string                   := "";
+        -- A memória de instruções é externa (um chip fora do núcleo, alcançado pelo barramento).
+        instr_external           : boolean                  := INSTR_ON_BUS;
+        -- A memória de dados é externa (um chip fora do núcleo, alcançada pelo barramento).
+        data_external            : boolean                  := DATA_ON_BUS;
         -- Tamanho da BOOT_MEMORY em bytes, uma potência de dois de pelo menos 1 KiB.
-        boot_memory_size_bytes : positive                 := BOOT_MEMORY_SIZE_BYTES;
-        -- Tamanho do armazenamento da ROM em bytes, uma potência de dois.
-        rom_size_bytes         : positive                 := FLASH_STORAGE_BYTES;
-        -- Endereço, em KiB, que a primeira palavra do armazenamento da ROM tem (memory.rom_origin do projeto): a
-        -- imagem e o armazenamento contam dele, e o tamanho do armazenamento não depende do endereço da ROM.
-        rom_storage_origin_kib : natural                  := 0;
-        -- Tamanho da RAM em bytes, uma potência de dois.
-        ram_size_bytes         : positive                 := RAM_STORAGE_BYTES;
-        -- Fim exclusivo, em KiB, da FLASH, que começa logo depois da BOOT_MEMORY.
-        rom_end_kib            : natural                  := FLASH_END_KIB;
-        -- Base, em KiB, da RAM.
-        ram_base_kib           : natural                  := RAM_BASE_KIB;
-        -- Fim exclusivo, em KiB, da RAM.
-        ram_end_kib            : natural                  := RAM_END_KIB;
-        -- Existe cache de instruções; sem ela, a ROM via porta é lida pela ponte de busca. Por padrão, a
-        -- cache existe quando a ROM é externa ou o pacote a liga.
-        mem_l1i             : boolean                  := rom_external or work.config_pkg.MEM_L1I;
-        -- Existe cache de dados; sem ela, a RAM via porta é acessada direto, palavra a palavra. Por
-        -- padrão, a cache existe quando a RAM é externa ou o pacote a liga.
-        mem_l1d             : boolean                  := ram_external or work.config_pkg.MEM_L1D;
+        boot_memory_size_bytes   : positive                 := BOOT_MEMORY_SIZE_BYTES;
+        -- Tamanho do armazenamento das instruções em bytes, uma potência de dois.
+        rom_size_bytes           : positive                 := INSTR_STORAGE_BYTES;
+        -- Endereço, em KiB, que a primeira palavra do armazenamento das instruções tem (memory.rom_origin do projeto):
+        -- a imagem e o armazenamento contam dele, e o tamanho do armazenamento não depende do endereço dela.
+        instr_storage_origin_kib : natural                  := 0;
+        -- Tamanho da memória de dados em bytes, uma potência de dois.
+        ram_size_bytes           : positive                 := DATA_STORAGE_BYTES;
+        -- Fim exclusivo, em KiB, da memória de instruções, que começa logo depois da BOOT_MEMORY.
+        rom_end_kib              : natural                  := INSTR_END_KIB;
+        -- Base, em KiB, da memória de dados.
+        data_base_kib            : natural                  := DATA_BASE_KIB;
+        -- Fim exclusivo, em KiB, da memória de dados.
+        ram_end_kib              : natural                  := DATA_END_KIB;
+        -- Existe cache de instruções; sem ela, a memória de instruções via porta é lida pela ponte de busca. Por
+        -- padrão, a cache existe quando as instruções são externas ou o pacote a liga.
+        mem_l1i                  : boolean                  := instr_external or work.config_pkg.MEM_L1I;
+        -- Existe cache de dados; sem ela, a memória de dados via porta é acessada direto, palavra a palavra. Por
+        -- padrão, a cache existe quando os dados são externos ou o pacote a liga.
+        mem_l1d                  : boolean                  := data_external or work.config_pkg.MEM_L1D;
         -- Tamanho da cache de instruções em bits, uma potência de dois (4096 é 4 kbit).
-        icache_size_bits       : positive                 := 4096;
+        icache_size_bits         : positive                 := 4096;
         -- Tamanho da cache de dados em bits, uma potência de dois (4096 é 4 kbit).
-        dcache_size_bits       : positive                 := 4096;
+        dcache_size_bits         : positive                 := 4096;
         -- Largura da janela de endereços das caches, em bits: a tag guarda os bits abaixo dela (26 é 64 MiB, 27 é 128
         -- MiB).
-        cache_window_bits      : natural range 26 to 29   := I_CACHE_WINDOW_BITS;
+        cache_window_bits        : natural range 26 to 29   := I_CACHE_WINDOW_BITS;
         -- Bordas até a primeira palavra do chip de FLASH e entre as palavras de uma linha.
-        flash_first_latency    : natural                  := 24;
+        flash_first_latency      : natural                  := 24;
         -- Bordas entre as palavras seguintes da mesma linha do chip de FLASH.
-        flash_next_latency     : natural                  := 4;
+        flash_next_latency       : natural                  := 4;
         -- Bordas entre o pedido e a conclusão de um acesso ao chip de RAM externo.
-        ext_ram_latency        : natural                  := 8;
+        ext_ram_latency          : natural                  := 8;
         -- Quantidade de contadores de eventos do Zihpm (de 0 a 29), com os índices a partir de 3.
-        hpm_counters           : natural range 0 to 29    := 29;
+        hpm_counters             : natural range 0 to 29    := 29;
         -- Largura, em bits, de cada contador de eventos do Zihpm.
-        hpm_width              : natural range 0 to 64    := 64;
+        hpm_width                : natural range 0 to 64    := 64;
         -- Ciclos de clock do núcleo por incremento do mtime do CLINT.
-        clint_tick_cycles      : positive                 := 1;
+        clint_tick_cycles        : positive                 := 1;
         -- Índice do CLINT na tabela de periféricos: o da janela de base 0xE0000000.
-        clint_index            : natural                  := index_of(addr_array_t(PERIPH_BASES), addr_from(x"E0000000"));
+        clint_index              : natural                  := index_of(addr_array_t(PERIPH_BASES), addr_from(x"E0000000"));
         -- Índice do PLIC na tabela de periféricos: o da janela de base 0xF0000000.
-        plic_index             : natural                  := index_of(addr_array_t(PERIPH_BASES), addr_from(x"F0000000"));
+        plic_index               : natural                  := index_of(addr_array_t(PERIPH_BASES), addr_from(x"F0000000"));
         -- Número de fontes do PLIC: as seis linhas fixas do SoC e as dos temporizadores do mapa (TIMER_IRQ_IDS).
-        plic_n_sources         : positive range 6 to 1023 := max_of(6, TIMER_IRQ_IDS);
+        plic_n_sources           : positive range 6 to 1023 := max_of(6, TIMER_IRQ_IDS);
         -- Largura da prioridade e do limiar do PLIC, em bits.
-        plic_priority_bits     : positive range 1 to 32   := 3;
+        plic_priority_bits       : positive range 1 to 32   := 3;
         -- Largura do endereço de palavra da janela do PLIC (a janela tem 2**(plic_addr_width + 2) bytes).
-        plic_addr_width        : positive range 20 to 26  := 20;
+        plic_addr_width          : positive range 20 to 26  := 20;
         -- Temporizadores de uso geral do mapa (TIMER_INDICES e TIMER_IRQ_IDS), cada um com a interrupção de overflow
         -- na sua fonte do PLIC; falso não instancia nenhum.
-        soc_timer              : boolean                  := false;
+        soc_timer                : boolean                  := false;
         -- Chaves SW da placa, num bloco GPIO (plataformas da FPGA).
-        soc_switches           : boolean                  := false;
+        soc_switches             : boolean                  := false;
         -- Índice das chaves na tabela de periféricos: o da janela de base 0x90000000.
-        switches_index         : natural                  := index_of(addr_array_t(PERIPH_BASES), addr_from(x"90000000"));
+        switches_index           : natural                  := index_of(addr_array_t(PERIPH_BASES), addr_from(x"90000000"));
         -- Número de chaves; zero omite o papel.
-        switches_width         : natural range 0 to 32    := 10;
+        switches_width           : natural range 0 to 32    := 10;
         -- Chaves ativas em nível baixo no pino.
-        switches_active_low    : boolean                  := false;
+        switches_active_low      : boolean                  := false;
         -- Botões KEY da placa, num bloco GPIO (plataformas da FPGA).
-        soc_keys               : boolean                  := false;
+        soc_keys                 : boolean                  := false;
         -- Índice dos botões na tabela de periféricos: o da janela de base 0xA0000000.
-        keys_index             : natural                  := index_of(addr_array_t(PERIPH_BASES), addr_from(x"A0000000"));
+        keys_index               : natural                  := index_of(addr_array_t(PERIPH_BASES), addr_from(x"A0000000"));
         -- Número de botões; zero omite o papel.
-        keys_width             : natural range 0 to 32    := 4;
+        keys_width               : natural range 0 to 32    := 4;
         -- Botões ativos em nível baixo no pino.
-        keys_active_low        : boolean                  := false;
+        keys_active_low          : boolean                  := false;
         -- Displays de 7 segmentos (plataformas da FPGA).
-        soc_display            : boolean                  := false;
+        soc_display              : boolean                  := false;
         -- Índice do display na tabela de periféricos: o da janela de base 0xD0000000.
-        display_index          : natural                  := index_of(addr_array_t(PERIPH_BASES), addr_from(x"D0000000"));
+        display_index            : natural                  := index_of(addr_array_t(PERIPH_BASES), addr_from(x"D0000000"));
         -- Número de dígitos do display; zero omite o papel.
-        display_digits         : natural range 0 to 8     := 6;
+        display_digits           : natural range 0 to 8     := 6;
         -- Segmentos acesos em nível baixo no pino.
-        display_active_low     : boolean                  := true;
+        display_active_low       : boolean                  := true;
         -- UART cuja outra ponta é o hospedeiro no JTAG.
-        soc_uart_jtag          : boolean                  := false;
+        soc_uart_jtag            : boolean                  := false;
         -- Índice da UART via JTAG na tabela de periféricos: o da janela de base 0xC0000000.
-        uart_jtag_index        : natural                  := index_of(addr_array_t(PERIPH_BASES), addr_from(x"C0000000"));
+        uart_jtag_index          : natural                  := index_of(addr_array_t(PERIPH_BASES), addr_from(x"C0000000"));
         -- UART cuja outra ponta são dois pinos (TX e RX) da placa.
-        soc_uart_pins          : boolean                  := false;
+        soc_uart_pins            : boolean                  := false;
         -- Índice da UART via pinos na tabela de periféricos: o da janela de base 0xB0000000.
-        uart_pins_index        : natural                  := index_of(addr_array_t(PERIPH_BASES), addr_from(x"B0000000"));
+        uart_pins_index          : natural                  := index_of(addr_array_t(PERIPH_BASES), addr_from(x"B0000000"));
         -- Polaridade do pino de transmissão do console em pinos.
-        uart_tx_invert         : boolean                  := false;
+        uart_tx_invert           : boolean                  := false;
         -- Polaridade do pino de recepção do console em pinos.
-        uart_rx_invert         : boolean                  := false
+        uart_rx_invert           : boolean                  := false
     );
     port (
         -- Clock base; um gerador o divide por três para os estágios do núcleo.
@@ -161,16 +161,16 @@ entity modular_sim_top is
         i_dbg_word_addr  : in    std_logic_vector(23 downto 0) := (others => '0');
         -- Palavra do chip de RAM externo no índice de i_dbg_word_addr.
         o_dbg_word_data  : out   word_st;
-        -- Habilita geral da RAM interna do núcleo (estágio MEM).
-        o_ram_en         : out   std_logic;
-        -- Habilita de escrita da RAM interna do núcleo.
-        o_ram_wren       : out   std_logic;
-        -- Endereço de byte do acesso à RAM interna do núcleo.
-        o_ram_addr       : out   addr_st;
-        -- Dado de escrita da RAM interna do núcleo.
-        o_ram_wdata      : out   word_st;
-        -- Habilita de bytes da escrita na RAM interna do núcleo.
-        o_ram_byteena    : out   std_logic_vector(3 downto 0);
+        -- Habilita geral da memória de dados interna do núcleo (estágio MEM).
+        o_dmem_en        : out   std_logic;
+        -- Habilita de escrita da memória de dados interna do núcleo.
+        o_dmem_wren      : out   std_logic;
+        -- Endereço de byte do acesso à memória de dados interna do núcleo.
+        o_dmem_addr      : out   addr_st;
+        -- Dado de escrita da memória de dados interna do núcleo.
+        o_dmem_wdata     : out   word_st;
+        -- Habilita de bytes da escrita na memória de dados interna do núcleo.
+        o_dmem_byteena   : out   std_logic_vector(3 downto 0);
         -- Chaves SW (pinos do GPIO); o testbench as conduz.
         io_sw            : inout std_logic_vector(switches_width - 1 downto 0);
         -- Botões KEY (pinos do GPIO); o testbench os conduz.
@@ -204,10 +204,10 @@ end entity modular_sim_top;
 
 architecture behaviour of modular_sim_top is
 
-    -- A ROM é alcançada pela porta do núcleo: está fora do chip ou atrás da cache de instruções.
-    constant ROM_PORT : boolean := rom_external or mem_l1i;
-    -- A RAM é alcançada pela porta do núcleo: está fora do chip ou atrás da cache de dados.
-    constant RAM_PORT : boolean := ram_external or mem_l1d;
+    -- A memória de instruções é alcançada pela porta do núcleo: está fora do chip ou atrás da cache de instruções.
+    constant ROM_PORT : boolean := instr_external or mem_l1i;
+    -- A memória de dados é alcançada pela porta do núcleo: está fora do chip ou atrás da cache de dados.
+    constant DATA_PORT : boolean := data_external or mem_l1d;
 
     -- Clock da busca de instrução, primeira fase do gerador de clock.
     signal pll_clk_if      : std_logic;
@@ -216,44 +216,44 @@ architecture behaviour of modular_sim_top is
     -- Clock do estágio de escrita (WB), terceira fase do gerador de clock, que o SoC não usa.
     signal pll_clk_wb      : std_logic;
 
-    -- Busca de instrução: endereço de palavra e habilitação, para a BOOT_MEMORY e a FLASH interna.
+    -- Busca de instrução: endereço de palavra e habilitação, para a BOOT_MEMORY e a memória de instruções interna.
     signal if_addr          : std_logic_vector(ADDR_BITS - 3 downto 0);
     -- Habilitação de leitura da busca de instrução ('1' = lê).
     signal if_rden          : std_logic;
     -- Palavra de instrução lida da BOOT_MEMORY.
     signal boot_memory_data : word_st;
-    -- Palavra de instrução lida da FLASH interna.
+    -- Palavra de instrução lida da memória de instruções interna.
     signal flash_data       : word_st := (others => '0');
     -- Endereço do chip de FLASH contado da primeira palavra do armazenamento.
     signal flash_chip_addr   : addr_st;
-    -- Endereço de palavra da busca na FLASH interna, contado do armazenamento.
+    -- Endereço de palavra da busca na memória de instruções interna, contado do armazenamento.
     signal flash_if_offset   : std_logic_vector(ADDR_BITS - 3 downto 0);
-    -- Endereço de palavra do dado na FLASH interna, contado do armazenamento.
+    -- Endereço de palavra do dado na memória de instruções interna, contado do armazenamento.
     signal flash_data_offset : std_logic_vector(ADDR_BITS - 3 downto 0);
-    -- Endereço de palavra da segunda porta da FLASH interna (estágio MEM).
+    -- Endereço de palavra da segunda porta da memória de instruções interna (estágio MEM).
     signal flash_addr2      : std_logic_vector(ADDR_BITS - 3 downto 0);
-    -- Habilitação de leitura da segunda porta da FLASH interna ('1' = lê).
+    -- Habilitação de leitura da segunda porta da memória de instruções interna ('1' = lê).
     signal flash_rden2      : std_logic;
-    -- Palavra de dado lida da segunda porta da FLASH interna (estágio MEM).
+    -- Palavra de dado lida da segunda porta da memória de instruções interna (estágio MEM).
     signal flash_data2      : word_st := (others => '0');
 
-    -- RAM interna do núcleo.
+    -- memória de dados interna do núcleo.
     signal ram_addr     : addr_st;
-    -- Dado de escrita na RAM do núcleo.
+    -- Dado de escrita na memória de dados do núcleo.
     signal ram_wdata    : word_st;
-    -- Dado lido da RAM entregue ao núcleo.
+    -- Dado lido da memória de dados entregue ao núcleo.
     signal ram_rdata    : word_st := (others => '0');
-    -- Habilitação geral da RAM do núcleo (estágio MEM).
+    -- Habilitação geral da memória de dados do núcleo (estágio MEM).
     signal ram_en       : std_logic;
-    -- Habilitação de escrita da RAM do núcleo ('1' = escreve).
+    -- Habilitação de escrita da memória de dados do núcleo ('1' = escreve).
     signal ram_wren     : std_logic;
-    -- Habilitação de leitura da RAM do núcleo ('1' = lê).
+    -- Habilitação de leitura da memória de dados do núcleo ('1' = lê).
     signal ram_rden     : std_logic;
-    -- Habilitação de bytes da escrita na RAM do núcleo.
+    -- Habilitação de bytes da escrita na memória de dados do núcleo.
     signal ram_byteena  : std_logic_vector(3 downto 0);
-    -- Leitura da RAM habilitada pelo núcleo e pelo enable geral ('1' = lê).
+    -- Leitura dos dados habilitada pelo núcleo e pelo enable geral ('1' = lê).
     signal ram_re_gated : std_logic;
-    -- Escrita na RAM habilitada pelo núcleo e pelo enable geral ('1' = escreve).
+    -- Escrita nos dados habilitada pelo núcleo e pelo enable geral ('1' = escreve).
     signal ram_we_gated : std_logic;
 
     -- Chip de FLASH: endereço de byte do acesso.
@@ -316,15 +316,18 @@ architecture behaviour of modular_sim_top is
 
 begin
 
-    -- O SoC lê a cache de dados do config_pkg; a que este topo supõe (RAM_PORT, o modelo do chip) tem de ser a mesma.
+    -- O SoC lê a cache de dados do config_pkg; a que este topo supõe (DATA_PORT, o modelo do chip) tem de ser a mesma.
     assert mem_l1d = work.config_pkg.MEM_L1D
         report "mem_l1d difere de MEM_L1D do config_pkg"
         severity failure;
 
-    -- Endereços dentro do armazenamento da ROM: o do SoC menos o da primeira palavra dele.
-    flash_chip_addr   <= std_logic_vector(unsigned(fc_addr) - shift_left(to_unsigned(rom_storage_origin_kib, ADDR_BITS), 10));
-    flash_if_offset   <= std_logic_vector(unsigned(if_addr) - shift_left(to_unsigned(rom_storage_origin_kib, ADDR_BITS - 2), 8));
-    flash_data_offset <= std_logic_vector(unsigned(flash_addr2) - shift_left(to_unsigned(rom_storage_origin_kib, ADDR_BITS - 2), 8));
+    -- Endereços dentro do armazenamento das instruções: o do SoC menos o da primeira palavra dele.
+    flash_chip_addr   <= std_logic_vector(unsigned(fc_addr)
+        - shift_left(to_unsigned(instr_storage_origin_kib, ADDR_BITS), 10));
+    flash_if_offset   <= std_logic_vector(unsigned(if_addr)
+        - shift_left(to_unsigned(instr_storage_origin_kib, ADDR_BITS - 2), 8));
+    flash_data_offset <= std_logic_vector(unsigned(flash_addr2)
+        - shift_left(to_unsigned(instr_storage_origin_kib, ADDR_BITS - 2), 8));
 
     ram_re_gated <= ram_rden and ram_en;
     ram_we_gated <= ram_wren and ram_en;
@@ -342,113 +345,113 @@ begin
         generic map (
             boot_memory_size_bytes => boot_memory_size_bytes,
             rom_end_kib            => rom_end_kib,
-            ram_base_kib           => ram_base_kib,
+            data_base_kib          => data_base_kib,
             ram_end_kib            => ram_end_kib,
-            rom_external           => rom_external,
-            ram_external           => ram_external,
+            instr_external         => instr_external,
+            data_external          => data_external,
             periph_count           => PERIPH_COUNT,
             periph_bases           => addr_array_t(PERIPH_BASES),
             periph_masks           => addr_array_t(PERIPH_MASKS),
             strict_periph          => STRICT_PERIPH,
-            mem_l1i             => mem_l1i,
+            mem_l1i                => mem_l1i,
             icache_size_bits       => icache_size_bits,
             dcache_size_bits       => dcache_size_bits,
             cache_window_bits      => cache_window_bits,
             hpm_counters           => hpm_counters,
             hpm_width              => hpm_width,
             clint_tick_cycles      => clint_tick_cycles,
-            clint_index               => clint_index,
-            plic_index                => plic_index,
+            clint_index            => clint_index,
+            plic_index             => plic_index,
             plic_n_sources         => plic_n_sources,
             plic_priority_bits     => plic_priority_bits,
             plic_addr_width        => plic_addr_width,
             timer_indices          => only_if(soc_timer, TIMER_INDICES),
             timer_irq_ids          => only_if(soc_timer, TIMER_IRQ_IDS),
             soc_switches           => soc_switches,
-            switches_index            => switches_index,
+            switches_index         => switches_index,
             switches_width         => switches_width,
             switches_active_low    => switches_active_low,
             soc_keys               => soc_keys,
-            keys_index                => keys_index,
+            keys_index             => keys_index,
             keys_width             => keys_width,
             keys_active_low        => keys_active_low,
             soc_display            => soc_display,
-            display_index             => display_index,
+            display_index          => display_index,
             display_digits         => display_digits,
             display_active_low     => display_active_low,
             soc_uart_jtag          => soc_uart_jtag,
-            uart_jtag_index           => uart_jtag_index,
+            uart_jtag_index        => uart_jtag_index,
             soc_uart_pins          => soc_uart_pins,
-            uart_pins_index           => uart_pins_index,
+            uart_pins_index        => uart_pins_index,
             uart_tx_invert         => uart_tx_invert,
             uart_rx_invert         => uart_rx_invert
         )
         port map (
-            i_clk_core       => pll_clk_idexmem,
-            i_clk_fetch      => pll_clk_if,
-            i_rst            => i_rst,
-            o_retire         => open,
-            o_if_addr        => if_addr,
-            o_if_rden        => if_rden,
-            i_boot_data      => boot_memory_data,
-            i_rom_data       => flash_data,
-            o_rom_addr2      => flash_addr2,
-            o_rom_rden2      => flash_rden2,
-            i_rom_data2      => flash_data2,
-            o_ram_en         => ram_en,
-            o_ram_wren       => ram_wren,
-            o_ram_rden       => ram_rden,
-            o_ram_addr       => ram_addr,
-            o_ram_wdata      => ram_wdata,
-            o_ram_byteena    => ram_byteena,
-            i_ram_rdata      => ram_rdata,
-            o_flash_addr     => fc_addr,
-            o_flash_rden     => fc_rden,
-            o_flash_line     => fc_line,
-            o_flash_advance  => fc_adv,
-            i_flash_ready    => fc_ready,
-            i_flash_busy     => fc_busy,
-            i_flash_rdata    => fc_rdata,
-            i_flash_rdata_x  => fc_rdx,
-            o_ramd_addr      => rc_d_addr,
-            o_ramd_wdata     => rc_d_wdata,
-            o_ramd_byteena   => rc_d_be,
-            o_ramd_rden      => rc_d_rden,
-            o_ramd_wren      => rc_d_wren,
-            o_ramd_line      => rc_d_line,
-            o_ramd_advance   => rc_d_adv,
-            o_ramd_wdata_x   => rc_d_wdx,
-            i_ramd_ready     => rc_d_ready,
-            i_ramd_rdata     => rc_d_rdata,
-            i_ramd_rdata_x   => rc_d_rdx,
-            o_rami_addr      => rc_i_addr,
-            o_rami_rden      => rc_i_rden,
-            o_rami_line      => rc_i_line,
-            o_rami_advance   => rc_i_adv,
-            i_rami_ready     => rc_i_ready,
-            i_rami_rdata     => rc_i_rdata,
-            i_rami_rdata_x   => rc_i_rdx,
-            io_switches      => io_sw,
-            io_keys          => io_key,
-            o_display_hex    => o_display_hex,
-            o_display_value  => o_display_value,
-            i_uart_tck       => i_uart_tck,
-            i_uart_tdi       => i_uart_tdi,
-            o_uart_tdo       => o_uart_tdo,
-            i_uart_ir_in     => i_uart_ir_in,
-            i_uart_state_cdr => i_uart_state_cdr,
-            i_uart_state_sdr => i_uart_state_sdr,
-            i_uart_state_udr => i_uart_state_udr,
-            i_uart_state_uir => i_uart_state_uir,
-            i_uart_rx        => i_uart_rx,
-            o_uart_tx        => o_uart_tx
+            i_clk_core        => pll_clk_idexmem,
+            i_clk_fetch       => pll_clk_if,
+            i_rst             => i_rst,
+            o_retire          => open,
+            o_if_addr         => if_addr,
+            o_if_rden         => if_rden,
+            i_boot_data       => boot_memory_data,
+            i_imem_data       => flash_data,
+            o_imem_addr2      => flash_addr2,
+            o_imem_rden2      => flash_rden2,
+            i_imem_data2      => flash_data2,
+            o_dmem_en         => ram_en,
+            o_dmem_wren       => ram_wren,
+            o_dmem_rden       => ram_rden,
+            o_dmem_addr       => ram_addr,
+            o_dmem_wdata      => ram_wdata,
+            o_dmem_byteena    => ram_byteena,
+            i_dmem_rdata      => ram_rdata,
+            o_imem_addr       => fc_addr,
+            o_imem_rden       => fc_rden,
+            o_imem_line       => fc_line,
+            o_imem_advance    => fc_adv,
+            i_imem_ready      => fc_ready,
+            i_imem_busy       => fc_busy,
+            i_imem_rdata      => fc_rdata,
+            i_imem_rdata_x    => fc_rdx,
+            o_dmemd_addr      => rc_d_addr,
+            o_dmemd_wdata     => rc_d_wdata,
+            o_dmemd_byteena   => rc_d_be,
+            o_dmemd_rden      => rc_d_rden,
+            o_dmemd_wren      => rc_d_wren,
+            o_dmemd_line      => rc_d_line,
+            o_dmemd_advance   => rc_d_adv,
+            o_dmemd_wdata_x   => rc_d_wdx,
+            i_dmemd_ready     => rc_d_ready,
+            i_dmemd_rdata     => rc_d_rdata,
+            i_dmemd_rdata_x   => rc_d_rdx,
+            o_dmemi_addr      => rc_i_addr,
+            o_dmemi_rden      => rc_i_rden,
+            o_dmemi_line      => rc_i_line,
+            o_dmemi_advance   => rc_i_adv,
+            i_dmemi_ready     => rc_i_ready,
+            i_dmemi_rdata     => rc_i_rdata,
+            i_dmemi_rdata_x   => rc_i_rdx,
+            io_switches       => io_sw,
+            io_keys           => io_key,
+            o_display_hex     => o_display_hex,
+            o_display_value   => o_display_value,
+            i_uart_tck        => i_uart_tck,
+            i_uart_tdi        => i_uart_tdi,
+            o_uart_tdo        => o_uart_tdo,
+            i_uart_ir_in      => i_uart_ir_in,
+            i_uart_state_cdr  => i_uart_state_cdr,
+            i_uart_state_sdr  => i_uart_state_sdr,
+            i_uart_state_udr  => i_uart_state_udr,
+            i_uart_state_uir  => i_uart_state_uir,
+            i_uart_rx         => i_uart_rx,
+            o_uart_tx         => o_uart_tx
         );
 
-    o_ram_en      <= ram_en;
-    o_ram_wren    <= ram_wren;
-    o_ram_addr    <= ram_addr;
-    o_ram_wdata   <= ram_wdata;
-    o_ram_byteena <= ram_byteena;
+    o_dmem_en      <= ram_en;
+    o_dmem_wren    <= ram_wren;
+    o_dmem_addr    <= ram_addr;
+    o_dmem_wdata   <= ram_wdata;
+    o_dmem_byteena <= ram_byteena;
 
     inst_boot_memory : entity work.rom_simulation
         generic map (
@@ -461,14 +464,14 @@ begin
             o_data => boot_memory_data
         );
 
-    -- ROM do núcleo: a FLASH com duas portas, uma para instruções e outra para dados.
+    -- Memória de instruções do núcleo, com duas portas, uma para instruções e outra para dados.
 
     gen_rom_internal : if not ROM_PORT generate
     begin
 
         inst_flash : entity work.rom_simulation
             generic map (
-                rom_file => rom_file, size_bytes => rom_size_bytes
+                rom_file => instr_file, size_bytes => rom_size_bytes
             )
             port map (
                 i_addr  => flash_if_offset,
@@ -483,14 +486,14 @@ begin
 
     end generate gen_rom_internal;
 
-    -- RAM do núcleo.
+    -- memória de dados do núcleo.
 
-    gen_ram_internal : if not RAM_PORT generate
+    gen_ram_internal : if not DATA_PORT generate
     begin
 
         inst_ram : entity work.ram_simulation
             generic map (
-                size_bytes => ram_size_bytes, ram_file => ram_file
+                size_bytes => ram_size_bytes, ram_file => data_file
             )
             port map (
                 i_addr     => ram_addr(ADDR_BITS - 1 downto 2),
@@ -505,7 +508,7 @@ begin
 
     end generate gen_ram_internal;
 
-    -- O chip de FLASH e o seu armazenamento, quando a ROM é alcançada pela porta.
+    -- O chip de FLASH e o seu armazenamento, quando as instruções são alcançadas pela porta.
 
     gen_rom_chip : if ROM_PORT generate
     begin
@@ -533,7 +536,7 @@ begin
 
         inst_flash_storage : entity work.rom_simulation
             generic map (
-                rom_file => rom_file, size_bytes => rom_size_bytes
+                rom_file => instr_file, size_bytes => rom_size_bytes
             )
             port map (
                 i_addr => flash_mem_addr(ADDR_BITS - 1 downto 2),
@@ -544,17 +547,17 @@ begin
 
     end generate gen_rom_chip;
 
-    -- O chip de RAM, quando a RAM é alcançada pela porta.
+    -- O chip de RAM, quando os dados são alcançados pela porta.
 
-    gen_ext_ram : if RAM_PORT generate
+    gen_ext_ram : if DATA_PORT generate
     begin
 
         inst_ext_ram : entity work.ram_chip
             generic map (
-                init_file  => ram_file,
+                init_file  => data_file,
                 latency    => ext_ram_latency,
                 size_bytes => ram_size_bytes,
-                base_kib   => ram_base_kib mod 65536
+                base_kib   => data_base_kib mod 65536
             )
             port map (
                 i_clk           => pll_clk_idexmem,
@@ -585,7 +588,7 @@ begin
 
     end generate gen_ext_ram;
 
-    gen_no_ext_ram : if not RAM_PORT generate
+    gen_no_ext_ram : if not DATA_PORT generate
     begin
         o_dbg_word_data <= (others => '0');
     end generate gen_no_ext_ram;

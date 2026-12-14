@@ -27,7 +27,7 @@ The `testbench/test_c_program.py` testbench reads these variables, which the `si
 | :--- | :--- | :--- |
 | `TOHOST_ADDR` | Address of the word the program writes to finish, required | `riscv-tools`, from the memory map |
 | `STDOUT_ADDR` | Address of the `stdout` buffer in data memory | `riscv-tools`, from the memory map |
-| `RAM_BASE` | Start address of the data memory | `riscv-tools` |
+| `DATA_BASE` | Start address of the data memory | `riscv-tools` |
 | `TEST_NAME` | Test name in the messages | `riscv-tools` |
 | `GOLDEN_PATH` | Expected data memory contents, in a memory test | `riscv-tools` |
 | `RV32_SIM_STDOUT_FILE` | File that receives the program `stdout` | SDK, in `sim.env` |
