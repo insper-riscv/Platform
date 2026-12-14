@@ -1657,8 +1657,8 @@ begin
                 scratch_kib   => dcache_scratch_kib,
                 scratch_base_kib => dcache_scratch_base_kib,
                 hit_latency   => dcache_hit_latency,
-                flash_base_kib  => BOOT_KIB,
-                flash_end_kib   => rom_end_kib
+                instr_base_kib  => BOOT_KIB,
+                instr_end_kib   => rom_end_kib
             )
             port map (
                 i_clk          => i_clk_core,
@@ -1721,8 +1721,8 @@ begin
             generic map (
                 size_bits    => icache_size_bits,
                 window_bits  => cache_window_bits,
-                flash_base_kib => BOOT_KIB,
-                flash_end_kib  => rom_end_kib,
+                instr_base_kib => BOOT_KIB,
+                instr_end_kib  => rom_end_kib,
                 sel_from_kib => ic_select_from(fast_icache_select, BOOT_KIB),
                 check_addr   => not fast_icache_select
             )
@@ -1759,8 +1759,8 @@ begin
             generic map (
                 fetch_line   => true,
                 window_bits  => cache_window_bits,
-                flash_base_kib => BOOT_KIB,
-                flash_end_kib  => rom_end_kib
+                instr_base_kib => BOOT_KIB,
+                instr_end_kib  => rom_end_kib
             )
             port map (
                 i_clk        => i_clk_core,
@@ -1833,9 +1833,9 @@ begin
 
         inst_router_d : entity work.mem_region_router
             generic map (
-                flash_base_kib => D_INSTR_BASE_KIB,
-                flash_end_kib  => D_INSTR_END_KIB,
-                flash_window_kib => D_INSTR_WINDOW_KIB,
+                instr_base_kib => D_INSTR_BASE_KIB,
+                instr_end_kib  => D_INSTR_END_KIB,
+                instr_window_kib => D_INSTR_WINDOW_KIB,
                 hold_rdata   => not MEM_L1D
             )
             port map (
@@ -1863,13 +1863,13 @@ begin
                 i_s_ready   => sd_ready,
                 i_s_rdata   => sd_rdata,
                 i_s_rdata_x => sd_rdx,
-                o_f_addr    => fb_addr,
-                o_f_rden    => fb_rden,
-                o_f_line    => fb_line,
-                o_f_advance => fb_adv,
-                i_f_ready   => fb_ready,
-                i_f_rdata   => fb_rdata,
-                i_f_rdata_x => fb_rdx
+                o_imem_addr    => fb_addr,
+                o_imem_rden    => fb_rden,
+                o_imem_line    => fb_line,
+                o_imem_advance => fb_adv,
+                i_imem_ready   => fb_ready,
+                i_imem_rdata   => fb_rdata,
+                i_imem_rdata_x => fb_rdx
             );
 
         inst_flash_arbiter : entity work.flash_arbiter
@@ -1909,7 +1909,7 @@ begin
 
         inst_router_i : entity work.mem_region_router
             generic map (
-                flash_window_kib => I_INSTR_WINDOW_KIB
+                instr_window_kib => I_INSTR_WINDOW_KIB
             )
             port map (
                 i_clk       => i_clk_core,
@@ -1935,13 +1935,13 @@ begin
                 i_s_ready   => si_ready,
                 i_s_rdata   => si_rdata,
                 i_s_rdata_x => si_rdx,
-                o_f_addr    => fa_addr,
-                o_f_rden    => fa_rden,
-                o_f_line    => fa_line,
-                o_f_advance => fa_adv,
-                i_f_ready   => fa_ready,
-                i_f_rdata   => fa_rdata,
-                i_f_rdata_x => fa_rdx
+                o_imem_addr    => fa_addr,
+                o_imem_rden    => fa_rden,
+                o_imem_line    => fa_line,
+                o_imem_advance => fa_adv,
+                i_imem_ready   => fa_ready,
+                i_imem_rdata   => fa_rdata,
+                i_imem_rdata_x => fa_rdx
             );
 
         rc_d_addr  <= sd_addr;
