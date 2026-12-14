@@ -1,4 +1,4 @@
-# RAM e FLASH emuladas em blocos do FPGA.
+# Memórias de instruções e de dados emuladas em blocos do FPGA.
 toolchain:
   gcc: riscv32-unknown-elf-gcc
   objcopy: riscv32-unknown-elf-objcopy

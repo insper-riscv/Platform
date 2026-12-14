@@ -1,6 +1,6 @@
 # Perfis da calibração da Cyclone V (documento 02, seção 7.6, do plano Multi-FPGA), medidos com o `quartus_map` do projeto que o
 # `board generate` escreve para a de0-cv (5CEBA4). A calibração mede o dispositivo e não a placa. O topo da plataforma de calibração é fixo:
-# a FLASH emulada, o display, a JTAG UART, o controlador de FLASH e a SDRAM de 16 bits existem em todos os
+# a memória de instruções emulada, o display, a JTAG UART, o controlador de FLASH e a SDRAM de 16 bits existem em todos os
 # perfis e ficam absorvidos no termo do núcleo (`fixed`); só o que o `platform.yaml` e os generics variam entra no ajuste.
 family: cyclone-v
 unit: alm

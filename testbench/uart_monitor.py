@@ -2,7 +2,7 @@
 
 Decodifica o que sai em ``o_uart_tx`` (8 bits, sem paridade, um bit
 de parada) e, no fim do programa, compara com a cópia que o ``stdio``
-guarda na RAM.
+guarda na memória de dados.
 """
 
 import logging
@@ -95,14 +95,14 @@ def start(dut: Any, period_ns: float) -> UartMonitor | None:
 
 
 def stdout_bytes(ram_bytes: dict[int, int], offset: int) -> bytes:
-    """Reconstrói o ``stdout`` das escritas vistas na RAM.
+    """Reconstrói o ``stdout`` das escritas vistas na memória de dados.
 
     Parameters
     ----------
     ram_bytes : dict of {int: int}
-        Bytes escritos, por endereço a partir da base da RAM.
+        Bytes escritos, por endereço a partir da base da memória de dados.
     offset : int
-        Posição do buffer a partir da base da RAM.
+        Posição do buffer a partir da base da memória de dados.
 
     Returns
     -------

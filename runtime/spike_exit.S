@@ -8,9 +8,9 @@
  * already written tohost, where Spike stops, so the routine only waits.
  *
  * tohost and fromhost, which Spike looks up by name, are the words the boot
- * ROM reserves at the top of RAM (see boot_memory.S), as absolute symbols:
- * this file takes no space in the ELF, so every address in it, and so in a
- * golden, is the one the image the hardware loads has.
+ * memory reserves at the top of the data memory (see boot_memory.S), as
+ * absolute symbols: this file takes no space in the ELF, so every address in
+ * it, and so in a golden, is the one the image the hardware loads has.
  */
 #include "memory_map.h"
 

@@ -4,7 +4,7 @@
 -- Todo acesso que o núcleo não atende nas suas memórias diretas chega aqui, e o interconector o envia a um
 -- entre dois tipos de escravo, ou o recusa, e devolve ao core o ready, o error e o dado desse escravo:
 --
---   memória        o endereço cai na FLASH ou na RAM que a plataforma alcança pelo barramento
+--   memória        o endereço cai na memória de instruções ou na de dados que a plataforma alcança pelo barramento
 --                  (flash_on_bus e ram_on_bus): a porta passa direto, com os pulsos de leitura e
 --                  escrita retidos enquanto outro escravo está selecionado
 --   periférico i   (endereço and periph_masks(i)) = periph_bases(i): uma janela de periféricos da
@@ -46,20 +46,20 @@ entity ext_interconnect is
         strict_periph     : boolean                    := true;
         -- Largura do deslocamento de palavra entregue ao periférico (14 é a janela de 64 KiB; o PLIC pede 20).
         periph_addr_width : positive range 2 to 30     := 14;
-        -- A FLASH é alcançada pelo barramento (FLASH_ON_BUS).
+        -- A memória de instruções é alcançada pelo barramento (FLASH_ON_BUS).
         flash_on_bus      : boolean                    := false;
-        -- Primeiro endereço da FLASH.
+        -- Primeiro endereço da memória de instruções.
         flash_base        : addr_st                     := (others => '0');
-        -- Último endereço da FLASH, inclusive.
+        -- Último endereço da memória de instruções, inclusive.
         flash_last        : addr_st                     := (others => '0');
-        -- A RAM é alcançada pelo barramento (RAM_ON_BUS).
+        -- A memória de dados é alcançada pelo barramento (RAM_ON_BUS).
         ram_on_bus        : boolean                    := true;
-        -- Primeiro endereço da RAM.
+        -- Primeiro endereço da memória de dados.
         ram_base          : addr_st                     := std_logic_vector(resize(unsigned'(x"40000000"), ADDR_BITS));
-        -- Último endereço da RAM, inclusive.
+        -- Último endereço da memória de dados, inclusive.
         ram_last          : addr_st                     := std_logic_vector(resize(unsigned'(x"43FFFFFF"), ADDR_BITS));
         -- Verdadeiro: a classificação do endereço como memória do barramento vem do pino i_is_mem, decidida pelo núcleo
-        -- em EX e registrada, e não da comparação do endereço com a FLASH e a RAM; vale o mesmo mapa.
+        -- em EX e registrada, e não da comparação do endereço com as duas memórias; vale o mesmo mapa.
         mem_flag          : boolean                    := false
     );
     port (
@@ -80,8 +80,8 @@ entity ext_interconnect is
         i_wren        : in    std_logic;
         -- O pipeline avançou neste ciclo, o acesso em andamento pode ser concluído.
         i_mem_advance : in    std_logic;
-        -- O acesso cai numa memória do barramento (a FLASH ou a RAM no barramento), registrado pelo núcleo; só é lido com
-        -- mem_flag verdadeiro.
+        -- O acesso cai numa memória do barramento (a de instruções ou a de dados no barramento), registrado pelo
+        -- núcleo; só é lido com mem_flag verdadeiro.
         i_is_mem      : in    std_logic := '0';
         -- Acesso concluído, o dado lido é válido ('1').
         o_ready       : out   std_logic;
@@ -147,7 +147,7 @@ architecture rtl of ext_interconnect is
     signal is_periph : std_logic;
     -- O endereço cai numa memória alcançada pelo barramento.
     signal is_mem    : std_logic;
-    -- O endereço cai numa memória do barramento, pela comparação com a FLASH e a RAM.
+    -- O endereço cai numa memória do barramento, pela comparação com as memórias de instruções e de dados.
     signal is_dec    : std_logic;
     -- Há um acesso em andamento.
     signal active    : std_logic;

@@ -86,7 +86,8 @@ def simulate(app: App, output: TextIO) -> None:
             emit_output(output, captured.read_bytes())
     if truncated.is_file():
         raise SystemExit(
-            "O stdout do programa passou do buffer da RAM; está incompleto"
+            "O stdout do programa passou do buffer da memória de dados; "
+            "está incompleto"
         )
 
 
@@ -172,7 +173,7 @@ def _jtag_link(app: App, config: dict[str, Any]) -> JtagLink:
 
 
 def read_stdout(app: App, output: TextIO) -> None:
-    """Leia pela JTAG o `stdout` que o programa deixou na RAM da placa.
+    """Leia pela JTAG o `stdout` que o programa deixou na memória de dados.
 
     Parameters
     ----------
@@ -204,7 +205,8 @@ def read_stdout(app: App, output: TextIO) -> None:
         emit_output(output, data[:length])
     if truncated:
         raise SystemExit(
-            "O stdout do programa passou do buffer da RAM; está incompleto"
+            "O stdout do programa passou do buffer da memória de dados; "
+            "está incompleto"
         )
 
 

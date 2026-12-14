@@ -98,7 +98,7 @@ notes:
   - "A SDRAM tem dois chips de 16 bits com controle e endereco em comum e um unico DRAM_CLK; a largura efetiva e de 32 bits."
   - "O codigo do dispositivo na cadeia e compartilhado com o 10CL120 e o EP3C120; a placa e distinguida pelo inventario do host (documento 03 do plano)."
   - "A fase do DRAM_CLK (6000 ps a 100 MHz) foi medida na placa: o teste de preenchimento e de pontos esparsos das 2^25 palavras pela porta de depuracao passa com 4000, 6000, 8000 e 0 ps e falha com 2000 ps; 6000 ps fica no meio da janela que passa."
-  - "O mapa da plataforma usa os 128 MB da SDRAM: o gerador deriva a janela da tag das caches (27 bits) da regiao RAM, e a porta de depuracao alcanca as 2^25 palavras."
+  - "O mapa da plataforma usa os 128 MB da SDRAM: o gerador deriva a janela da tag das caches (27 bits) da regiao de dados, e a porta de depuracao alcanca as 2^25 palavras."
   - "O video e um ADV7123 de 10 bits por canal com so os 8 bits altos ligados; VGA_CLK, VGA_BLANK_N e VGA_SYNC_N ficam sob controle do fabric. O manual cita ate 1280x1024 com banda de 100 MHz, e a tabela de modos do manual vai ate 108 MHz."
   - "O papel serial (UART RS-232 pelo ZT3232, secao 4.12, tabela 4-18) liga UART_RXD, UART_TXD, UART_CTS e UART_RTS; console.uart segue com so RX e TX para o console em pinos."
   - "Os pinos de USB (secao 4.17, tabela 4-25) sao os da interface HPI do CY7C67200: OTG_ADDR[1:0], OTG_DATA[15:0], OTG_CS_N, OTG_RD_N, OTG_WR_N, OTG_RST_N e OTG_INT. A tabela nao lista pinos de DMA (DREQ e DACK) nem de velocidade, entao nao ha sinal desses nomes em pins.yaml; a HPI faz o acesso de DMA a memoria interna do chip pelo proprio barramento de dados."

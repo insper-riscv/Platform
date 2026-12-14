@@ -1,6 +1,6 @@
 # Perfis da calibração da Cyclone IV E (documento 02, seção 7.6, do plano Multi-FPGA), medidos com o `quartus_map` do projeto que o
 # `board generate` escreve para a de2-115 (EP4CE115). A calibração mede o dispositivo e não a placa. O topo da plataforma de calibração é fixo:
-# a FLASH emulada, o display, a JTAG UART e o controlador de FLASH e a RAM emulada em blocos (a SDRAM da placa tem 32 bits e o Memory não tem controlador dela) existem em todos os
+# a memória de instruções emulada, o display, a JTAG UART e o controlador de FLASH e a memória de dados emulada em blocos (a SDRAM da placa tem 32 bits e o Memory não tem controlador dela) existem em todos os
 # perfis e ficam absorvidos no termo do núcleo (`fixed`); só o que o `platform.yaml` e os generics variam entra no ajuste.
 family: cyclone-iv-e
 unit: le

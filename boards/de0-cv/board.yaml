@@ -51,7 +51,7 @@ console:
 pins: pins.yaml
 notes:
   - "Sem UART nem ponte USB-UART; o console e a JTAG UART (Virtual JTAG), sem pino."
-  - "Sem FLASH de usuario: o EPCS64 e so de configuracao (AS). A FLASH do SoC e emulada em M10K e carregada pela JTAG."
+  - "Sem FLASH de usuario: o EPCS64 e so de configuracao (AS). A memoria de instrucoes do SoC fica em M10K e e carregada pela JTAG."
   - "Os pinos CLOCK_50 e CLOCK2_50 a CLOCK4_50 foram conferidos no manual (tabela 3-6)."
   - "Polaridades lidas no manual: o LED acende em nivel alto, a chave em cima da alto e os botoes KEY e RESET_N dao nivel baixo ao serem apertados (secao 3.2); o segmento do display acende em nivel baixo (secao 3.3)."
   - "O manual chama o botao de reset de RESET_N (tabela 3-2, ligado ao DEV_CLRN do FPGA); o catalogo o chama FPGA_RESET_N, o nome do .qsf, no mesmo pino P22."

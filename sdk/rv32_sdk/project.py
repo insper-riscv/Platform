@@ -91,7 +91,7 @@ class App:
 
     @property
     def stdout_capacity(self) -> int:
-        """Bytes de texto que o buffer de `stdout` da RAM guarda."""
+        """Bytes de texto do buffer de `stdout` na memória de dados."""
         region = self.platform["reserved"]["stdout"]
         return evaluate(region["size"]) - 8
 
@@ -276,7 +276,7 @@ def validate(platform: dict[str, Any]) -> None:
         raise SystemExit("O SDK exige um núcleo RV32I (com ou sem extensões)")
     memory = platform.get("memory", {})
     # Cada lado é uma lista de memórias, que o Tools confere e o núcleo
-    # vê como uma só faixa (FLASH e RAM).
+    # vê como uma só faixa (instruções e dados).
     if not all(memory.get(side) for side in ("instructions", "data")):
         raise SystemExit(
             "O SDK exige memory.instructions e memory.data no platform.yaml"
