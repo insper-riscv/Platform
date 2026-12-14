@@ -96,6 +96,24 @@ def test_gpio_group_indexes_follow_the_flattened_order() -> None:
     assert drivers.group_indexes(groups) == {"LEDR": 0, "GPIO": 2}
 
 
+@pytest.mark.parametrize(
+    "requirement", ["HAS_INTERRUPTS", "PRIV_M_INTERRUPTS"]
+)
+def test_cpu_requirement_takes_either_name(
+    monkeypatch: pytest.MonkeyPatch, requirement: str
+) -> None:
+    """Confere que o driver aceita o nome novo e o anterior da chave."""
+    monkeypatch.setattr(
+        drivers, "resolve", lambda *_: ({}, {"has_interrupts": True})
+    )
+    app = as_app(SimpleNamespace(platform={}, platform_file=Path("p.yaml")))
+    flags = drivers.cpu_flags(app)
+    assert flags == {"PRIV_M_INTERRUPTS": True}
+    spec = {"requires_cpu_flags": [requirement]}
+    assert drivers.cpu_allows(spec, flags)
+    assert not drivers.cpu_allows(spec, {"PRIV_M_INTERRUPTS": False})
+
+
 def test_driver_paths_cannot_escape() -> None:
     """Confere que um caminho de driver não sai da pasta do projeto."""
     for value in ("../x.c", "/etc/passwd", ""):

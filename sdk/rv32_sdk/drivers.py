@@ -18,6 +18,7 @@ from riscv_tools.memory_map.expressions import evaluate
 from riscv_tools.memory_map.interrupts import sources_of
 from riscv_tools.memory_map.problems import platform_problems
 from riscv_tools.memory_map.profile import resolve
+from riscv_tools.names import CONSTANTS
 
 from rv32_sdk import (
     driver_examples,
@@ -320,7 +321,7 @@ def instance_irqs(platform: dict[str, Any]) -> dict[str, int]:
 
 
 def cpu_flags(app: App) -> dict[str, bool]:
-    """Obtenha as chaves HAS_* que a plataforma liga no núcleo.
+    """Obtenha as chaves que a plataforma liga no núcleo.
 
     Parameters
     ----------
@@ -330,13 +331,41 @@ def cpu_flags(app: App) -> dict[str, bool]:
     Returns
     -------
     dict of str to bool
-        Valor de cada chave, com o nome em maiúsculas.
+        Valor de cada chave, com o nome novo do `config_pkg`, como
+        `ISA_M` e `PRIV_M_INTERRUPTS`.
     """
-    return {
-        key.upper(): bool(value)
-        for key, value in resolve(app.platform, app.platform_file)[1].items()
-        if key.startswith("has_")
+    resolved = resolve(app.platform, app.platform_file)[1]
+    named = {
+        CONSTANTS.get(key.upper(), key.upper()): value
+        for key, value in resolved.items()
     }
+    return {
+        name: bool(value)
+        for name, value in named.items()
+        if name in CONSTANTS.values() or name.startswith("HAS_")
+    }
+
+
+def cpu_allows(spec: dict[str, Any], flags: dict[str, bool]) -> bool:
+    """Diga se o núcleo tem tudo o que um driver exige.
+
+    Parameters
+    ----------
+    spec : dict
+        Descritor `driver.yaml`; `requires_cpu_flags` aceita o nome novo
+        ou o anterior de cada chave.
+    flags : dict of {str: bool}
+        Chaves do núcleo, com o nome novo, como as dá `cpu_flags`.
+
+    Returns
+    -------
+    bool
+        Verdadeiro quando todas as chaves exigidas estão ligadas.
+    """
+    return all(
+        flags.get(CONSTANTS.get(flag, flag), False)
+        for flag in spec.get("requires_cpu_flags", [])
+    )
 
 
 def group_indexes(groups: list[tuple[str, int, int]]) -> dict[str, int]:
@@ -677,10 +706,7 @@ def _plan_driver(
 ) -> None:
     """Acrescente ao plano os arquivos de um driver usado."""
     name = spec["name"]
-    if any(
-        not state.flags.get(flag, False)
-        for flag in spec.get("requires_cpu_flags", [])
-    ):
+    if not cpu_allows(spec, state.flags):
         return
     instances = [
         p for p in state.peripherals if driver_metadata.matches(spec, p)
