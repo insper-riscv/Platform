@@ -5,25 +5,25 @@ dados do núcleo até uma escrita na palavra baixa de tohost (a convenção
 HTIF de rv32_test.h e de memory.tohost_addr do config.yaml), que traz o
 resultado do programa, ou até o tempo se esgotar.
 
-O topo monta a RAM de dois jeitos conforme a arquitetura (ver
+O topo monta a memória de dados de dois jeitos conforme a arquitetura (ver
 modular_sim_top), e o mesmo programa roda nos dois:
 
-- RAM do núcleo (sem cache de dados e sem chip externo): o barramento
+- Memória do núcleo (sem cache de dados e sem chip externo): o barramento
   ram_* do topo, escrito quando ram_en e ram_wren estão altos.
-- RAM via porta (chip externo ou atrás da cache de dados): o barramento
+- Memória via porta (chip externo ou atrás da cache de dados): o barramento
   externo sdram_*, cuja escrita termina quando sdram_ready e mem_advance
   estão altos na borda do clock do núcleo.
 
 Um topo com dois relógios defasados e sem gerador próprio (o do alvo
 ASIC) recebe o segundo de SIM_DELAYED_CLOCK, atrasado de
 SIM_DELAYED_CLOCK_NS, e com SIM_UART_BIT_CYCLES o testbench decodifica a
-UART pelos pinos e a compara com o stdout da RAM.
+UART pelos pinos e a compara com o stdout da memória de dados.
 
 Os dois são vigiados ao mesmo tempo, porque o núcleo só aciona o que
 corresponde à região do endereço. Para um teste do tipo "memory"
 (GOLDEN_PATH definido, ver sim_runner.run_test) um PASS em tohost também
-compara o conteúdo final da RAM, reconstruído de toda escrita vista nos
-dois barramentos, com o golden.json.
+compara o conteúdo final da memória de dados, reconstruído de toda escrita
+vista nos dois barramentos, com o golden.json.
 
 A plataforma não tem periférico ligado: os programas de UART não rodam
 nela.
@@ -48,8 +48,8 @@ TOHOST_ADDR = int(os.environ["TOHOST_ADDR"], 0)
 # simulado o que fazer.
 FROMHOST_ADDR = TOHOST_ADDR + 8
 RAM_BASE = int(os.environ.get("RAM_BASE", "0"))
-# A última página de 4 KiB da RAM guarda as palavras do hospedeiro,
-# então o fim da RAM é o fim da página de tohost.
+# A última página de 4 KiB da memória de dados guarda as palavras do
+# hospedeiro, então o fim dessa memória é o fim da página de tohost.
 RAM_END = (TOHOST_ADDR | 0xFFF) + 1
 # tohost, palavra baixa: 1 é aprovado, (código << 1) | 1 é falha com
 # esse código.
@@ -101,7 +101,7 @@ def bus_write(
     dut : Any
         O topo sob teste.
     enable : str
-        Prefixo do barramento, ``ram`` (RAM do núcleo) ou ``sdram``
+        Prefixo do barramento, ``ram`` (memória do núcleo) ou ``sdram``
         (externo).
     done : str or None
         Nome do sinal que marca o fim do acesso, ou None quando a
@@ -134,10 +134,10 @@ def bus_write(
 
 
 class RamImage:
-    """Reconstrói o conteúdo da RAM das escritas vistas nos barramentos.
+    """Reconstrói a memória de dados das escritas vistas nos barramentos.
 
-    ``ram_bytes`` leva um endereço de byte relativo à base da RAM ao seu
-    valor, atualizado em toda escrita completa, respeitando a
+    ``ram_bytes`` leva um endereço de byte relativo à base da memória de dados
+    ao seu valor, atualizado em toda escrita completa, respeitando a
     habilitação de bytes como a própria memória.
     """
 
@@ -148,7 +148,7 @@ class RamImage:
         self.host: peripheral_models.JtagHost | None = None
 
     def _record(self, address: int, wdata: int, byteena: int) -> None:
-        """Guarda os bytes que a escrita habilita, se caírem na RAM."""
+        """Guarda os bytes habilitados que caírem na memória de dados."""
         if not RAM_BASE <= address < RAM_END:
             return
         word_base = address - (address % 4)
@@ -188,12 +188,12 @@ class RamImage:
 
 
 def finish_pass(image: RamImage, core_cycles: int, retired: int) -> None:
-    """Confere a RAM contra o golden depois de um PASS em tohost.
+    """Confere a memória de dados contra o golden depois de um PASS em tohost.
 
     Parameters
     ----------
     image : RamImage
-        Conteúdo da RAM reconstruído dos barramentos.
+        Conteúdo da memória de dados reconstruído dos barramentos.
     core_cycles : int
         Ciclos do núcleo até o PASS.
     retired : int
@@ -213,13 +213,13 @@ def finish_pass(image: RamImage, core_cycles: int, retired: int) -> None:
     )
     check(
         matches,
-        f"{TEST_NAME}: tohost PASS mas a RAM não bate com "
+        f"{TEST_NAME}: tohost PASS mas a memória de dados não bate com "
         f"{GOLDEN_PATH.name}, veja a diferença acima",
     )
 
 
 def export_stdout(image: RamImage) -> None:
-    """Grava o stdout da RAM no arquivo de RV32_SIM_STDOUT_FILE.
+    """Grava o stdout da memória de dados no arquivo de RV32_SIM_STDOUT_FILE.
 
     O SDK define a variável para mostrar a saída do programa; sem ela
     nada é gravado. Se algum byte não coube no buffer, um segundo
@@ -228,7 +228,7 @@ def export_stdout(image: RamImage) -> None:
     Parameters
     ----------
     image : RamImage
-        Conteúdo da RAM reconstruído dos barramentos.
+        Conteúdo da memória de dados reconstruído dos barramentos.
     """
     target = os.environ.get("RV32_SIM_STDOUT_FILE")
     if target:

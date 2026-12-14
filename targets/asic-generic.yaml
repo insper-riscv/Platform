@@ -1,5 +1,5 @@
-# Padrões de um projeto ASIC (alvo `asic`), sem placa e sem biblioteca de processo. A BOOT_MEMORY e a FLASH são ROMs de
-# máscara e a RAM é SRAM, todas caixas-pretas; os pinos bidirecionais são células de E/S.
+# Padrões de um projeto ASIC (alvo `asic`), sem placa e sem biblioteca de processo. A BOOT_MEMORY e a memória de instruções são ROMs de
+# máscara e a memória de dados é SRAM, todas caixas-pretas; os pinos bidirecionais são células de E/S.
 target: asic
 
 core:
@@ -16,7 +16,7 @@ clocks:
   core:  {mhz: 50, phase_ps: 8250}
   fetch: {mhz: 50, phase_ps: 0}
 
-# A BOOT_MEMORY e a FLASH juntas formam uma potência de dois, o tamanho da ROM de instruções.
+# A BOOT_MEMORY e a memória de instruções juntas formam uma potência de dois, o tamanho da ROM de instruções.
 memory:
   boot: {base: 0x00000000, size: 4K}
   instructions: {type: onchip, base: 0x00001000, size: 60K}

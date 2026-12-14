@@ -1,5 +1,5 @@
 # Perfis da verificação cruzada da tabela da família cyclone-v na de10-nano (5CSEBA6), um subconjunto da lista de calibração (documento 02,
-# seção 7.6, do plano Multi-FPGA). O topo tem a RAM emulada em blocos, sem SDRAM, de modo que o deslocamento do núcleo mede esse controlador.
+# seção 7.6, do plano Multi-FPGA). O topo tem a memória de dados emulada em blocos, sem SDRAM, de modo que o deslocamento do núcleo mede esse controlador.
 # `riscv-tools calibrate verify` compara a tabela da família com estas medidas, com e sem o deslocamento do termo do núcleo.
 family: cyclone-v
 unit: alm

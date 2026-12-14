@@ -1,5 +1,5 @@
 # Perfis da calibração da Cyclone V (documento 02, seção 7.6, do plano Multi-FPGA), medidos com o `de0-cv_synth.tcl map`.
-# A calibração mede o dispositivo (5CEBA4) e não a placa. O topo da DE0-CV é fixo: a SDRAM, a FLASH, o display, a JTAG UART e o controlador
+# A calibração mede o dispositivo (5CEBA4) e não a placa. O topo da DE0-CV é fixo: a SDRAM, a memória de instruções, o display, a JTAG UART e o controlador
 # de FLASH existem em todos os perfis e ficam absorvidos no termo do núcleo (`fixed`); só o que o `platform.yaml` e os generics variam entra no ajuste.
 family: cyclone-v
 unit: alm

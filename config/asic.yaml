@@ -1,6 +1,6 @@
 # Projeto ASIC: GHDL e cocotb no topo gerado, com os modelos das macros, e o Spike. O projeto acrescenta o topo, as
 # fontes (sim.targets e sim.variant), os relógios e o stdio do console. Os dois .mif têm os nomes que as ROMs de
-# máscara da boot_memory e da flash pedem.
+# máscara da boot_memory e da memória de instruções pedem.
 toolchain:
   gcc: riscv32-unknown-elf-gcc
   objcopy: riscv32-unknown-elf-objcopy

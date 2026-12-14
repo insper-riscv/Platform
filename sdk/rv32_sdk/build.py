@@ -284,7 +284,7 @@ def section_specs(app: App, specs: str) -> str:
 
     O Tools compila todos os drivers juntos com o programa; com uma
     seção por função, o `--gc-sections` do ligador tira os que ele não
-    chama, o que importa nas placas com bancos de FLASH pequenos.
+    chama, o que importa nas placas com bancos de programa pequenos.
 
     Parameters
     ----------

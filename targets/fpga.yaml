@@ -17,7 +17,7 @@ clocks:
   fetch: {mhz: 50, phase_ps: 0}
   mem:   {mhz: 100}
 
-# A FLASH emulada fica no barramento, atrás da cache, logo depois da BOOT_MEMORY.
+# A memória de instruções emulada fica no barramento, atrás da cache, logo depois da BOOT_MEMORY.
 memory:
   boot: {base: 0x00000000, size: 4K}
   instructions: {base: 0x00001000, latency: {first: 24, next: 4}, sector_bytes: 4096}

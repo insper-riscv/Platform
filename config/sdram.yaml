@@ -1,4 +1,4 @@
-# RAM na SDRAM da placa, FLASH emulada.
+# Memória de dados na SDRAM da placa, a de instruções emulada.
 toolchain:
   gcc: riscv32-unknown-elf-gcc
   objcopy: riscv32-unknown-elf-objcopy
