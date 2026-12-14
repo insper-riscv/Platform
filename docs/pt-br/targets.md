@@ -56,6 +56,8 @@ riscv-tools --config src/asic/meu-asic/config.yaml sim
 | `compile` | Compila os programas de `tests/c` |
 | `sim` | Roda os programas no topo em VHDL, com os modelos das memórias |
 
+Um projeto ASIC só é chamado de verificado quando a netlist passa na conferência e a simulação passa.
+
 ---
 
 Copyright 2026 Insper. Licenciado sob a [Apache License, Version 2.0](../../LICENSE).

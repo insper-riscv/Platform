@@ -56,6 +56,8 @@ riscv-tools --config src/asic/my-asic/config.yaml sim
 | `compile` | Builds the programs of `tests/c` |
 | `sim` | Runs the programs on the VHDL top, with the memory models |
 
+An ASIC project is only called verified when the netlist passes the check and the simulation passes.
+
 ---
 
 Copyright 2026 Insper. Licensed under the [Apache License, Version 2.0](../../LICENSE).
