@@ -29,4 +29,4 @@ sim:
     SIM_TIMEOUT_CYCLES: "2000000"
   parameters:
     BOOT_MEMORY_FILE: "{boot_memory_hex_path}"
-    ROM_FILE: "{hex_path}"
+    INSTR_FILE: "{hex_path}"

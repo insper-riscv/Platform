@@ -4,7 +4,7 @@
  * como uma imagem está disposta na FLASH. Não faz `sp`, `gp`, `tp`, `.data` nem `.bss`, que são do
  * `crt0` do programa.
  *
- * O invólucro inclui, antes deste arquivo e nesta ordem, `memory_map.h`, `flash_banks.h` (só a
+ * O invólucro inclui, antes deste arquivo e nesta ordem, `memory_map.h`, `instr_banks.h` (só a
  * plataforma com dois bancos de FLASH) e `boot_config.h`, todos gerados por
  * `riscv-tools generate-memory-map` a partir do `platform.yaml`. Duas chaves dependem deles.
  *
@@ -12,7 +12,7 @@
  *    aplicação. Na de teste, `_reset` limpa `tohost`, `fromhost` e o cabeçalho do `stdout`, e o ponto
  *    de espera `rv32_wait_restart` fica fixo em 0x100 (ver boot_memory.ld), onde todo teste termina.
  *    Na de aplicação nada disso existe e o símbolo não é exportado.
- *  - `RV32_BANK_A_BASE` (de `flash_banks.h`) liga a escolha entre os bancos A e B da FLASH. Sem ela
+ *  - `RV32_BANK_A_BASE` (de `instr_banks.h`) liga a escolha entre os bancos A e B da memória de instruções. Sem ela
  *    a BOOT salta direto para `RV32_BOOT_ENTRY`.
  *
  * Sequência de `_reset`:
@@ -59,7 +59,7 @@
  */
 
 #ifndef RV32_BOOT_CONFIG_H
-#error "boot_core.S: inclua memory_map.h, flash_banks.h e boot_config.h antes deste arquivo"
+#error "boot_core.S: inclua memory_map.h, instr_banks.h e boot_config.h antes deste arquivo"
 #endif
 
 #define CRC_POLY 0xEDB88320

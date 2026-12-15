@@ -162,7 +162,7 @@ def configure(app: App, cfg: dict[str, Any], includes: list[Path]) -> None:
 
     sources = _editor_sources(app, cfg)
     # O clang não conhece todas as extensões do march do GCC.
-    march = "rv32im" if app.has_m else "rv32i"
+    march = "rv32im" if app.isa_m else "rv32i"
     folders = [app.hardware / cfg["paths"]["include_dir"], *includes]
     records: list[dict[str, Any]] = []
     for source in dict.fromkeys(sources):

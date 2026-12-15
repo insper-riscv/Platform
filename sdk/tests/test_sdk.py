@@ -25,7 +25,7 @@ from rv32_sdk import (
 from rv32_sdk.project import SDK, App, validate
 
 # A primeira memória dos testes termina na palavra 4.
-FIRST: dict[str, dict[str, int]] = {"memory": {"rom_first_end": 16}}
+FIRST: dict[str, dict[str, int]] = {"memory": {"instr_first_end": 16}}
 
 
 def project(tmp_path: Path) -> Path:
@@ -96,20 +96,17 @@ def test_gpio_group_indexes_follow_the_flattened_order() -> None:
     assert drivers.group_indexes(groups) == {"LEDR": 0, "GPIO": 2}
 
 
-@pytest.mark.parametrize(
-    "requirement", ["HAS_INTERRUPTS", "PRIV_M_INTERRUPTS"]
-)
-def test_cpu_requirement_takes_either_name(
-    monkeypatch: pytest.MonkeyPatch, requirement: str
+def test_cpu_requirement_uses_the_package_name(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Confere que o driver aceita o nome novo e o anterior da chave."""
+    """Confere que o driver exige a chave pelo nome do `config_pkg`."""
     monkeypatch.setattr(
-        drivers, "resolve", lambda *_: ({}, {"has_interrupts": True})
+        drivers, "resolve", lambda *_: ({}, {"priv_m_interrupts": True})
     )
     app = as_app(SimpleNamespace(platform={}, platform_file=Path("p.yaml")))
     flags = drivers.cpu_flags(app)
     assert flags == {"PRIV_M_INTERRUPTS": True}
-    spec = {"requires_cpu_flags": [requirement]}
+    spec = {"requires_cpu_flags": ["PRIV_M_INTERRUPTS"]}
     assert drivers.cpu_allows(spec, flags)
     assert not drivers.cpu_allows(spec, {"PRIV_M_INTERRUPTS": False})
 
@@ -303,7 +300,7 @@ def test_stdout_is_read_from_the_reserved_region(
 
     def load_config(_path: object) -> dict[str, Any]:
         """Devolve a configuração com a base da RAM."""
-        return {"memory": {"ram_base": 0x1000}}
+        return {"memory": {"data_base": 0x1000}}
 
     def jtag_link(_config: object) -> str:
         """Devolve um enlace falso."""

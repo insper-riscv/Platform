@@ -34,7 +34,7 @@ The boot memory, named `BOOT_MEMORY` in the files, holds the code that runs at r
 | `memory` | 4K boot at `0x00000000`, 64K of instructions at `0x00001000` and 64K of data at `0x00100000`, all `onchip` |
 | `console` | `jtag` |
 | `interrupts` | `clock_hz` and `mtime_hz` at 10 MHz and PLIC priorities with 3 bits |
-| `peripherals` | `uart`, `clint`, `plic`, `timer`, `sw`, `key` and `display`, those the top models. `clint` and `plic` enter the SoC through the generated core configuration, and the others through the `HAS_*` generics of the top |
+| `peripherals` | `uart`, `clint`, `plic`, `timer`, `sw`, `key` and `display`, those the top models. `clint` and `plic` enter the SoC through the generated core configuration, and the others through the `soc_*` generics of the top |
 
 ## 4. ASIC
 

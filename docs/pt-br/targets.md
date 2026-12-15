@@ -34,7 +34,7 @@ A memória de inicialização, chamada `BOOT_MEMORY` nos arquivos, guarda o cód
 | `memory` | Inicialização de 4K em `0x00000000`, instruções de 64K em `0x00001000` e dados de 64K em `0x00100000`, todas `onchip` |
 | `console` | `jtag` |
 | `interrupts` | `clock_hz` e `mtime_hz` a 10 MHz e prioridades do PLIC com 3 bits |
-| `peripherals` | `uart`, `clint`, `plic`, `timer`, `sw`, `key` e `display`, os que o topo modela. `clint` e `plic` entram no SoC pela configuração gerada do núcleo, e os demais pelos generics `HAS_*` do topo |
+| `peripherals` | `uart`, `clint`, `plic`, `timer`, `sw`, `key` e `display`, os que o topo modela. `clint` e `plic` entram no SoC pela configuração gerada do núcleo, e os demais pelos generics `soc_*` do topo |
 
 ## 4. ASIC
 
