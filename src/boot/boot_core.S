@@ -138,11 +138,20 @@ boot_start:
      * instrução de extensão sai num núcleo que não a tem. */
     .option push
     .option arch, +zicsr, +zifencei
+/* O Core fica ao lado do Platform no workspace gerado e dentro do Platform neste repositório. */
+#if __has_include("../../Core/src/Zicsr/boot.inc")
+#include "../../Core/src/Zicsr/boot.inc"
+#include "../../Core/src/Zicntr/boot.inc"
+#include "../../Core/src/Zihpm/boot.inc"
+#include "../../Core/src/Sscofpmf/boot.inc"
+#include "../../Core/src/Zifencei/boot.inc"
+#else
 #include "../../../Core/src/Zicsr/boot.inc"
 #include "../../../Core/src/Zicntr/boot.inc"
 #include "../../../Core/src/Zihpm/boot.inc"
 #include "../../../Core/src/Sscofpmf/boot.inc"
 #include "../../../Core/src/Zifencei/boot.inc"
+#endif
     .option pop
 
 #ifdef RV32_BOOT_DATA_SIGNATURE
