@@ -529,16 +529,13 @@ begin
 
     -- O núcleo lê o mapa do config_pkg da plataforma, e os genéricos do SoC (que o topo lê do pacote do mapa)
     -- têm de concordar com ele, senão o roteamento do SoC e a decodificação do núcleo divergem.
-    assert shift_left(resize(to_unsigned(rom_end_kib, 32), work.config_pkg.ADDR_BITS + 1), 10)
-        = work.config_pkg.INSTR_END
+    assert is_kib_address(work.config_pkg.INSTR_END, rom_end_kib)
         report "rom_end_kib difere de INSTR_END do config_pkg"
         severity failure;
-    assert shift_left(resize(to_unsigned(data_base_kib, 32), work.config_pkg.ADDR_BITS + 1), 10) =
-         work.config_pkg.DATA_BASE
+    assert is_kib_address(work.config_pkg.DATA_BASE, data_base_kib)
         report "data_base_kib difere de DATA_BASE do config_pkg"
         severity failure;
-    assert shift_left(resize(to_unsigned(ram_end_kib, 32), work.config_pkg.ADDR_BITS + 1), 10)
-        = work.config_pkg.DATA_END
+    assert is_kib_address(work.config_pkg.DATA_END, ram_end_kib)
         report "ram_end_kib difere de DATA_END do config_pkg"
         severity failure;
     assert log2_exact(boot_memory_size_bytes) = work.config_pkg.BOOT_MEMORY_BITS

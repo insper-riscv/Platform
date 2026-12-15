@@ -202,7 +202,7 @@ begin
     o_s_arready <= '1' when st = ST_IDLE and i_s_awvalid = '0' else '0';
     o_s_wready  <= '1' when st = ST_WBEAT else '0';
 
-    o_p_addr    <= addr_l(periph_addr_width + 1 downto 2);
+    o_p_addr    <= std_logic_vector(resize(unsigned(addr_l(ADDR_BITS - 1 downto 2)), periph_addr_width));
     o_p_wdata   <= wdata_l;
     o_p_byteena <= strb_l;
 

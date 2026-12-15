@@ -1,7 +1,7 @@
 repository: Platform
 provides:
   interconnect_pkg:
-    requires: [Common-Components/config]
+    requires: [Common-Components/config, Common-Components/utils]
     sources: [src/interconnect/interconnect_pkg.vhd]
   ext_interconnect:
     requires: [interconnect_pkg]

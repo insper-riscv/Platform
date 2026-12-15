@@ -147,6 +147,9 @@ package soc_pkg is
     -- limitado ao tamanho do alias para a soma com a base dele caber nos 32 bits de endereço.
     function fetch_instr_window_kib (rom_end_kib : natural) return natural;
 
+    -- O endereço de mapa address é exatamente kib KiB, comparado numa largura que não corta nenhum dos dois.
+    function is_kib_address (address : unsigned; kib : natural) return boolean;
+
     -- Uma linha da tabela de periféricos do SoC.
     type soc_periph_row_t is record
         -- O periférico existe na plataforma.
@@ -207,6 +210,17 @@ package body soc_pkg is
         return pick(rom_end_kib < INSTR_ALIAS_BASE_KIB, rom_end_kib, INSTR_ALIAS_BASE_KIB);
 
     end function fetch_instr_window_kib;
+
+    function is_kib_address (address : unsigned; kib : natural) return boolean is
+
+        -- Largura da comparação: a do endereço, mais os 31 bits de um natural e os 10 de um KiB.
+        constant WIDTH : positive := address'length + 41;
+
+    begin
+
+        return resize(address, WIDTH) = shift_left(resize(to_unsigned(kib, 31), WIDTH), 10);
+
+    end function is_kib_address;
 
     function soc_periph_table (
         single        : soc_periph_table_t;

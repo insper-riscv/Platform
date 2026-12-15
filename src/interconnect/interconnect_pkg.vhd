@@ -16,6 +16,7 @@
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
+use work.utils_pkg.all;
 use work.config_pkg.all;
 
 package interconnect_pkg is
@@ -31,14 +32,37 @@ package interconnect_pkg is
     -- generic de faixa nula como valor padrão).
     constant NO_INTEGERS : integer_vector(0 to 0) := (0 => -1);
 
-    -- Bases da tabela padrão: 0x80000000 | i << 28, as janelas de 256 MiB do mapa antigo.
+    -- Base da janela slot da tabela padrão: o bit de cima do endereço, com slot nos três seguintes (0x80000000 |
+    -- slot << 28 com 32 bits).
+    function default_base (
+        slot : natural range 0 to DEFAULT_PERIPH_COUNT - 1
+    ) return addr_st;
+
+    -- Índice, na tabela bases, da janela do slot padrão: a de base default_base(slot), que é para onde o Tools leva a
+    -- janela em outra largura; sem ela, com 32 bits ou mais, a de base 0x80000000 | slot << 28; sem nenhuma, zero.
+    function default_window_index (
+        bases : addr_array_t;
+        slot  : natural range 0 to DEFAULT_PERIPH_COUNT - 1
+    ) return natural;
+
+    -- Bases da tabela padrão: default_base de cada slot.
     function default_bases return addr_array_t;
 
-    -- Máscaras da tabela padrão: as quatro posições de cima do endereço de 32 bits.
+    -- Máscaras da tabela padrão: as quatro posições de cima do endereço, janelas de 2**(ADDR_BITS - 4) bytes.
     function default_masks return addr_array_t;
 
-    -- Tamanhos da tabela padrão: 64 KiB de registradores em cada janela.
+    -- Tamanhos da tabela padrão: 64 KiB de registradores em cada janela, ou a janela inteira quando ela é menor.
     function default_sizes return addr_array_t;
+
+    -- Primeiro endereço padrão da memória de dados no barramento: 0x40000000, ou um quarto do espaço físico quando ele
+    -- não chega lá.
+    function default_mem_base return addr_st;
+
+    -- Último endereço padrão dela: um dezesseis avos do valor de default_mem_base acima dele (0x43FFFFFF).
+    function default_mem_last return addr_st;
+
+    -- Bits 31:26 de default_mem_base, a marca que a cache de dados põe nos endereços da memória de dados.
+    function default_mem_tag return std_logic_vector;
 
     -- O endereço a acerta a janela de base b e máscara m.
     function window_hit (
@@ -59,7 +83,7 @@ package interconnect_pkg is
         s : addr_st
     ) return boolean;
 
-    -- Endereço de ADDR_BITS bits de um valor sem sinal (corta os bits de cima).
+    -- Endereço de ADDR_BITS bits de um valor sem sinal; falha quando o valor não cabe neles.
     function addr_from (
         u : unsigned
     ) return addr_st;
@@ -109,6 +133,51 @@ end package interconnect_pkg;
 
 package body interconnect_pkg is
 
+    function default_base (
+        slot : natural range 0 to DEFAULT_PERIPH_COUNT - 1
+    ) return addr_st is
+
+        -- Base devolvida.
+        variable base : addr_st := (others => '0');
+
+    begin
+
+        base(ADDR_BITS - 1)                      := '1';
+        base(ADDR_BITS - 2 downto ADDR_BITS - 4) := std_logic_vector(to_unsigned(slot, 3));
+
+        return base;
+
+    end function default_base;
+
+    function default_window_index (
+        bases : addr_array_t;
+        slot  : natural range 0 to DEFAULT_PERIPH_COUNT - 1
+    ) return natural is
+
+        -- A base do slot num endereço de 32 bits.
+        variable wide : unsigned(31 downto 0) := (others => '0');
+
+    begin
+
+        for i in bases'range loop
+
+            if bases(i) = default_base(slot) then
+                return i - bases'low;
+            end if;
+
+        end loop;
+
+        if ADDR_BITS < 32 then
+            return 0;
+        end if;
+
+        wide(31)           := '1';
+        wide(30 downto 28) := to_unsigned(slot, 3);
+
+        return index_of(bases, addr_from(wide));
+
+    end function default_window_index;
+
     function default_bases return addr_array_t is
 
         -- Tabela devolvida.
@@ -118,9 +187,7 @@ package body interconnect_pkg is
 
         for i in table'range loop
 
-            table(i)                                      := (others => '0');
-            table(i)(ADDR_BITS - 1)                       := '1';
-            table(i)(ADDR_BITS - 2 downto ADDR_BITS - 4)  := std_logic_vector(to_unsigned(i, 3));
+            table(i) := default_base(i);
 
         end loop;
 
@@ -150,19 +217,74 @@ package body interconnect_pkg is
 
         -- Tabela devolvida.
         variable table : addr_array_t(0 to DEFAULT_PERIPH_COUNT - 1);
+        -- Bit do tamanho: 16, limitado ao da janela.
+        variable bit_i : natural := 16;
 
     begin
 
+        if ADDR_BITS - 4 < bit_i then
+            bit_i := ADDR_BITS - 4;
+        end if;
+
         for i in table'range loop
 
-            table(i)     := (others => '0');
-            table(i)(16) := '1';
+            table(i)        := (others => '0');
+            table(i)(bit_i) := '1';
 
         end loop;
 
         return table;
 
     end function default_sizes;
+
+    function default_mem_base return addr_st is
+
+        -- Base devolvida.
+        variable base : addr_st := (others => '0');
+        -- Bit da base: 30, ou o segundo de cima num endereço menor.
+        variable bit_i : natural := 30;
+
+    begin
+
+        if ADDR_BITS - 2 < bit_i then
+            bit_i := ADDR_BITS - 2;
+        end if;
+
+        base(bit_i) := '1';
+
+        return base;
+
+    end function default_mem_base;
+
+    function default_mem_last return addr_st is
+
+        -- Último endereço devolvido.
+        variable last : addr_st := default_mem_base;
+        -- Bits dentro da região: 26, quatro a menos que o bit da base.
+        variable bits : natural := 26;
+
+    begin
+
+        if ADDR_BITS - 6 < bits then
+            bits := ADDR_BITS - 6;
+        end if;
+
+        last(bits - 1 downto 0) := (others => '1');
+
+        return last;
+
+    end function default_mem_last;
+
+    function default_mem_tag return std_logic_vector is
+
+        -- A base em 32 bits, que a alcançam: ela nunca passa do bit 30.
+        constant BASE : unsigned(31 downto 0) := resize(unsigned(default_mem_base), 32);
+
+    begin
+
+        return std_logic_vector(BASE(31 downto 26));
+
+    end function default_mem_tag;
 
     function window_hit (
         a : addr_st;
@@ -214,7 +336,7 @@ package body interconnect_pkg is
     ) return addr_st is
     begin
 
-        return std_logic_vector(resize(u, ADDR_BITS));
+        return std_logic_vector(resize_exact(u, ADDR_BITS));
 
     end function addr_from;
 

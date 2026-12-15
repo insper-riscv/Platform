@@ -29,9 +29,9 @@ use work.interconnect_pkg.all;
 entity axi_router is
     generic (
         -- Primeiro endereço do escravo 0 (a SDRAM).
-        mem_base     : addr_st       := std_logic_vector(resize(unsigned'(x"40000000"), ADDR_BITS));
+        mem_base     : addr_st       := default_mem_base;
         -- Último endereço do escravo 0, inclusive.
-        mem_last     : addr_st       := std_logic_vector(resize(unsigned'(x"43FFFFFF"), ADDR_BITS));
+        mem_last     : addr_st       := default_mem_last;
         -- Número de janelas de periféricos do escravo 1.
         periph_count : positive     := DEFAULT_PERIPH_COUNT;
         -- Base de cada janela de periféricos.

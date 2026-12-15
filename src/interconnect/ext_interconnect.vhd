@@ -55,9 +55,9 @@ entity ext_interconnect is
         -- A memória de dados é alcançada pelo barramento (DATA_ON_BUS).
         data_on_bus       : boolean                    := true;
         -- Primeiro endereço da memória de dados.
-        data_base         : addr_st                     := std_logic_vector(resize(unsigned'(x"40000000"), ADDR_BITS));
+        data_base         : addr_st                     := default_mem_base;
         -- Último endereço da memória de dados, inclusive.
-        data_last         : addr_st                     := std_logic_vector(resize(unsigned'(x"43FFFFFF"), ADDR_BITS));
+        data_last         : addr_st                     := default_mem_last;
         -- Verdadeiro: a classificação do endereço como memória do barramento vem do pino i_is_mem, decidida pelo núcleo
         -- em EX e registrada, e não da comparação do endereço com as duas memórias; vale o mesmo mapa.
         mem_flag          : boolean                    := false
@@ -308,7 +308,7 @@ begin
                         -- o pedido é registrado inteiro a cada ciclo livre; só o estado depende dele
                         hit_q     <= hit;
                         in_reg_q  <= in_reg;
-                        p_addr_q  <= i_addr(periph_addr_width + 1 downto 2);
+                        p_addr_q  <= std_logic_vector(resize(unsigned(i_addr(ADDR_BITS - 1 downto 2)), periph_addr_width));
                         p_wdata_q <= i_wdata;
                         p_be_q    <= i_byteena;
                         p_re_q    <= i_rden;

@@ -217,6 +217,12 @@ def app(work: Path, project: str, language: str, *commands: str) -> None:
         )
 
 
+def check_extensions() -> None:
+    """Confira o que o repositório tira da tabela de extensões."""
+    print("==> extensões", flush=True)
+    run(["riscv-tools", "--root", ".", "extensions"], cwd=ROOT)
+
+
 def check_boards(work: Path) -> None:
     """Confira o projeto de cada placa de `boards/`.
 
@@ -347,6 +353,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)
         try:
+            check_extensions()
             check_boards(work)
             check_simulation(work)
             check_asic(work)
