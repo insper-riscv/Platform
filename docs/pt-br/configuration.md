@@ -8,8 +8,8 @@ Cada arquivo de `config/` é a base do `config.yaml` de um projeto, que acrescen
 
 | Arquivo | Para que serve |
 | :--- | :--- |
-| `internal.yaml` | Memórias de instruções e de dados emuladas em blocos do FPGA, com `quartus.ram_backend` igual a `ismce` |
-| `sdram.yaml` | Memória de dados na SDRAM da placa e de instruções emulada, com `quartus.ram_backend` igual a `sdram_debug` |
+| `internal.yaml` | Memórias de instruções e de dados emuladas em blocos do FPGA, com `quartus.data_backend` igual a `ismce` |
+| `sdram.yaml` | Memória de dados na SDRAM da placa e de instruções emulada, com `quartus.data_backend` igual a `sdram_debug` |
 | `simulation.yaml` | GHDL e cocotb no `modular_sim_top`, e o Spike |
 | `asic.yaml` | GHDL e cocotb no topo gerado, com os modelos das macros, e o Spike |
 
@@ -23,7 +23,7 @@ Cada arquivo se divide nas seções abaixo.
 | `isa` | `base`, `default_ext` e `canonical_order` |
 | `paths` | `build_dir`, `c_dir`, `asm_dir` e `sources` |
 | `emulator` | `sources` e `gcc_flags` do Spike |
-| `quartus` | `rom_mif_target`, `boot_memory_mif_target`, `rom_write_method`, `rom_mem_instances`, `program_wait_seconds`, `poll_interval_seconds`, `default_timeout_s`, `ram_backend`, com os dados em blocos do FPGA, `ram_mem_instance` e, com a SDRAM, `sdram_debug_instance` e `sdram_debug_protocol` |
+| `quartus` | `instr_mif_target`, `boot_memory_mif_target`, `instr_write_method`, `instr_mem_instances`, `program_wait_seconds`, `poll_interval_seconds`, `default_timeout_s`, `data_backend`, com os dados em blocos do FPGA, `data_mem_instance` e, com a SDRAM, `sdram_debug_instance` e `sdram_debug_protocol` |
 | `sim` | `toplevel`, `test_module`, `python_path`, `ghdl_std`, `image`, `run_files`, `env` e `parameters` |
 
 ---
