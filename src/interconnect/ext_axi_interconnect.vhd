@@ -41,14 +41,14 @@ use work.interconnect_pkg.all;
 
 entity ext_axi_interconnect is
     generic (
-        -- Bits 31:26 dos endereços da SDRAM (0x40000000), para a cache de dados.
-        base              : std_logic_vector(5 downto 0) := "010000";
+        -- Bits 31:26 dos endereços da SDRAM (os de default_mem_base), para a cache de dados.
+        base              : std_logic_vector(5 downto 0) := default_mem_tag;
         -- Verdadeiro: a cache escreve também na memória a cada store (veja a dcache).
         write_through     : boolean                      := false;
         -- Primeiro endereço da SDRAM, o escravo 0 do roteador.
-        mem_base          : addr_st                      := std_logic_vector(resize(unsigned'(x"40000000"), ADDR_BITS));
+        mem_base          : addr_st                      := default_mem_base;
         -- Último endereço da SDRAM, inclusive.
-        mem_last          : addr_st                      := std_logic_vector(resize(unsigned'(x"43FFFFFF"), ADDR_BITS));
+        mem_last          : addr_st                      := default_mem_last;
         -- Número de janelas de periféricos da tabela (PERIPH_COUNT do pacote de mapa da plataforma).
         periph_count      : positive                     := DEFAULT_PERIPH_COUNT;
         -- Base de cada janela (PERIPH_BASES).

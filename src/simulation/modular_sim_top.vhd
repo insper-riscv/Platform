@@ -104,9 +104,9 @@ entity modular_sim_top is
         -- Ciclos de clock do núcleo por incremento do mtime do CLINT.
         clint_tick_cycles        : positive                 := 1;
         -- Índice do CLINT na tabela de periféricos: o da janela de base 0xE0000000.
-        clint_index              : natural                  := index_of(addr_array_t(PERIPH_BASES), addr_from(x"E0000000"));
+        clint_index              : natural                  := default_window_index(addr_array_t(PERIPH_BASES), 6);
         -- Índice do PLIC na tabela de periféricos: o da janela de base 0xF0000000.
-        plic_index               : natural                  := index_of(addr_array_t(PERIPH_BASES), addr_from(x"F0000000"));
+        plic_index               : natural                  := default_window_index(addr_array_t(PERIPH_BASES), 7);
         -- Fonte do PLIC da UART via pinos; zero a deixa sem linha.
         uart_pins_irq_id         : natural                  := LINE_UART;
         -- Fonte do PLIC da UART via JTAG; zero a deixa sem linha.
@@ -128,7 +128,7 @@ entity modular_sim_top is
         -- Chaves SW da placa, num bloco GPIO (plataformas da FPGA).
         soc_switches             : boolean                  := false;
         -- Índice das chaves na tabela de periféricos: o da janela de base 0x90000000.
-        switches_index           : natural                  := index_of(addr_array_t(PERIPH_BASES), addr_from(x"90000000"));
+        switches_index           : natural                  := default_window_index(addr_array_t(PERIPH_BASES), 1);
         -- Número de chaves; zero omite o papel.
         switches_width           : natural range 0 to 32    := 10;
         -- Chaves ativas em nível baixo no pino.
@@ -136,7 +136,7 @@ entity modular_sim_top is
         -- Botões KEY da placa, num bloco GPIO (plataformas da FPGA).
         soc_keys                 : boolean                  := false;
         -- Índice dos botões na tabela de periféricos: o da janela de base 0xA0000000.
-        keys_index               : natural                  := index_of(addr_array_t(PERIPH_BASES), addr_from(x"A0000000"));
+        keys_index               : natural                  := default_window_index(addr_array_t(PERIPH_BASES), 2);
         -- Número de botões; zero omite o papel.
         keys_width               : natural range 0 to 32    := 4;
         -- Botões ativos em nível baixo no pino.
@@ -144,7 +144,7 @@ entity modular_sim_top is
         -- Displays de 7 segmentos (plataformas da FPGA).
         soc_display              : boolean                  := false;
         -- Índice do display na tabela de periféricos: o da janela de base 0xD0000000.
-        display_index            : natural                  := index_of(addr_array_t(PERIPH_BASES), addr_from(x"D0000000"));
+        display_index            : natural                  := default_window_index(addr_array_t(PERIPH_BASES), 5);
         -- Número de dígitos do display; zero omite o papel.
         display_digits           : natural range 0 to 8     := 6;
         -- Segmentos acesos em nível baixo no pino.
@@ -152,11 +152,11 @@ entity modular_sim_top is
         -- UART cuja outra ponta é o hospedeiro no JTAG.
         soc_uart_jtag            : boolean                  := false;
         -- Índice da UART via JTAG na tabela de periféricos: o da janela de base 0xC0000000.
-        uart_jtag_index          : natural                  := index_of(addr_array_t(PERIPH_BASES), addr_from(x"C0000000"));
+        uart_jtag_index          : natural                  := default_window_index(addr_array_t(PERIPH_BASES), 4);
         -- UART cuja outra ponta são dois pinos (TX e RX) da placa.
         soc_uart_pins            : boolean                  := false;
         -- Índice da UART via pinos na tabela de periféricos: o da janela de base 0xB0000000.
-        uart_pins_index          : natural                  := index_of(addr_array_t(PERIPH_BASES), addr_from(x"B0000000"));
+        uart_pins_index          : natural                  := default_window_index(addr_array_t(PERIPH_BASES), 3);
         -- Polaridade do pino de transmissão do console em pinos.
         uart_tx_invert           : boolean                  := false;
         -- Polaridade do pino de recepção do console em pinos.

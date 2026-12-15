@@ -37,6 +37,7 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -w /w \
 
 | Check | What passes |
 | :--- | :--- |
+| Extensions | `riscv-tools --root . extensions`, which checks what comes from the extension table |
 | Boards | `new-project` on every folder of `boards/` |
 | Simulation | `new-project`, a C program on `sim` and on `spike-run` |
 | ASIC | `new-project`, the program on `sim` and `asic check` |

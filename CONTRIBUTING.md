@@ -37,6 +37,7 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -w /w \
 
 | Conferência | O que passa |
 | :--- | :--- |
+| Extensões | `riscv-tools --root . extensions`, que confere o que sai da tabela de extensões |
 | Placas | `new-project` em cada pasta de `boards/` |
 | Simulação | `new-project`, um programa em C no `sim` e no `spike-run` |
 | ASIC | `new-project`, o programa no `sim` e `asic check` |
