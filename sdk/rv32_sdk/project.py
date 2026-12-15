@@ -72,14 +72,14 @@ class App:
         return march_of(self.platform["core"])
 
     @property
-    def has_m(self) -> bool:
+    def isa_m(self) -> bool:
         """Se o núcleo multiplica e divide em hardware."""
         return self.march.split("_", maxsplit=1)[0].endswith("m")
 
     @property
     def rust_target(self) -> str:
         """O alvo do `rustc` para o núcleo."""
-        name = "riscv32im" if self.has_m else "riscv32i"
+        name = "riscv32im" if self.isa_m else "riscv32i"
         return name + "-unknown-none-elf"
 
     @property

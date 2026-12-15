@@ -193,7 +193,7 @@ def read_stdout(app: App, output: TextIO) -> None:
     config = load_config(path)
     link = _jtag_link(app, config)
     region = app.platform["reserved"]["stdout"]
-    offset = (evaluate(region["base"]) - config["memory"]["ram_base"]) // 4
+    offset = (evaluate(region["base"]) - config["memory"]["data_base"]) // 4
     target = ram_target.target_from_config(config, link)
     length, truncated = ram_target.read_words(link, target, offset, 2)
     length = min(length, app.stdout_capacity)

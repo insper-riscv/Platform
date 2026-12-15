@@ -18,7 +18,6 @@ from riscv_tools.memory_map.expressions import evaluate
 from riscv_tools.memory_map.interrupts import sources_of
 from riscv_tools.memory_map.problems import platform_problems
 from riscv_tools.memory_map.profile import resolve
-from riscv_tools.names import CONSTANTS
 
 from rv32_sdk import (
     driver_examples,
@@ -331,18 +330,15 @@ def cpu_flags(app: App) -> dict[str, bool]:
     Returns
     -------
     dict of str to bool
-        Valor de cada chave, com o nome novo do `config_pkg`, como
-        `ISA_M` e `PRIV_M_INTERRUPTS`.
+        Valor de cada chave, com o nome do `config_pkg`, como `ISA_M` e
+        `PRIV_M_INTERRUPTS`.
     """
     resolved = resolve(app.platform, app.platform_file)[1]
-    named = {
-        CONSTANTS.get(key.upper(), key.upper()): value
-        for key, value in resolved.items()
-    }
     return {
-        name: bool(value)
-        for name, value in named.items()
-        if name in CONSTANTS.values() or name.startswith("HAS_")
+        key.upper(): bool(value)
+        for key, value in resolved.items()
+        if key.upper().startswith(("ISA_", "PRIV_", "MEM_", "CAP_"))
+        or key.upper() in ("RV64", "RVE")
     }
 
 
@@ -352,10 +348,10 @@ def cpu_allows(spec: dict[str, Any], flags: dict[str, bool]) -> bool:
     Parameters
     ----------
     spec : dict
-        Descritor `driver.yaml`; `requires_cpu_flags` aceita o nome novo
-        ou o anterior de cada chave.
+        Descritor `driver.yaml`; `requires_cpu_flags` usa os nomes do
+        `config_pkg`.
     flags : dict of {str: bool}
-        Chaves do núcleo, com o nome novo, como as dá `cpu_flags`.
+        Chaves do núcleo, como as dá `cpu_flags`.
 
     Returns
     -------
@@ -363,7 +359,7 @@ def cpu_allows(spec: dict[str, Any], flags: dict[str, bool]) -> bool:
         Verdadeiro quando todas as chaves exigidas estão ligadas.
     """
     return all(
-        flags.get(CONSTANTS.get(flag, flag), False)
+        flags.get(flag, False)
         for flag in spec.get("requires_cpu_flags", [])
     )
 

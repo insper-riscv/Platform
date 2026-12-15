@@ -52,7 +52,7 @@ All of them read `rv32-project --project <folder> <command>`.
 | `fpga --mode full` | Synthesises, programs the board and runs | Board |
 | `fpga --mode fast` | Loads only the program into the programmed board | Board |
 | `fpga --mode reprogram` | Programs the existing `.sof` and runs | Board |
-| `stdout` | Reads the `stdout` of the board RAM over JTAG | Board |
+| `stdout` | Reads the `stdout` of the board data memory over JTAG | Board |
 
 The standard output is only the program's. The rest goes to `logs/rv32/`, or to the screen with `--debug`. The `fast` mode does not check which bitstream is on the board. If the hardware changed or something else programmed the board, use `full`.
 

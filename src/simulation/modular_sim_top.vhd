@@ -67,7 +67,7 @@ entity modular_sim_top is
         boot_memory_size_bytes   : positive                 := BOOT_MEMORY_SIZE_BYTES;
         -- Tamanho do armazenamento das instruções em bytes, uma potência de dois.
         instr_size_bytes           : positive                 := INSTR_STORAGE_BYTES;
-        -- Endereço, em KiB, que a primeira palavra do armazenamento das instruções tem (memory.rom_origin do projeto):
+        -- Endereço, em KiB, que a primeira palavra do armazenamento das instruções tem (memory.instr_origin do projeto):
         -- a imagem e o armazenamento contam dele, e o tamanho do armazenamento não depende do endereço dela.
         instr_storage_origin_kib : natural                  := 0;
         -- Tamanho da memória de dados em bytes, uma potência de dois.
@@ -471,7 +471,7 @@ begin
 
     inst_boot_memory : entity work.rom_simulation
         generic map (
-            rom_file => boot_memory_file, size_bytes => boot_memory_size_bytes
+            instr_file => boot_memory_file, size_bytes => boot_memory_size_bytes
         )
         port map (
             i_addr => if_addr,
@@ -487,7 +487,7 @@ begin
 
         inst_flash : entity work.rom_simulation
             generic map (
-                rom_file => instr_file, size_bytes => instr_size_bytes
+                instr_file => instr_file, size_bytes => instr_size_bytes
             )
             port map (
                 i_addr  => flash_if_offset,
@@ -509,7 +509,7 @@ begin
 
         inst_ram : entity work.ram_simulation
             generic map (
-                size_bytes => data_size_bytes, ram_file => data_file
+                size_bytes => data_size_bytes, data_file => data_file
             )
             port map (
                 i_addr     => ram_addr(ADDR_BITS - 1 downto 2),
@@ -552,7 +552,7 @@ begin
 
         inst_flash_storage : entity work.rom_simulation
             generic map (
-                rom_file => instr_file, size_bytes => instr_size_bytes
+                instr_file => instr_file, size_bytes => instr_size_bytes
             )
             port map (
                 i_addr => flash_mem_addr(ADDR_BITS - 1 downto 2),

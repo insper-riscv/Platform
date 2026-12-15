@@ -24,7 +24,7 @@ $SDK/rv32-project --project apps/meu-programa simulate
 
 As medidas são o campo `text` do `riscv32-unknown-elf-size` sobre programas pequenos, compilados na imagem `dev_tools` com o `g++` 16.1, `-std=c++23 -Os -fno-exceptions -fno-rtti`, `-march=rv32i -mabi=ilp32` e `--specs=picolibc.specs --oslib=semihost`.
 
-Para alocação dinâmica, crie o projeto com memória maior, como `--rom 256K --ram 128K`. Numa placa, o programa precisa caber na primeira memória de instruções do projeto.
+Para alocação dinâmica, crie o projeto com memória maior, como `--instr 256K --data 128K`. Numa placa, o programa precisa caber na primeira memória de instruções do projeto.
 
 ## 3. Drivers e outras fontes
 

@@ -52,7 +52,7 @@ Todos têm a forma `rv32-project --project <pasta> <comando>`.
 | `fpga --mode full` | Sintetiza, grava a placa e roda | Placa |
 | `fpga --mode fast` | Carrega só o programa na placa já gravada | Placa |
 | `fpga --mode reprogram` | Grava o `.sof` já sintetizado e roda | Placa |
-| `stdout` | Lê pela JTAG o `stdout` da RAM da placa | Placa |
+| `stdout` | Lê pela JTAG o `stdout` da memória de dados da placa | Placa |
 
 A saída padrão é só a do programa. O resto fica em `logs/rv32/`, ou na tela com `--debug`. O modo `fast` não confere qual bitstream está na placa. Se o hardware mudou ou outro programa gravou a placa, use `full`.
 

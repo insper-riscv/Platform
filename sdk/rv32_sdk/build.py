@@ -606,7 +606,7 @@ def check_first_memory(app: App, config: dict[str, Any]) -> None:
     app : App
         O programa, já compilado em `.mif`.
     config : dict of {str: Any}
-        O config usado. `memory.rom_first_end`, o primeiro byte depois
+        O config usado. `memory.instr_first_end`, o primeiro byte depois
         da primeira memória, só existe com mais de uma.
 
     Raises
@@ -614,7 +614,7 @@ def check_first_memory(app: App, config: dict[str, Any]) -> None:
     SystemExit
         Se alguma palavra do programa fica depois da primeira memória.
     """
-    end = config.get("memory", {}).get("rom_first_end")
+    end = config.get("memory", {}).get("instr_first_end")
     if app.target != "fpga" or end is None:
         return
     words = parse_mif_words(app.work / "build/real" / f"{app.name}.mif")
