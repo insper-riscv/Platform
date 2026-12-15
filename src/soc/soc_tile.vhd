@@ -26,11 +26,11 @@ entity soc_tile is
         -- A memória de dados é alcançada pelo barramento.
         data_port               : boolean;
         -- Há algum periférico na janela de periféricos.
-        has_peripherals         : boolean;
+        soc_peripherals         : boolean;
         -- Tamanho da BOOT_MEMORY em KiB, onde a memória de instruções começa.
         boot_kib                : natural;
         -- Fim exclusivo, em KiB, da memória de instruções.
-        rom_end_kib             : natural;
+        instr_end_kib             : natural;
         -- Número de janelas da tabela de periféricos.
         periph_count            : natural;
         -- Base de cada janela de periférico.
@@ -330,7 +330,7 @@ begin
     -- sem ela, direto ao lado da memória. Existe quando há dados via porta ou interrupções (o CLINT
     -- e o controlador externo ficam na janela); sem dados via porta, o lado da memória responde zero.
 
-    gen_data_port : if instr_port or data_port or has_peripherals generate
+    gen_data_port : if instr_port or data_port or soc_peripherals generate
     begin
 
         inst_interconnect : entity work.ext_interconnect
@@ -387,7 +387,7 @@ begin
 
     -- Sem interconexão, nenhum endereço fora das memórias diretas do núcleo tem escravo: o acesso termina em erro.
 
-    gen_no_interconnect : if not (instr_port or data_port or has_peripherals) generate
+    gen_no_interconnect : if not (instr_port or data_port or soc_peripherals) generate
     begin
         ext_error <= sdram_rden or sdram_wren;
     end generate gen_no_interconnect;
@@ -409,7 +409,7 @@ begin
                 scratch_base_kib => dcache_scratch_base_kib,
                 hit_latency      => dcache_hit_latency,
                 instr_base_kib   => boot_kib,
-                instr_end_kib    => rom_end_kib
+                instr_end_kib    => instr_end_kib
             )
             port map (
                 i_clk          => i_clk_core,
@@ -473,7 +473,7 @@ begin
                 size_bits      => icache_size_bits,
                 window_bits    => cache_window_bits,
                 instr_base_kib => boot_kib,
-                instr_end_kib  => rom_end_kib,
+                instr_end_kib  => instr_end_kib,
                 sel_from_kib   => ic_select_from(fast_icache_select, boot_kib),
                 check_addr     => not fast_icache_select
             )

@@ -22,8 +22,8 @@
 --   ram_via_port = data_external ou mem_l1d
 --
 -- O mapa vem dos genéricos, cujo valor padrão é o do pacote modular_map_pkg, gerado do platform.yaml da
--- plataforma: a BOOT_MEMORY em [0, tamanho), as instruções logo depois dela até rom_end_kib e os dados em
--- [data_base_kib, ram_end_kib); os periféricos ficam nas janelas da tabela do mesmo pacote (PERIPH_COUNT,
+-- plataforma: a BOOT_MEMORY em [0, tamanho), as instruções logo depois dela até instr_end_kib e os dados em
+-- [data_base_kib, data_end_kib); os periféricos ficam nas janelas da tabela do mesmo pacote (PERIPH_COUNT,
 -- PERIPH_BASES, PERIPH_MASKS e PERIPH_SIZES). O que o projeto escolhe fica no platform.yaml da plataforma.
 --
 -- Todos os tamanhos são genéricos em potência de dois (bytes para as memórias, bits para as
@@ -66,18 +66,18 @@ entity modular_sim_top is
         -- Tamanho da BOOT_MEMORY em bytes, uma potência de dois de pelo menos 1 KiB.
         boot_memory_size_bytes   : positive                 := BOOT_MEMORY_SIZE_BYTES;
         -- Tamanho do armazenamento das instruções em bytes, uma potência de dois.
-        rom_size_bytes           : positive                 := INSTR_STORAGE_BYTES;
+        instr_size_bytes           : positive                 := INSTR_STORAGE_BYTES;
         -- Endereço, em KiB, que a primeira palavra do armazenamento das instruções tem (memory.rom_origin do projeto):
         -- a imagem e o armazenamento contam dele, e o tamanho do armazenamento não depende do endereço dela.
         instr_storage_origin_kib : natural                  := 0;
         -- Tamanho da memória de dados em bytes, uma potência de dois.
-        ram_size_bytes           : positive                 := DATA_STORAGE_BYTES;
+        data_size_bytes           : positive                 := DATA_STORAGE_BYTES;
         -- Fim exclusivo, em KiB, da memória de instruções, que começa logo depois da BOOT_MEMORY.
-        rom_end_kib              : natural                  := INSTR_END_KIB;
+        instr_end_kib              : natural                  := INSTR_END_KIB;
         -- Base, em KiB, da memória de dados.
         data_base_kib            : natural                  := DATA_BASE_KIB;
         -- Fim exclusivo, em KiB, da memória de dados.
-        ram_end_kib              : natural                  := DATA_END_KIB;
+        data_end_kib              : natural                  := DATA_END_KIB;
         -- Existe cache de instruções; sem ela, a memória de instruções via porta é lida pela ponte de busca. Por
         -- padrão, a cache existe quando as instruções são externas ou o pacote a liga.
         mem_l1i                  : boolean                  := instr_external or work.config_pkg.MEM_L1I;
@@ -354,9 +354,9 @@ begin
     inst_soc : entity work.soc
         generic map (
             boot_memory_size_bytes => boot_memory_size_bytes,
-            rom_end_kib            => rom_end_kib,
+            instr_end_kib            => instr_end_kib,
             data_base_kib          => data_base_kib,
-            ram_end_kib            => ram_end_kib,
+            data_end_kib            => data_end_kib,
             instr_external         => instr_external,
             data_external          => data_external,
             periph_count           => PERIPH_COUNT,
@@ -487,7 +487,7 @@ begin
 
         inst_flash : entity work.rom_simulation
             generic map (
-                rom_file => instr_file, size_bytes => rom_size_bytes
+                rom_file => instr_file, size_bytes => instr_size_bytes
             )
             port map (
                 i_addr  => flash_if_offset,
@@ -509,7 +509,7 @@ begin
 
         inst_ram : entity work.ram_simulation
             generic map (
-                size_bytes => ram_size_bytes, ram_file => data_file
+                size_bytes => data_size_bytes, ram_file => data_file
             )
             port map (
                 i_addr     => ram_addr(ADDR_BITS - 1 downto 2),
@@ -533,7 +533,7 @@ begin
             generic map (
                 first_latency => flash_first_latency,
                 next_latency  => flash_next_latency,
-                size_bytes    => rom_size_bytes
+                size_bytes    => instr_size_bytes
             )
             port map (
                 i_clk      => pll_clk_idexmem,
@@ -552,7 +552,7 @@ begin
 
         inst_flash_storage : entity work.rom_simulation
             generic map (
-                rom_file => instr_file, size_bytes => rom_size_bytes
+                rom_file => instr_file, size_bytes => instr_size_bytes
             )
             port map (
                 i_addr => flash_mem_addr(ADDR_BITS - 1 downto 2),
@@ -572,7 +572,7 @@ begin
             generic map (
                 init_file  => data_file,
                 latency    => ext_ram_latency,
-                size_bytes => ram_size_bytes,
+                size_bytes => data_size_bytes,
                 base_kib   => data_base_kib mod 65536
             )
             port map (

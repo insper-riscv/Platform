@@ -31,7 +31,7 @@ entity soc_memory is
         -- Tamanho da BOOT_MEMORY em KiB, onde a memória de instruções começa.
         boot_kib          : natural;
         -- Fim exclusivo, em KiB, da memória de instruções.
-        rom_end_kib       : natural;
+        instr_end_kib       : natural;
         -- Largura da janela de endereços das caches, em bits.
         cache_window_bits : natural range 26 to 29
     );
@@ -57,13 +57,13 @@ entity soc_memory is
         -- Chip de FLASH: resposta.
         i_flash_rsp : in    soc_mem_rsp_t;
         -- Chip de RAM, porta de dados: pedido.
-        o_ramd_req  : out   soc_mem_req_t;
+        o_dmemd_req  : out   soc_mem_req_t;
         -- Chip de RAM, porta de dados: resposta.
-        i_ramd_rsp  : in    soc_mem_rsp_t;
+        i_dmemd_rsp  : in    soc_mem_rsp_t;
         -- Chip de RAM, porta de instruções: pedido.
-        o_rami_req  : out   soc_mem_req_t;
+        o_dmemi_req  : out   soc_mem_req_t;
         -- Chip de RAM, porta de instruções: resposta.
-        i_rami_rsp  : in    soc_mem_rsp_t
+        i_dmemi_rsp  : in    soc_mem_rsp_t
     );
 end entity soc_memory;
 
@@ -76,11 +76,11 @@ architecture behaviour of soc_memory is
     -- troca pelos do alias das instruções, e sem ela chegam os do mapa.
     constant D_INSTR_BASE_KIB   : natural := pick(MEM_L1D, INSTR_ALIAS_BASE_KIB, boot_kib);
     -- Fim exclusivo da região de instruções, em KiB, nos endereços que o roteador dos dados vê.
-    constant D_INSTR_END_KIB    : natural := pick(MEM_L1D, INSTR_ALIAS_END_KIB, rom_end_kib);
+    constant D_INSTR_END_KIB    : natural := pick(MEM_L1D, INSTR_ALIAS_END_KIB, instr_end_kib);
     -- Janela, em KiB, do chip da FLASH no roteador dos dados.
-    constant D_INSTR_WINDOW_KIB : natural := data_instr_window_kib(MEM_L1D, boot_kib, rom_end_kib);
+    constant D_INSTR_WINDOW_KIB : natural := data_instr_window_kib(MEM_L1D, boot_kib, instr_end_kib);
     -- Janela, em KiB, do chip da FLASH no roteador da busca.
-    constant I_INSTR_WINDOW_KIB : natural := fetch_instr_window_kib(rom_end_kib);
+    constant I_INSTR_WINDOW_KIB : natural := fetch_instr_window_kib(instr_end_kib);
 
     -- Pedido e resposta da cache de instruções, ou da ponte de busca, ao roteador e ao árbitro.
     signal id_req : soc_mem_req_t := SOC_MEM_REQ_IDLE;
@@ -128,7 +128,7 @@ begin
                 fetch_line     => true,
                 window_bits    => cache_window_bits,
                 instr_base_kib => boot_kib,
-                instr_end_kib  => rom_end_kib
+                instr_end_kib  => instr_end_kib
             )
             port map (
                 i_clk        => i_clk,
@@ -168,22 +168,22 @@ begin
 
     gen_direct_data : if data_port and not instr_port generate
     begin
-        o_ramd_req <= i_data_req;
-        dd_rsp     <= i_ramd_rsp;
+        o_dmemd_req <= i_data_req;
+        dd_rsp     <= i_dmemd_rsp;
     end generate gen_direct_data;
 
     -- Sem a memória de dados via porta, a face do chip de RAM dos dados fica parada.
 
     gen_ramd_idle : if not data_port generate
     begin
-        o_ramd_req <= SOC_MEM_REQ_IDLE;
+        o_dmemd_req <= SOC_MEM_REQ_IDLE;
     end generate gen_ramd_idle;
 
     -- A porta de instruções do chip de RAM só existe com as duas memórias via porta.
 
     gen_rami_idle : if not (instr_port and data_port) generate
     begin
-        o_rami_req <= SOC_MEM_REQ_IDLE;
+        o_dmemi_req <= SOC_MEM_REQ_IDLE;
     end generate gen_rami_idle;
 
     -- Só a memória de instruções via porta: o roteador leva os dados das instruções ao chip, e o que cai fora dela
@@ -314,19 +314,19 @@ begin
                 i_imem_rdata_x => fa_rsp.rdata_x
             );
 
-        o_ramd_req <= sd_req;
-        sd_rsp     <= i_ramd_rsp;
+        o_dmemd_req <= sd_req;
+        sd_rsp     <= i_dmemd_rsp;
 
         -- A porta de instruções do chip de RAM só lê: os campos de escrita ficam parados.
-        o_rami_req.addr    <= si_req.addr;
-        o_rami_req.rden    <= si_req.rden;
-        o_rami_req.line    <= si_req.line;
-        o_rami_req.advance <= si_req.advance;
-        o_rami_req.wdata   <= (others => '0');
-        o_rami_req.byteena <= (others => '0');
-        o_rami_req.wren    <= '0';
-        o_rami_req.wdata_x <= (others => '0');
-        si_rsp             <= i_rami_rsp;
+        o_dmemi_req.addr    <= si_req.addr;
+        o_dmemi_req.rden    <= si_req.rden;
+        o_dmemi_req.line    <= si_req.line;
+        o_dmemi_req.advance <= si_req.advance;
+        o_dmemi_req.wdata   <= (others => '0');
+        o_dmemi_req.byteena <= (others => '0');
+        o_dmemi_req.wren    <= '0';
+        o_dmemi_req.wdata_x <= (others => '0');
+        si_rsp             <= i_dmemi_rsp;
 
     end generate gen_routed;
 

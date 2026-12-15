@@ -141,11 +141,11 @@ package soc_pkg is
     -- Janela, em KiB, que o chip da FLASH atende a partir da base que o roteador dos dados vê: da base da região até o
     -- fim da memória de instruções. Com a cache de dados o endereço chega no alias e conserva os bits baixos, então a
     -- janela conta desde o começo do alias; sem ela conta desde a BOOT_MEMORY.
-    function data_instr_window_kib (mem_l1d : boolean; boot_kib : natural; rom_end_kib : natural) return natural;
+    function data_instr_window_kib (mem_l1d : boolean; boot_kib : natural; instr_end_kib : natural) return natural;
 
-    -- Janela, em KiB, que o chip da FLASH atende a partir da base do alias da cache de instruções: rom_end_kib,
+    -- Janela, em KiB, que o chip da FLASH atende a partir da base do alias da cache de instruções: instr_end_kib,
     -- limitado ao tamanho do alias para a soma com a base dele caber nos 32 bits de endereço.
-    function fetch_instr_window_kib (rom_end_kib : natural) return natural;
+    function fetch_instr_window_kib (instr_end_kib : natural) return natural;
 
     -- O endereço de mapa address é exatamente kib KiB, comparado numa largura que não corta nenhum dos dois.
     function is_kib_address (address : unsigned; kib : natural) return boolean;
@@ -197,17 +197,17 @@ end package soc_pkg;
 
 package body soc_pkg is
 
-    function data_instr_window_kib (mem_l1d : boolean; boot_kib : natural; rom_end_kib : natural) return natural is
+    function data_instr_window_kib (mem_l1d : boolean; boot_kib : natural; instr_end_kib : natural) return natural is
     begin
 
-        return pick(mem_l1d, fetch_instr_window_kib(rom_end_kib), rom_end_kib - boot_kib);
+        return pick(mem_l1d, fetch_instr_window_kib(instr_end_kib), instr_end_kib - boot_kib);
 
     end function data_instr_window_kib;
 
-    function fetch_instr_window_kib (rom_end_kib : natural) return natural is
+    function fetch_instr_window_kib (instr_end_kib : natural) return natural is
     begin
 
-        return pick(rom_end_kib < INSTR_ALIAS_BASE_KIB, rom_end_kib, INSTR_ALIAS_BASE_KIB);
+        return pick(instr_end_kib < INSTR_ALIAS_BASE_KIB, instr_end_kib, INSTR_ALIAS_BASE_KIB);
 
     end function fetch_instr_window_kib;
 

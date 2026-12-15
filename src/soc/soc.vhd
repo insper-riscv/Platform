@@ -72,11 +72,11 @@ entity soc is
         -- Tamanho da BOOT_MEMORY em bytes, uma potência de dois de pelo menos 1 KiB.
         boot_memory_size_bytes  : positive;
         -- Fim exclusivo, em KiB, da memória de instruções, que começa logo depois da BOOT_MEMORY.
-        rom_end_kib             : natural;
+        instr_end_kib             : natural;
         -- Base, em KiB, da memória de dados.
         data_base_kib           : natural;
         -- Fim exclusivo, em KiB, da memória de dados.
-        ram_end_kib             : natural;
+        data_end_kib             : natural;
         -- A memória de instruções é alcançada pelo barramento, um chip fora do núcleo (INSTR_ON_BUS do pacote de mapa).
         instr_external          : boolean                       := false;
         -- A memória de dados é alcançada pelo barramento, um chip fora do núcleo (DATA_ON_BUS do pacote de mapa).
@@ -418,9 +418,9 @@ architecture behaviour of soc is
     constant TIMER_IRQ_N : natural := count_of(timer_irq_ids);
 
     -- Janela, em KiB, do chip da FLASH nos roteadores dos dados e da busca, que as asserções conferem.
-    constant D_INSTR_WINDOW_KIB : natural := data_instr_window_kib(MEM_L1D, BOOT_KIB, rom_end_kib);
+    constant D_INSTR_WINDOW_KIB : natural := data_instr_window_kib(MEM_L1D, BOOT_KIB, instr_end_kib);
     -- Janela, em KiB, do chip da FLASH no roteador da busca.
-    constant I_INSTR_WINDOW_KIB : natural := fetch_instr_window_kib(rom_end_kib);
+    constant I_INSTR_WINDOW_KIB : natural := fetch_instr_window_kib(instr_end_kib);
 
     -- Primeiro KiB da memória de instruções, do config_pkg: ela pode começar bem acima da BOOT_MEMORY.
     constant INSTR_FIRST_KIB : natural := to_integer(shift_right(work.config_pkg.INSTR_BASE, 10));
@@ -484,13 +484,13 @@ architecture behaviour of soc is
     -- Resposta do chip de FLASH.
     signal flash_rsp : soc_mem_rsp_t;
     -- Face do chip de RAM, porta de dados.
-    signal ramd_req  : soc_mem_req_t;
+    signal dmemd_req  : soc_mem_req_t;
     -- Resposta do chip de RAM, porta de dados.
-    signal ramd_rsp  : soc_mem_rsp_t;
+    signal dmemd_rsp  : soc_mem_rsp_t;
     -- Face do chip de RAM, porta de instruções.
-    signal rami_req  : soc_mem_req_t;
+    signal dmemi_req  : soc_mem_req_t;
     -- Resposta do chip de RAM, porta de instruções.
-    signal rami_rsp  : soc_mem_rsp_t;
+    signal dmemi_rsp  : soc_mem_rsp_t;
 
 begin
 
@@ -510,33 +510,33 @@ begin
         severity failure;
 
     -- O mapa é ordenado, sem sobreposição: BOOT_MEMORY, instruções e dados.
-    assert rom_end_kib >= BOOT_KIB
-        report "rom_end_kib deve ser no mínimo o tamanho da BOOT_MEMORY em KiB, "
+    assert instr_end_kib >= BOOT_KIB
+        report "instr_end_kib deve ser no mínimo o tamanho da BOOT_MEMORY em KiB, "
                & "a memória de instruções começa logo depois dela"
         severity failure;
-    assert data_base_kib >= rom_end_kib
-        report "data_base_kib deve ser no mínimo rom_end_kib, os dados não podem sobrepor as instruções"
+    assert data_base_kib >= instr_end_kib
+        report "data_base_kib deve ser no mínimo instr_end_kib, os dados não podem sobrepor as instruções"
         severity failure;
-    assert ram_end_kib > data_base_kib
-        report "ram_end_kib deve ser maior que data_base_kib, a memória de dados precisa de ao menos 1 KiB"
+    assert data_end_kib > data_base_kib
+        report "data_end_kib deve ser maior que data_base_kib, a memória de dados precisa de ao menos 1 KiB"
         severity failure;
     -- A janela do chip da FLASH nos roteadores cobre as instruções inteiras, senão a leitura acima dela devolveria
     -- zero.
     assert (not INSTR_PORT) or
-        (D_INSTR_WINDOW_KIB >= rom_end_kib - INSTR_FIRST_KIB and I_INSTR_WINDOW_KIB >= rom_end_kib - INSTR_FIRST_KIB)
+        (D_INSTR_WINDOW_KIB >= instr_end_kib - INSTR_FIRST_KIB and I_INSTR_WINDOW_KIB >= instr_end_kib - INSTR_FIRST_KIB)
         report "a janela dos roteadores não cobre a memória de instruções inteira"
         severity failure;
 
     -- O núcleo lê o mapa do config_pkg da plataforma, e os genéricos do SoC (que o topo lê do pacote do mapa)
     -- têm de concordar com ele, senão o roteamento do SoC e a decodificação do núcleo divergem.
-    assert is_kib_address(work.config_pkg.INSTR_END, rom_end_kib)
-        report "rom_end_kib difere de INSTR_END do config_pkg"
+    assert is_kib_address(work.config_pkg.INSTR_END, instr_end_kib)
+        report "instr_end_kib difere de INSTR_END do config_pkg"
         severity failure;
     assert is_kib_address(work.config_pkg.DATA_BASE, data_base_kib)
         report "data_base_kib difere de DATA_BASE do config_pkg"
         severity failure;
-    assert is_kib_address(work.config_pkg.DATA_END, ram_end_kib)
-        report "ram_end_kib difere de DATA_END do config_pkg"
+    assert is_kib_address(work.config_pkg.DATA_END, data_end_kib)
+        report "data_end_kib difere de DATA_END do config_pkg"
         severity failure;
     assert log2_exact(boot_memory_size_bytes) = work.config_pkg.BOOT_MEMORY_BITS
         report "boot_memory_size_bytes difere de BOOT_MEMORY_BITS do config_pkg"
@@ -557,17 +557,17 @@ begin
     -- As regiões alcançadas pelas caches ou pela ponte de busca cabem na janela de
     -- 2**cache_window_bits bytes. O que conta é o tamanho da região, não o endereço dela: a tag e o alias guardam os
     -- bits baixos, que não se repetem dentro de uma janela.
-    assert (not INSTR_PORT) or rom_end_kib <= INSTR_FIRST_KIB + CACHE_WINDOW_KIB
+    assert (not INSTR_PORT) or instr_end_kib <= INSTR_FIRST_KIB + CACHE_WINDOW_KIB
         report "cache_window_bits pequeno demais, "
-               & "a memória de instruções (da base dela a rom_end_kib) não cabe na janela da busca de instruções"
+               & "a memória de instruções (da base dela a instr_end_kib) não cabe na janela da busca de instruções"
         severity failure;
-    assert (not (INSTR_PORT and MEM_L1D)) or rom_end_kib <= INSTR_FIRST_KIB + CACHE_WINDOW_KIB
+    assert (not (INSTR_PORT and MEM_L1D)) or instr_end_kib <= INSTR_FIRST_KIB + CACHE_WINDOW_KIB
         report "cache_window_bits pequeno demais, "
-               & "a memória de instruções (da base dela a rom_end_kib) não cabe na janela da cache de dados"
+               & "a memória de instruções (da base dela a instr_end_kib) não cabe na janela da cache de dados"
         severity failure;
-    assert (not (DATA_PORT and MEM_L1D)) or ram_end_kib <= data_base_kib + CACHE_WINDOW_KIB
+    assert (not (DATA_PORT and MEM_L1D)) or data_end_kib <= data_base_kib + CACHE_WINDOW_KIB
         report "cache_window_bits pequeno demais, "
-               & "a memória de dados (data_base_kib até ram_end_kib) não cabe na janela da cache de dados"
+               & "a memória de dados (data_base_kib até data_end_kib) não cabe na janela da cache de dados"
         severity failure;
 
     -- A tabela de janelas é a do interconector: alinhada, de máscara contígua e sem sobreposição, e o índice de
@@ -642,37 +642,37 @@ begin
     flash_rsp.ready   <= i_imem_ready;
     flash_rsp.rdata   <= i_imem_rdata;
     flash_rsp.rdata_x <= i_imem_rdata_x;
-    ramd_rsp.ready    <= i_dmemd_ready;
-    ramd_rsp.rdata    <= i_dmemd_rdata;
-    ramd_rsp.rdata_x  <= i_dmemd_rdata_x;
-    rami_rsp.ready    <= i_dmemi_ready;
-    rami_rsp.rdata    <= i_dmemi_rdata;
-    rami_rsp.rdata_x  <= i_dmemi_rdata_x;
+    dmemd_rsp.ready    <= i_dmemd_ready;
+    dmemd_rsp.rdata    <= i_dmemd_rdata;
+    dmemd_rsp.rdata_x  <= i_dmemd_rdata_x;
+    dmemi_rsp.ready    <= i_dmemi_ready;
+    dmemi_rsp.rdata    <= i_dmemi_rdata;
+    dmemi_rsp.rdata_x  <= i_dmemi_rdata_x;
 
     o_imem_addr     <= flash_req.addr;
     o_imem_rden     <= flash_req.rden;
     o_imem_line     <= flash_req.line;
     o_imem_advance  <= flash_req.advance;
-    o_dmemd_addr    <= ramd_req.addr;
-    o_dmemd_wdata   <= ramd_req.wdata;
-    o_dmemd_byteena <= ramd_req.byteena;
-    o_dmemd_rden    <= ramd_req.rden;
-    o_dmemd_wren    <= ramd_req.wren;
-    o_dmemd_line    <= ramd_req.line;
-    o_dmemd_advance <= ramd_req.advance;
-    o_dmemd_wdata_x <= ramd_req.wdata_x;
-    o_dmemi_addr    <= rami_req.addr;
-    o_dmemi_rden    <= rami_req.rden;
-    o_dmemi_line    <= rami_req.line;
-    o_dmemi_advance <= rami_req.advance;
+    o_dmemd_addr    <= dmemd_req.addr;
+    o_dmemd_wdata   <= dmemd_req.wdata;
+    o_dmemd_byteena <= dmemd_req.byteena;
+    o_dmemd_rden    <= dmemd_req.rden;
+    o_dmemd_wren    <= dmemd_req.wren;
+    o_dmemd_line    <= dmemd_req.line;
+    o_dmemd_advance <= dmemd_req.advance;
+    o_dmemd_wdata_x <= dmemd_req.wdata_x;
+    o_dmemi_addr    <= dmemi_req.addr;
+    o_dmemi_rden    <= dmemi_req.rden;
+    o_dmemi_line    <= dmemi_req.line;
+    o_dmemi_advance <= dmemi_req.advance;
 
     inst_tile : entity work.soc_tile
         generic map (
             instr_port              => INSTR_PORT,
             data_port               => DATA_PORT,
-            has_peripherals         => SOC_PERIPHERALS,
+            soc_peripherals         => SOC_PERIPHERALS,
             boot_kib                => BOOT_KIB,
-            rom_end_kib             => rom_end_kib,
+            instr_end_kib             => instr_end_kib,
             periph_count            => periph_count,
             periph_bases            => periph_bases,
             periph_masks            => periph_masks,
@@ -735,7 +735,7 @@ begin
             data_port         => DATA_PORT,
             mem_l1i           => mem_l1i,
             boot_kib          => BOOT_KIB,
-            rom_end_kib       => rom_end_kib,
+            instr_end_kib       => instr_end_kib,
             cache_window_bits => cache_window_bits
         )
         port map (
@@ -749,10 +749,10 @@ begin
             o_data_rsp  => data_rsp,
             o_flash_req => flash_req,
             i_flash_rsp => flash_rsp,
-            o_ramd_req  => ramd_req,
-            i_ramd_rsp  => ramd_rsp,
-            o_rami_req  => rami_req,
-            i_rami_rsp  => rami_rsp
+            o_dmemd_req  => dmemd_req,
+            i_dmemd_rsp  => dmemd_rsp,
+            o_dmemi_req  => dmemi_req,
+            i_dmemi_rsp  => dmemi_rsp
         );
 
     inst_interrupts : entity work.soc_interrupts
