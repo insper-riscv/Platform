@@ -7,8 +7,8 @@
 -- instruções no barramento saem por o_instr_req com a L1I, ou por o_fetch_req para a
 -- ponte de busca do soc_memory, sem ela. As memórias diretas do núcleo saem como portas.
 --
---   instr_port = instruções no barramento (INSTR_ON_BUS do config_pkg)
---   data_port = dados no barramento (DATA_ON_BUS do config_pkg)
+--   instr_on_bus = instruções no barramento (MEM_INSTR_ON_BUS do config_pkg)
+--   data_on_bus = dados no barramento (MEM_DATA_ON_BUS do config_pkg)
 -- =============================================================================
 
 library ieee;
@@ -22,11 +22,11 @@ use work.soc_pkg.all;
 entity soc_tile is
     generic (
         -- A memória de instruções é alcançada pelo barramento.
-        instr_port              : boolean;
+        instr_on_bus            : boolean;
         -- A memória de dados é alcançada pelo barramento.
-        data_port               : boolean;
+        data_on_bus             : boolean;
         -- Há algum periférico na janela de periféricos.
-        soc_peripherals         : boolean;
+        any_peripheral          : boolean;
         -- Tamanho da BOOT_MEMORY em KiB, onde a memória de instruções começa.
         boot_kib                : natural;
         -- Fim exclusivo, em KiB, da memória de instruções.
@@ -58,9 +58,9 @@ entity soc_tile is
         -- Largura da janela de endereços das caches, em bits.
         cache_window_bits       : natural range 26 to 29;
         -- Quantidade de contadores de eventos do Zihpm.
-        hpm_counters            : natural range 0 to 29;
+        hpm_counters         : natural range 0 to 29;
         -- Largura, em bits, de cada contador de eventos do Zihpm.
-        hpm_width               : natural range 0 to 64;
+        hpm_width            : natural range 0 to 64;
         -- A cache de instruções escolhe a região pelo endereço registrado.
         fast_icache_select      : boolean;
         -- As memórias de instrução leem o endereço do PC do ciclo seguinte.
@@ -129,8 +129,8 @@ entity soc_tile is
         o_data_req     : out   soc_mem_req_t;
         -- Resposta aos dados.
         i_data_rsp     : in    soc_mem_rsp_t;
-        -- Chip de FLASH ocupado com um acesso, evento do Zihpm.
-        i_flash_busy   : in    std_logic;
+        -- Chip de instruções ocupado com um acesso, evento do Zihpm.
+        i_imem_busy    : in    std_logic;
         -- Região da FLASH regravada: pulso que derruba as linhas das caches.
         i_inval_valid  : in    std_logic;
         -- Região da FLASH regravada: primeiro endereço de byte.
@@ -228,7 +228,7 @@ architecture behaviour of soc_tile is
     signal ic_miss        : std_logic := '0';
     -- Pulso de falha (miss) na cache de dados, evento do Zihpm.
     signal dc_miss        : std_logic := '0';
-    -- Eventos externos do Zihpm: bit 0 falha de instrução, bit 1 falha de dados, bit 2 chip de FLASH ocupado.
+    -- Eventos externos do Zihpm: bit 0 falha de instrução, bit 1 falha de dados, bit 2 chip de instruções ocupado.
     signal hpm_ext_events : std_logic_vector(2 downto 0);
 
     -- Interconexão do núcleo para a cache de dados: endereço de byte do acesso.
@@ -271,14 +271,14 @@ begin
     o_data_req  <= dd_req;
     o_instr_req <= id_req;
 
-    hpm_ext_events <= i_flash_busy & dc_miss & ic_miss;
+    hpm_ext_events <= i_imem_busy & dc_miss & ic_miss;
 
     inst_core : entity work.core
         generic map (
-            hpm_counters  => hpm_counters,
-            hpm_width     => hpm_width,
-            time_external => PRIV_M_INTERRUPTS,
-            early_addr    => early_fetch_addr
+            hpm_counters     => hpm_counters,
+            hpm_width        => hpm_width,
+            time_external    => PRIV_M_INTERRUPTS,
+            early_fetch_addr => early_fetch_addr
         )
         port map (
             o_trap             => open,
@@ -330,7 +330,7 @@ begin
     -- sem ela, direto ao lado da memória. Existe quando há dados via porta ou interrupções (o CLINT
     -- e o controlador externo ficam na janela); sem dados via porta, o lado da memória responde zero.
 
-    gen_data_port : if instr_port or data_port or soc_peripherals generate
+    gen_data_port : if instr_on_bus or data_on_bus or any_peripheral generate
     begin
 
         inst_interconnect : entity work.ext_interconnect
@@ -341,10 +341,10 @@ begin
                 periph_sizes      => window_sizes(periph_masks),
                 strict_periph     => strict_periph,
                 periph_addr_width => periph_addr_width,
-                instr_on_bus      => instr_port,
+                instr_on_bus      => instr_on_bus,
                 instr_base        => INSTR_FIRST,
                 instr_last        => INSTR_LAST,
-                data_on_bus       => data_port,
+                data_on_bus       => data_on_bus,
                 data_base         => DATA_FIRST,
                 data_last         => DATA_LAST,
                 mem_flag          => true
@@ -379,7 +379,7 @@ begin
 
     end generate gen_data_port;
 
-    gen_no_data_port : if not (instr_port or data_port) generate
+    gen_no_data_port : if not (instr_on_bus or data_on_bus) generate
     begin
         m_ready <= '1';
         m_rdata <= (others => '0');
@@ -387,7 +387,7 @@ begin
 
     -- Sem interconexão, nenhum endereço fora das memórias diretas do núcleo tem escravo: o acesso termina em erro.
 
-    gen_no_interconnect : if not (instr_port or data_port or soc_peripherals) generate
+    gen_no_interconnect : if not (instr_on_bus or data_on_bus or any_peripheral) generate
     begin
         ext_error <= sdram_rden or sdram_wren;
     end generate gen_no_interconnect;
@@ -396,7 +396,7 @@ begin
 
     -- Com cache de dados, ela fica entre a interconexão e a memória.
 
-    gen_dcache : if (instr_port or data_port) and MEM_L1D generate
+    gen_dcache : if (instr_on_bus or data_on_bus) and MEM_L1D generate
     begin
 
         inst_dcache : entity work.dcache
@@ -449,7 +449,7 @@ begin
 
     -- Sem cache de dados, o pedido da interconexão segue palavra a palavra, com os endereços do mapa.
 
-    gen_no_dcache : if (instr_port or data_port) and not MEM_L1D generate
+    gen_no_dcache : if (instr_on_bus or data_on_bus) and not MEM_L1D generate
     begin
         dd_req.addr    <= m_addr;
         dd_req.wdata   <= m_wdata;
@@ -465,7 +465,7 @@ begin
 
     -- Instruções via porta, com cache: a cache de instruções entre o núcleo e a memória.
 
-    gen_icache : if instr_port and mem_l1i generate
+    gen_icache : if instr_on_bus and mem_l1i generate
     begin
 
         inst_icache : entity work.icache
@@ -503,7 +503,7 @@ begin
 
     -- Sem cache de instruções, o núcleo recebe o que a ponte de busca responde (parada sem instruções no barramento).
 
-    gen_no_icache : if not (instr_port and mem_l1i) generate
+    gen_no_icache : if not (instr_on_bus and mem_l1i) generate
     begin
         ic_data  <= i_fetch_rsp.data;
         ic_ready <= i_fetch_rsp.ready;

@@ -21,11 +21,11 @@
 --   | soc_interrupts    | CLINT e PLIC                                                            |
 --   | soc_peripherals   | GPIO, display, UARTs, controlador de FLASH, temporizadores e externos   |
 --
---   instr_via_port = instr_external (INSTR_ON_BUS do config_pkg)
---   data_via_port = data_external (DATA_ON_BUS do config_pkg)
+--   instr_on_bus = instruções no barramento (MEM_INSTR_ON_BUS do config_pkg)
+--   data_on_bus = dados no barramento (MEM_DATA_ON_BUS do config_pkg)
 --
--- Uma cache só existe do lado do protocolo do barramento: a de instruções exige instr_external e a de dados,
--- data_external (a regra do check_isa do config_pkg). O núcleo conhece só a BOOT_MEMORY, a memória de instruções e a
+-- Uma cache só existe do lado do protocolo do barramento: a de instruções exige instr_on_bus e a de dados,
+-- data_on_bus (a regra do check_config do config_pkg). O núcleo conhece só a BOOT_MEMORY, a memória de instruções e a
 -- de dados, e todo endereço fora delas, ou numa região que está no barramento, sai pela porta externa e chega ao
 -- interconector. A face de uma região que não está no barramento fica parada (saídas em zero, entradas ignoradas).
 --
@@ -77,10 +77,10 @@ entity soc is
         data_base_kib           : natural;
         -- Fim exclusivo, em KiB, da memória de dados.
         data_end_kib             : natural;
-        -- A memória de instruções é alcançada pelo barramento, um chip fora do núcleo (INSTR_ON_BUS do pacote de mapa).
-        instr_external          : boolean                       := false;
-        -- A memória de dados é alcançada pelo barramento, um chip fora do núcleo (DATA_ON_BUS do pacote de mapa).
-        data_external           : boolean                       := false;
+        -- A memória de instruções é alcançada pelo barramento, um chip fora do núcleo (MEM_INSTR_ON_BUS do mapa).
+        instr_on_bus            : boolean                       := false;
+        -- A memória de dados é alcançada pelo barramento, um chip fora do núcleo (MEM_DATA_ON_BUS do mapa).
+        data_on_bus              : boolean                       := false;
         -- Número de janelas da tabela de periféricos (PERIPH_COUNT do pacote de mapa).
         periph_count            : natural                       := DEFAULT_PERIPH_COUNT;
         -- Base de cada janela de periférico (PERIPH_BASES do pacote de mapa).
@@ -105,7 +105,7 @@ entity soc is
         -- efetivo que o estágio EX entrega (o_ex_ea do núcleo); 2 é o comportamento sem a leitura adiantada.
         dcache_hit_latency      : natural range 1 to 2          := 2;
         -- Largura da janela de endereços das caches, em bits: a tag guarda os bits abaixo dela (26 é 64 MiB, 27 é 128
-        -- MiB); I_CACHE_WINDOW_BITS e D_CACHE_WINDOW_BITS do pacote de mapa têm o mesmo valor.
+        -- MiB); MEM_L1I_WINDOW_BITS e MEM_L1D_WINDOW_BITS do pacote de mapa têm o mesmo valor.
         cache_window_bits       : natural range 26 to 29        := 26;
         -- Quantidade de contadores de eventos do Zihpm (de 0 a 29), com os índices a partir de 3.
         hpm_counters            : natural range 0 to 29         := 29;
@@ -398,19 +398,12 @@ architecture behaviour of soc is
     -- três linhas chegam ao núcleo, que só as habilita com Zicsr.
     constant PRIV_M_INTERRUPTS : boolean := work.config_pkg.PRIV_M_INTERRUPTS;
 
-    -- A memória de instruções é alcançada pela porta do núcleo, pelo barramento: está fora do chip, com ou sem cache de
-    -- instruções.
-    constant INSTR_PORT : boolean := instr_external;
-    -- A memória de dados é alcançada pela porta do núcleo, pelo barramento: está fora do chip, com ou sem cache de
-    -- dados.
-    constant DATA_PORT : boolean := data_external;
-
     -- O papel de E/S existe: pedido pelo generic e com largura maior que zero.
-    constant HAS_SWITCHES_ROLE : boolean := soc_switches and switches_width > 0;
+    constant SWITCHES_PRESENT  : boolean := soc_switches and switches_width > 0;
     -- O papel dos botões existe: pedido pelo generic e com largura maior que zero.
-    constant HAS_KEYS_ROLE     : boolean := soc_keys and keys_width > 0;
+    constant KEYS_PRESENT      : boolean := soc_keys and keys_width > 0;
     -- O papel do display existe: pedido pelo generic e com pelo menos um dígito.
-    constant HAS_DISPLAY_ROLE  : boolean := soc_display and display_digits > 0;
+    constant DISPLAY_PRESENT   : boolean := soc_display and display_digits > 0;
 
     -- Número de temporizadores de uso geral: os elementos de timer_indices, ou zero com o valor padrão NO_INTEGERS.
     constant TIMER_N : natural := count_of(timer_indices);
@@ -430,9 +423,9 @@ architecture behaviour of soc is
     constant SINGLE_PERIPHERALS : soc_periph_table_t(0 to 7) := (
         (PRIV_M_INTERRUPTS, clint_index, 0),
         (PRIV_M_INTERRUPTS, plic_index, 0),
-        (HAS_SWITCHES_ROLE, switches_index, switches_irq_id),
-        (HAS_KEYS_ROLE, keys_index, keys_irq_id),
-        (HAS_DISPLAY_ROLE, display_index, 0),
+        (SWITCHES_PRESENT, switches_index, switches_irq_id),
+        (KEYS_PRESENT, keys_index, keys_irq_id),
+        (DISPLAY_PRESENT, display_index, 0),
         (soc_uart_jtag, uart_jtag_index, uart_jtag_irq_id),
         (soc_uart_pins, uart_pins_index, uart_pins_irq_id),
         (soc_flash_ctrl, flash_ctrl_index, flash_irq_id)
@@ -479,10 +472,10 @@ architecture behaviour of soc is
     signal data_req  : soc_mem_req_t;
     -- Resposta aos dados.
     signal data_rsp  : soc_mem_rsp_t;
-    -- Face do chip de FLASH.
-    signal flash_req : soc_mem_req_t;
-    -- Resposta do chip de FLASH.
-    signal flash_rsp : soc_mem_rsp_t;
+    -- Face do chip de instruções.
+    signal imem_req   : soc_mem_req_t;
+    -- Resposta do chip de instruções.
+    signal imem_rsp   : soc_mem_rsp_t;
     -- Face do chip de RAM, porta de dados.
     signal dmemd_req  : soc_mem_req_t;
     -- Resposta do chip de RAM, porta de dados.
@@ -522,7 +515,7 @@ begin
         severity failure;
     -- A janela do chip da FLASH nos roteadores cobre as instruções inteiras, senão a leitura acima dela devolveria
     -- zero.
-    assert (not INSTR_PORT) or
+    assert (not instr_on_bus) or
         (D_INSTR_WINDOW_KIB >= instr_end_kib - INSTR_FIRST_KIB and I_INSTR_WINDOW_KIB >= instr_end_kib - INSTR_FIRST_KIB)
         report "a janela dos roteadores não cobre a memória de instruções inteira"
         severity failure;
@@ -541,31 +534,31 @@ begin
     assert log2_exact(boot_memory_size_bytes) = work.config_pkg.BOOT_MEMORY_BITS
         report "boot_memory_size_bytes difere de BOOT_MEMORY_BITS do config_pkg"
         severity failure;
-    assert INSTR_PORT = work.config_pkg.INSTR_ON_BUS and DATA_PORT = work.config_pkg.DATA_ON_BUS
-        report "instr_external e data_external diferem de INSTR_ON_BUS e DATA_ON_BUS do config_pkg"
+    assert instr_on_bus = work.config_pkg.MEM_INSTR_ON_BUS and data_on_bus = work.config_pkg.MEM_DATA_ON_BUS
+        report "instr_on_bus e data_on_bus diferem de MEM_INSTR_ON_BUS e MEM_DATA_ON_BUS do config_pkg"
         severity failure;
     -- A cache de instruções exige as instruções no barramento e a de dados, os dados (a regra estrita do config_pkg).
-    assert (not mem_l1i) or instr_external
-        report "mem_l1i exige instr_external, a cache de instruções só existe do lado do barramento"
+    assert (not mem_l1i) or instr_on_bus
+        report "mem_l1i exige instr_on_bus, a cache de instruções só existe do lado do barramento"
         severity failure;
     assert (not work.config_pkg.MEM_L1I) or mem_l1i
         report "o config_pkg tem MEM_L1I, e o SoC não instancia a cache de instruções"
         severity failure;
-    assert (not MEM_L1D) or data_external
-        report "MEM_L1D exige data_external, a cache de dados só existe do lado do barramento"
+    assert (not MEM_L1D) or data_on_bus
+        report "MEM_L1D exige data_on_bus, a cache de dados só existe do lado do barramento"
         severity failure;
     -- As regiões alcançadas pelas caches ou pela ponte de busca cabem na janela de
     -- 2**cache_window_bits bytes. O que conta é o tamanho da região, não o endereço dela: a tag e o alias guardam os
     -- bits baixos, que não se repetem dentro de uma janela.
-    assert (not INSTR_PORT) or instr_end_kib <= INSTR_FIRST_KIB + CACHE_WINDOW_KIB
+    assert (not instr_on_bus) or instr_end_kib <= INSTR_FIRST_KIB + CACHE_WINDOW_KIB
         report "cache_window_bits pequeno demais, "
                & "a memória de instruções (da base dela a instr_end_kib) não cabe na janela da busca de instruções"
         severity failure;
-    assert (not (INSTR_PORT and MEM_L1D)) or instr_end_kib <= INSTR_FIRST_KIB + CACHE_WINDOW_KIB
+    assert (not (instr_on_bus and MEM_L1D)) or instr_end_kib <= INSTR_FIRST_KIB + CACHE_WINDOW_KIB
         report "cache_window_bits pequeno demais, "
                & "a memória de instruções (da base dela a instr_end_kib) não cabe na janela da cache de dados"
         severity failure;
-    assert (not (DATA_PORT and MEM_L1D)) or data_end_kib <= data_base_kib + CACHE_WINDOW_KIB
+    assert (not (data_on_bus and MEM_L1D)) or data_end_kib <= data_base_kib + CACHE_WINDOW_KIB
         report "cache_window_bits pequeno demais, "
                & "a memória de dados (data_base_kib até data_end_kib) não cabe na janela da cache de dados"
         severity failure;
@@ -639,9 +632,9 @@ begin
         severity failure;
 
     -- As faces dos chips: cada porta do SoC num campo do pedido ou da resposta.
-    flash_rsp.ready   <= i_imem_ready;
-    flash_rsp.rdata   <= i_imem_rdata;
-    flash_rsp.rdata_x <= i_imem_rdata_x;
+    imem_rsp.ready   <= i_imem_ready;
+    imem_rsp.rdata   <= i_imem_rdata;
+    imem_rsp.rdata_x <= i_imem_rdata_x;
     dmemd_rsp.ready    <= i_dmemd_ready;
     dmemd_rsp.rdata    <= i_dmemd_rdata;
     dmemd_rsp.rdata_x  <= i_dmemd_rdata_x;
@@ -649,10 +642,10 @@ begin
     dmemi_rsp.rdata    <= i_dmemi_rdata;
     dmemi_rsp.rdata_x  <= i_dmemi_rdata_x;
 
-    o_imem_addr     <= flash_req.addr;
-    o_imem_rden     <= flash_req.rden;
-    o_imem_line     <= flash_req.line;
-    o_imem_advance  <= flash_req.advance;
+    o_imem_addr     <= imem_req.addr;
+    o_imem_rden     <= imem_req.rden;
+    o_imem_line     <= imem_req.line;
+    o_imem_advance  <= imem_req.advance;
     o_dmemd_addr    <= dmemd_req.addr;
     o_dmemd_wdata   <= dmemd_req.wdata;
     o_dmemd_byteena <= dmemd_req.byteena;
@@ -668,9 +661,9 @@ begin
 
     inst_tile : entity work.soc_tile
         generic map (
-            instr_port              => INSTR_PORT,
-            data_port               => DATA_PORT,
-            soc_peripherals         => SOC_PERIPHERALS,
+            instr_on_bus            => instr_on_bus,
+            data_on_bus             => data_on_bus,
+            any_peripheral          => SOC_PERIPHERALS,
             boot_kib                => BOOT_KIB,
             instr_end_kib             => instr_end_kib,
             periph_count            => periph_count,
@@ -723,7 +716,7 @@ begin
             i_instr_rsp    => instr_rsp,
             o_data_req     => data_req,
             i_data_rsp     => data_rsp,
-            i_flash_busy   => i_imem_busy,
+            i_imem_busy    => i_imem_busy,
             i_inval_valid  => i_inval_valid,
             i_inval_first  => i_inval_first,
             i_inval_last   => i_inval_last
@@ -731,8 +724,8 @@ begin
 
     inst_memory : entity work.soc_memory
         generic map (
-            instr_port        => INSTR_PORT,
-            data_port         => DATA_PORT,
+            instr_on_bus      => instr_on_bus,
+            data_on_bus       => data_on_bus,
             mem_l1i           => mem_l1i,
             boot_kib          => BOOT_KIB,
             instr_end_kib       => instr_end_kib,
@@ -747,8 +740,8 @@ begin
             o_instr_rsp => instr_rsp,
             i_data_req  => data_req,
             o_data_rsp  => data_rsp,
-            o_flash_req => flash_req,
-            i_flash_rsp => flash_rsp,
+            o_imem_req  => imem_req,
+            i_imem_rsp  => imem_rsp,
             o_dmemd_req  => dmemd_req,
             i_dmemd_rsp  => dmemd_rsp,
             o_dmemi_req  => dmemi_req,
@@ -791,15 +784,15 @@ begin
             ext_indices         => ext_indices,
             ext_irq_ids         => ext_irq_ids,
             ext_addr_width      => ext_addr_width,
-            has_switches_role   => HAS_SWITCHES_ROLE,
+            soc_switches        => SWITCHES_PRESENT,
             switches_index      => switches_index,
             switches_width      => switches_width,
             switches_active_low => switches_active_low,
-            has_keys_role       => HAS_KEYS_ROLE,
+            soc_keys            => KEYS_PRESENT,
             keys_index          => keys_index,
             keys_width          => keys_width,
             keys_active_low     => keys_active_low,
-            has_display_role    => HAS_DISPLAY_ROLE,
+            soc_display         => DISPLAY_PRESENT,
             display_index       => display_index,
             display_digits      => display_digits,
             display_active_low  => display_active_low,

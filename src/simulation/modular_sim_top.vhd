@@ -13,13 +13,13 @@
 --   | Dados no bus  | ram_chip                                                    |
 --
 -- Um único topo, configurado por genéricos, monta o núcleo com quatro escolhas independentes: instruções
--- e dados dentro ou fora do chip (instr_external e data_external) e a cache de instruções e a de dados
+-- e dados dentro ou fora do chip (instr_on_bus e data_on_bus) e a cache de instruções e a de dados
 -- (mem_l1i e mem_l1d). Uma memória que o núcleo alcança pelo barramento (com ou sem
 -- cache) fica num modelo de chip simulado (flash_chip para as instruções, ram_chip para os dados), de tamanho
 -- configurável; a que não é alcançada pela porta é o vetor do próprio núcleo.
 --
---   rom_via_port = instr_external ou mem_l1i
---   ram_via_port = data_external ou mem_l1d
+--   ROM_PORT = instr_on_bus ou mem_l1i
+--   DATA_PORT = data_on_bus ou mem_l1d
 --
 -- O mapa vem dos genéricos, cujo valor padrão é o do pacote modular_map_pkg, gerado do platform.yaml da
 -- plataforma: a BOOT_MEMORY em [0, tamanho), as instruções logo depois dela até instr_end_kib e os dados em
@@ -60,9 +60,9 @@ entity modular_sim_top is
         -- Imagem inicial da memória de dados (interna, ou o chip de RAM externo); vazio deixa tudo em zero.
         data_file                : string                   := "";
         -- A memória de instruções é externa (um chip fora do núcleo, alcançado pelo barramento).
-        instr_external           : boolean                  := INSTR_ON_BUS;
+        instr_on_bus             : boolean                  := MEM_INSTR_ON_BUS;
         -- A memória de dados é externa (um chip fora do núcleo, alcançada pelo barramento).
-        data_external            : boolean                  := DATA_ON_BUS;
+        data_on_bus              : boolean                  := MEM_DATA_ON_BUS;
         -- Tamanho da BOOT_MEMORY em bytes, uma potência de dois de pelo menos 1 KiB.
         boot_memory_size_bytes   : positive                 := BOOT_MEMORY_SIZE_BYTES;
         -- Tamanho do armazenamento das instruções em bytes, uma potência de dois.
@@ -80,23 +80,23 @@ entity modular_sim_top is
         data_end_kib              : natural                  := DATA_END_KIB;
         -- Existe cache de instruções; sem ela, a memória de instruções via porta é lida pela ponte de busca. Por
         -- padrão, a cache existe quando as instruções são externas ou o pacote a liga.
-        mem_l1i                  : boolean                  := instr_external or work.config_pkg.MEM_L1I;
-        -- Existe cache de dados; sem ela, a memória de dados via porta é acessada direto, palavra a palavra. Por
-        -- padrão, a cache existe quando os dados são externos ou o pacote a liga.
-        mem_l1d                  : boolean                  := data_external or work.config_pkg.MEM_L1D;
+        mem_l1i                  : boolean                  := instr_on_bus or work.config_pkg.MEM_L1I;
+        -- Existe cache de dados; sem ela, a memória de dados via porta é acessada direto, palavra a palavra. Segue o
+        -- MEM_L1D do config_pkg, e outro valor é recusado na elaboração.
+        mem_l1d                  : boolean                  := work.config_pkg.MEM_L1D;
         -- Tamanho da cache de instruções em bits, uma potência de dois (4096 é 4 kbit).
         icache_size_bits         : positive                 := 4096;
         -- Tamanho da cache de dados em bits, uma potência de dois (4096 é 4 kbit).
         dcache_size_bits         : positive                 := 4096;
         -- Largura da janela de endereços das caches, em bits: a tag guarda os bits abaixo dela (26 é 64 MiB, 27 é 128
         -- MiB).
-        cache_window_bits        : natural range 26 to 29   := I_CACHE_WINDOW_BITS;
-        -- Bordas até a primeira palavra do chip de FLASH e entre as palavras de uma linha.
-        flash_first_latency      : natural                  := 24;
-        -- Bordas entre as palavras seguintes da mesma linha do chip de FLASH.
-        flash_next_latency       : natural                  := 4;
+        cache_window_bits        : natural range 26 to 29   := MEM_L1I_WINDOW_BITS;
+        -- Bordas até a primeira palavra do chip de instruções.
+        instr_first_latency      : natural                  := 24;
+        -- Bordas entre as palavras seguintes da mesma linha do chip de instruções.
+        instr_next_latency       : natural                  := 4;
         -- Bordas entre o pedido e a conclusão de um acesso ao chip de RAM externo.
-        ext_ram_latency          : natural                  := 8;
+        data_ext_latency         : natural                  := 8;
         -- Quantidade de contadores de eventos do Zihpm (de 0 a 29), com os índices a partir de 3.
         hpm_counters             : natural range 0 to 29    := 29;
         -- Largura, em bits, de cada contador de eventos do Zihpm.
@@ -215,9 +215,9 @@ end entity modular_sim_top;
 architecture behaviour of modular_sim_top is
 
     -- A memória de instruções é alcançada pela porta do núcleo: está fora do chip ou atrás da cache de instruções.
-    constant ROM_PORT : boolean := instr_external or mem_l1i;
+    constant ROM_PORT : boolean := instr_on_bus or mem_l1i;
     -- A memória de dados é alcançada pela porta do núcleo: está fora do chip ou atrás da cache de dados.
-    constant DATA_PORT : boolean := data_external or mem_l1d;
+    constant DATA_PORT : boolean := data_on_bus or mem_l1d;
 
     -- Clock da busca de instrução, primeira fase do gerador de clock.
     signal pll_clk_if      : std_logic;
@@ -357,8 +357,8 @@ begin
             instr_end_kib            => instr_end_kib,
             data_base_kib          => data_base_kib,
             data_end_kib            => data_end_kib,
-            instr_external         => instr_external,
-            data_external          => data_external,
+            instr_on_bus           => instr_on_bus,
+            data_on_bus            => data_on_bus,
             periph_count           => PERIPH_COUNT,
             periph_bases           => addr_array_t(PERIPH_BASES),
             periph_masks           => addr_array_t(PERIPH_MASKS),
@@ -471,7 +471,7 @@ begin
 
     inst_boot_memory : entity work.rom_simulation
         generic map (
-            instr_file => boot_memory_file, size_bytes => boot_memory_size_bytes
+            init_file => boot_memory_file, size_bytes => boot_memory_size_bytes
         )
         port map (
             i_addr => if_addr,
@@ -487,7 +487,7 @@ begin
 
         inst_flash : entity work.rom_simulation
             generic map (
-                instr_file => instr_file, size_bytes => instr_size_bytes
+                init_file => instr_file, size_bytes => instr_size_bytes
             )
             port map (
                 i_addr  => flash_if_offset,
@@ -509,7 +509,7 @@ begin
 
         inst_ram : entity work.ram_simulation
             generic map (
-                size_bytes => data_size_bytes, data_file => data_file
+                size_bytes => data_size_bytes, init_file => data_file
             )
             port map (
                 i_addr     => ram_addr(ADDR_BITS - 1 downto 2),
@@ -531,8 +531,8 @@ begin
 
         inst_flash_chip : entity work.flash_chip
             generic map (
-                first_latency => flash_first_latency,
-                next_latency  => flash_next_latency,
+                first_latency => instr_first_latency,
+                next_latency  => instr_next_latency,
                 size_bytes    => instr_size_bytes
             )
             port map (
@@ -552,7 +552,7 @@ begin
 
         inst_flash_storage : entity work.rom_simulation
             generic map (
-                instr_file => instr_file, size_bytes => instr_size_bytes
+                init_file => instr_file, size_bytes => instr_size_bytes
             )
             port map (
                 i_addr => flash_mem_addr(ADDR_BITS - 1 downto 2),
@@ -571,7 +571,7 @@ begin
         inst_ext_ram : entity work.ram_chip
             generic map (
                 init_file  => data_file,
-                latency    => ext_ram_latency,
+                latency    => data_ext_latency,
                 size_bytes => data_size_bytes,
                 base_kib   => data_base_kib mod 65536
             )
