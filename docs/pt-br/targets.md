@@ -25,6 +25,8 @@ A memória de inicialização, chamada `BOOT_MEMORY` nos arquivos, guarda o cód
 
 Nos nomes de periféricos, o nome sem dígito é a primeira instância e o dígito no fim é o índice das seguintes, como em `i2c` e `i2c1`. A chave usada no programa em C pode trazer o índice zero, como `I2C0`, `ETH0`, `ADC0` e `SPI0`.
 
+Nas chaves de E/S, o alvo FPGA usa os nomes impressos nas placas (`LEDR`, `SW`, `KEY` e `HEX`), enquanto simulação e ASIC, sem placa física, usam os nomes dos próprios periféricos (`SWITCHES`, `KEYS` e `DISPLAY`).
+
 ## 3. Simulação
 
 `targets/simulation.yaml` descreve um projeto sem placa, simulado no topo `modular_sim_top`.
