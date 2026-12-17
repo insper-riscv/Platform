@@ -23,7 +23,7 @@
  *     vazar para o próximo.
  *  2. Zera `x1` a `x31` (`x1` a `x15` no RV32E).
  *  3. Inclui os fragmentos do Core, um por extensão, sempre nesta ordem: Zicsr, Zicntr, Zihpm,
- *     Sscofpmf e Zifencei. Cada um se desliga sozinho com `#if RV_ISA_<EXTENSÃO>`, usa só `t0`,
+ *     Sscofpmf, Smrnmi e Zifencei. Cada um se desliga sozinho com `#if RV_ISA_<EXTENSÃO>`, usa só `t0`,
  *     `t1` e `t2` e rótulos numéricos locais. O `fence.i` é o do fragmento Zifencei, e por isso só
  *     existe quando o núcleo tem Zifencei.
  *  4. Se a plataforma define `RV32_BOOT_DATA_SIGNATURE`, aceita um programa deixado na memória de dados pelo
@@ -53,6 +53,10 @@
  * refletido 0xEDB88320), uma palavra de 32 bits por vez e sem tabela, porque a BOOT_MEMORY é só de
  * instruções: 5 instruções por bit, desenroladas para que uma palavra custe só o desvio do laço.
  *
+ * Com `RV_ISA_SMRNMI` os endereços 0x4 e 0x8 da BOOT são os vetores da interrupção não mascarável e das
+ * exceções com `mnstatus.NMIE` em 0 (os generics `nmi_vector` e `nmi_exc_vector` do núcleo, nos padrões),
+ * e cada um é um salto para `rv32_boot_trap`. O fragmento do Zicsr liga o `NMIE` por último.
+ *
  * Layout: `_reset` fica sozinho em `.text.reset` (o primeiro desvio), e todo o resto em
  * `.text.wait_restart`, a seção que os dois linker scripts gerados colocam logo depois. Na BOOT de
  * teste ela começa em 0x100, com `rv32_wait_restart` na primeira instrução.
@@ -80,6 +84,16 @@
     .global _reset
 _reset:
     j    boot_start
+#if RV_ISA_SMRNMI
+    /* Os vetores padrão do núcleo com Smrnmi: 0x4 é o da interrupção não mascarável e 0x8 o das exceções
+     * tomadas com mnstatus.NMIE em 0. Os dois levam ao tratador seguro. Sem compressão, para cada salto ficar
+     * no endereço do vetor. */
+    .option push
+    .option norvc
+    j    rv32_boot_trap
+    j    rv32_boot_trap
+    .option pop
+#endif
 
     .section .text.wait_restart
 
@@ -144,12 +158,14 @@ boot_start:
 #include "../../Core/src/Zicntr/boot.inc"
 #include "../../Core/src/Zihpm/boot.inc"
 #include "../../Core/src/Sscofpmf/boot.inc"
+#include "../../Core/src/Smrnmi/boot.inc"
 #include "../../Core/src/Zifencei/boot.inc"
 #else
 #include "../../../Core/src/Zicsr/boot.inc"
 #include "../../../Core/src/Zicntr/boot.inc"
 #include "../../../Core/src/Zihpm/boot.inc"
 #include "../../../Core/src/Sscofpmf/boot.inc"
+#include "../../../Core/src/Smrnmi/boot.inc"
 #include "../../../Core/src/Zifencei/boot.inc"
 #endif
     .option pop
