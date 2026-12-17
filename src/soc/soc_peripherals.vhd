@@ -85,7 +85,7 @@ entity soc_peripherals is
         -- Fonte do PLIC dos botões.
         keys_irq_id         : natural;
         -- Fonte do PLIC do controlador de FLASH.
-        flash_irq_id        : natural
+        flash_ctrl_irq_id   : natural
     );
     port (
         -- Relógio do núcleo.
@@ -279,9 +279,9 @@ begin
         irq_lines(uart_jtag_irq_id) <= uart_jtag_irq;
     end generate gen_uart_jtag_line;
 
-    gen_flash_line : if soc_flash_ctrl and flash_irq_id > 0 and flash_irq_id <= plic_n_sources generate
+    gen_flash_line : if soc_flash_ctrl and flash_ctrl_irq_id > 0 and flash_ctrl_irq_id <= plic_n_sources generate
     begin
-        irq_lines(flash_irq_id) <= flash_irq;
+        irq_lines(flash_ctrl_irq_id) <= flash_irq;
     end generate gen_flash_line;
 
     gen_uart_pins_line : if soc_uart_pins and uart_pins_irq_id > 0 and uart_pins_irq_id <= plic_n_sources generate

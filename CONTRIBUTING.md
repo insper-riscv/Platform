@@ -39,7 +39,7 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -w /w \
 | :--- | :--- |
 | Extensões | `riscv-tools --root . extensions`, que confere o que sai da tabela de extensões |
 | Placas | `new-project` em cada pasta de `boards/` |
-| Simulação | `new-project`, um programa em C no `sim` e no `spike-run` |
+| Simulação | `new-project`, um programa em C no `sim` e no `spike-run`, e no `sim` com a memória de dados externa, sem e com cache |
 | ASIC | `new-project`, o programa no `sim` e `asic check` |
 | SDK | Testes do SDK, um programa em C e um em C++ no `spike` e no `sim`, um em Rust nos dois quando há `cargo` e `clang`, e a compilação de um numa placa |
 

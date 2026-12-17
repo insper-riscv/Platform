@@ -3,7 +3,7 @@
 🌐 [Português](https://github.com/insper-riscv/Platform/blob/main/sdk/rust/examples/peripherals/README.md) · [English](https://github.com/insper-riscv/Platform/blob/main/sdk/rust/examples/peripherals/README.en.md)
 
 TIMER, UART, DISPLAY, CLINT e PLIC pelos drivers em Rust. Exige um projeto de
-simulação com `--peripherals clint,plic,timer,sw,key,display`.
+simulação com `--peripherals clint,plic,timer,switches,keys,display`.
 
 ---
 

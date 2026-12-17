@@ -327,7 +327,7 @@ def test_a_platform_takes_several_memories_on_each_side(count: int) -> None:
     segment = {"type": "emulated", "size": "64K"}
     validate(
         {
-            "core": {"type": 32, "base": "I"},
+            "core": {"xlen": 32, "base": "I"},
             "memory": {
                 "instructions": [segment] * count,
                 "data": [segment] * count,
@@ -342,7 +342,7 @@ def test_a_platform_needs_both_memory_sides() -> None:
     with pytest.raises(SystemExit, match="memory.data"):
         validate(
             {
-                "core": {"type": 32, "base": "I"},
+                "core": {"xlen": 32, "base": "I"},
                 "memory": {"instructions": [{}], "data": []},
             }
         )

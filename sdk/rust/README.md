@@ -29,7 +29,7 @@ O SDK acrescenta ao `Cargo.toml` os crates dos drivers do projeto. Dependências
 
 | Exemplo | O que mostra | Periféricos do projeto |
 | :--- | :--- | :--- |
-| `peripherals` | `Vec`, `String` e os drivers | `clint,plic,timer,sw,key,display` |
+| `peripherals` | `Vec`, `String` e os drivers | `clint,plic,timer,switches,keys,display` |
 | `stepper` | Motor de passo numa placa | `clint,gpio` |
 
 ## 4. Runtime

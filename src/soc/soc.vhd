@@ -92,18 +92,18 @@ entity soc is
         -- Existe cache de instruções; sem ela, a memória de instruções via porta é lida pela ponte de busca.
         mem_l1i                 : boolean                       := false;
         -- Tamanho da cache de instruções em bits, uma potência de dois (4096 é 4 kbit).
-        icache_size_bits        : positive                      := 4096;
+        mem_l1i_size_bits       : positive                      := 4096;
         -- Tamanho da cache de dados em bits, uma potência de dois (4096 é 4 kbit).
-        dcache_size_bits        : positive                      := 4096;
+        mem_l1d_size_bits       : positive                      := 4096;
         -- Palavras da fila de escrita da cache de dados (0 não tem fila); exige a escrita direta, que o SoC sempre usa.
-        dcache_write_buffer     : natural                       := 0;
+        mem_l1d_write_buffer    : natural                       := 0;
         -- Tamanho em KiB da memória interna da cache de dados, uma potência de dois (0 não tem).
-        dcache_scratch_kib      : natural range 0 to 256        := 0;
+        mem_l1d_scratch_kib     : natural range 0 to 256        := 0;
         -- Base em KiB da memória interna da cache de dados, um múltiplo do tamanho dela.
-        dcache_scratch_base_kib : natural                      := 0;
+        mem_l1d_scratch_base_kib : natural                     := 0;
         -- Clocks de um acerto da cache de dados, 1 ou 2: com 1 a cache lê as RAMs um ciclo antes, com o endereço
         -- efetivo que o estágio EX entrega (o_ex_ea do núcleo); 2 é o comportamento sem a leitura adiantada.
-        dcache_hit_latency      : natural range 1 to 2          := 2;
+        mem_l1d_hit_latency     : natural range 1 to 2          := 2;
         -- Largura da janela de endereços das caches, em bits: a tag guarda os bits abaixo dela (26 é 64 MiB, 27 é 128
         -- MiB); MEM_L1I_WINDOW_BITS e MEM_L1D_WINDOW_BITS do pacote de mapa têm o mesmo valor.
         cache_window_bits       : natural range 26 to 29        := 26;
@@ -129,19 +129,18 @@ entity soc is
         registered_irqs         : boolean                       := false;
         -- A cache de instruções escolhe a região pelo endereço registrado, sem a porta de seleção e sem conferir o
         -- endereço a cada consulta: tira a decodificação do PC do caminho até a cache (exige os dois clocks defasados).
-        fast_icache_select      : boolean                       := false;
+        fast_mem_l1i_select     : boolean                       := false;
         -- As memórias de instrução (BOOT_MEMORY, memória de instruções interna e a cache de instruções) leem o endereço
         -- do PC do ciclo seguinte (o_if_addr_nx do núcleo) na mesma borda do clock do núcleo, no lugar do PC atual numa
         -- borda adiantada: o laço do PC até a cache deixa de depender da fase do clock de busca, que tem de ter a fase
         -- do núcleo. A instrução do alvo de um desvio, salto ou exceção chega um ciclo depois. Sem cache de instruções
         -- vale para a BOOT_MEMORY e a memória de instruções interna.
         early_fetch_addr        : boolean                       := false;
-        -- A última página de 4 KiB da memória de dados (bits ADDR_BITS-1:12 em bypass_page) nunca é guardada na cache
-        -- de dados: ali ficam as
-        -- palavras que o hospedeiro compartilha com o programa.
+        -- A última página de 4 KiB da memória de dados (bits ADDR_BITS-1:12 em mem_l1d_bypass_page) nunca é guardada
+        -- na cache de dados: ali ficam as palavras que o hospedeiro compartilha com o programa.
         mem_l1d_bypass          : boolean                       := false;
         -- Página de 4 KiB, bits 31:12 do endereço, que a cache de dados não guarda com mem_l1d_bypass.
-        bypass_page             : std_logic_vector(ADDR_BITS - 13 downto 0) := (others => '0');
+        mem_l1d_bypass_page     : std_logic_vector(ADDR_BITS - 13 downto 0) := (others => '0');
         -- Controlador de FLASH da atualização de programa: comandos do chip (apagar, gravar, proteger) pela janela
         -- flash_ctrl_index, com a interrupção na linha LINE_FLASH e a invalidação das caches pela região gravada.
         soc_flash_ctrl          : boolean                       := false;
@@ -208,7 +207,7 @@ entity soc is
         -- Fonte do PLIC dos botões; zero os deixa sem linha.
         keys_irq_id             : natural                       := LINE_KEYS;
         -- Fonte do PLIC do controlador de FLASH; zero o deixa sem linha.
-        flash_irq_id            : natural                       := LINE_FLASH
+        flash_ctrl_irq_id       : natural                       := LINE_FLASH
     );
     port (
         -- Relógio do núcleo e das memórias de dados (estágios ID, EX e MEM).
@@ -428,7 +427,7 @@ architecture behaviour of soc is
         (DISPLAY_PRESENT, display_index, 0),
         (soc_uart_jtag, uart_jtag_index, uart_jtag_irq_id),
         (soc_uart_pins, uart_pins_index, uart_pins_irq_id),
-        (soc_flash_ctrl, flash_ctrl_index, flash_irq_id)
+        (soc_flash_ctrl, flash_ctrl_index, flash_ctrl_irq_id)
     );
     -- A tabela de periféricos inteira: os de instância única, os temporizadores e os externos.
     constant PERIPHERAL_TABLE : soc_periph_table_t := soc_periph_table(
@@ -571,11 +570,11 @@ begin
         severity failure;
 
     -- Cada cache tem ao menos duas linhas de 128 bits e tamanho em potência de dois.
-    assert (not mem_l1i) or (icache_size_bits >= 256 and is_power_of_two(icache_size_bits))
-        report "icache_size_bits deve ser potência de dois de pelo menos 256 bits com mem_l1i"
+    assert (not mem_l1i) or (mem_l1i_size_bits >= 256 and is_power_of_two(mem_l1i_size_bits))
+        report "mem_l1i_size_bits deve ser potência de dois de pelo menos 256 bits com mem_l1i"
         severity failure;
-    assert (not MEM_L1D) or (dcache_size_bits >= 256 and is_power_of_two(dcache_size_bits))
-        report "dcache_size_bits deve ser potência de dois de pelo menos 256 bits com MEM_L1D"
+    assert (not MEM_L1D) or (mem_l1d_size_bits >= 256 and is_power_of_two(mem_l1d_size_bits))
+        report "mem_l1d_size_bits deve ser potência de dois de pelo menos 256 bits com MEM_L1D"
         severity failure;
 
     -- Opções que só existem dentro de uma cache não valem sem ela.
@@ -583,11 +582,11 @@ begin
         report "mem_l1d_bypass exige MEM_L1D, a página de desvio só existe na cache de dados"
         severity failure;
     -- Sem a cache, early_fetch_addr só muda o endereço que a BOOT_MEMORY lê: a ponte de busca segue no PC atual.
-    assert fast_icache_select or (not (mem_l1i and early_fetch_addr))
-        report "early_fetch_addr exige fast_icache_select, a seleção da cache sai do endereço registrado"
+    assert fast_mem_l1i_select or (not (mem_l1i and early_fetch_addr))
+        report "early_fetch_addr exige fast_mem_l1i_select, a seleção da cache sai do endereço registrado"
         severity failure;
-    assert mem_l1i or (not fast_icache_select)
-        report "fast_icache_select exige mem_l1i, "
+    assert mem_l1i or (not fast_mem_l1i_select)
+        report "fast_mem_l1i_select exige mem_l1i, "
                & "a seleção pelo endereço registrado só existe na cache de instruções"
         severity failure;
 
@@ -602,8 +601,8 @@ begin
                & "uart_pins_index e flash_ctrl_index: um periférico presente fica fora da tabela ou dois usam o mesmo índice"
         severity failure;
     assert table_lines_valid(PERIPHERAL_TABLE, 0, SINGLE_PERIPHERALS'length - 1, plic_n_sources)
-        report "switches_irq_id, keys_irq_id, uart_jtag_irq_id, uart_pins_irq_id e flash_irq_id: uma fonte passa de "
-               & "plic_n_sources ou dois periféricos presentes usam a mesma"
+        report "switches_irq_id, keys_irq_id, uart_jtag_irq_id, uart_pins_irq_id e flash_ctrl_irq_id: uma fonte "
+               & "passa de plic_n_sources ou dois periféricos presentes usam a mesma"
         severity failure;
 
     -- Um temporizador por elemento de timer_indices, cada um com a sua linha do PLIC.
@@ -672,19 +671,19 @@ begin
             strict_periph           => strict_periph,
             periph_addr_width       => plic_addr_width,
             mem_l1i                 => mem_l1i,
-            icache_size_bits        => icache_size_bits,
-            dcache_size_bits        => dcache_size_bits,
-            dcache_write_buffer     => dcache_write_buffer,
-            dcache_scratch_kib      => dcache_scratch_kib,
-            dcache_scratch_base_kib => dcache_scratch_base_kib,
-            dcache_hit_latency      => dcache_hit_latency,
+            mem_l1i_size_bits       => mem_l1i_size_bits,
+            mem_l1d_size_bits       => mem_l1d_size_bits,
+            mem_l1d_write_buffer    => mem_l1d_write_buffer,
+            mem_l1d_scratch_kib     => mem_l1d_scratch_kib,
+            mem_l1d_scratch_base_kib => mem_l1d_scratch_base_kib,
+            mem_l1d_hit_latency     => mem_l1d_hit_latency,
             cache_window_bits       => cache_window_bits,
             hpm_counters            => hpm_counters,
             hpm_width               => hpm_width,
-            fast_icache_select      => fast_icache_select,
+            fast_mem_l1i_select     => fast_mem_l1i_select,
             early_fetch_addr        => early_fetch_addr,
             mem_l1d_bypass          => mem_l1d_bypass,
-            bypass_page             => bypass_page
+            mem_l1d_bypass_page     => mem_l1d_bypass_page
         )
         port map (
             i_clk_core     => i_clk_core,
@@ -806,7 +805,7 @@ begin
             uart_jtag_irq_id    => uart_jtag_irq_id,
             switches_irq_id     => switches_irq_id,
             keys_irq_id         => keys_irq_id,
-            flash_irq_id        => flash_irq_id
+            flash_ctrl_irq_id   => flash_ctrl_irq_id
         )
         port map (
             i_clk               => i_clk_core,

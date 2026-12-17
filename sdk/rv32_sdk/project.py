@@ -272,7 +272,7 @@ def validate(platform: dict[str, Any]) -> None:
         Se a plataforma não atende ao SDK.
     """
     core = platform.get("core", {})
-    if core.get("type") != 32 or str(core.get("base", "")).upper() != "I":
+    if core.get("xlen") != 32 or str(core.get("base", "")).upper() != "I":
         raise SystemExit("O SDK exige um núcleo RV32I (com ou sem extensões)")
     memory = platform.get("memory", {})
     # Cada lado é uma lista de memórias, que o Tools confere e o núcleo

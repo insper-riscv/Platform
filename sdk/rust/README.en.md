@@ -29,7 +29,7 @@ The SDK adds the project's driver crates to `Cargo.toml`. Handwritten dependenci
 
 | Example | What it shows | Peripherals of the project |
 | :--- | :--- | :--- |
-| `peripherals` | `Vec`, `String` and the drivers | `clint,plic,timer,sw,key,display` |
+| `peripherals` | `Vec`, `String` and the drivers | `clint,plic,timer,switches,keys,display` |
 | `stepper` | Stepper motor on a board | `clint,gpio` |
 
 ## 4. Runtime

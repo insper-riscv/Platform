@@ -32,6 +32,17 @@ O `riscv-tools` e o SDK passam ao testbench as variáveis abaixo, que o `config.
 | `GOLDEN_PATH` | Conteúdo esperado da memória de dados, num teste de memória | `riscv-tools` |
 | `RV32_SIM_STDOUT_FILE` | Arquivo que recebe o `stdout` do programa | SDK, em `sim.env` |
 
+## 2. Barramentos de Dados
+
+O testbench procura o resultado do programa nas escritas de dados, em dois conjuntos de sinais do topo.
+
+| Prefixo | Memória de dados | A escrita termina com |
+| :--- | :--- | :--- |
+| `data_` | Dentro do núcleo | `data_en` e `data_wren` altos |
+| `data_ext_` | No chip externo, com ou sem cache de dados | `data_ext_wren`, `data_ext_ready` e `data_ext_advance` altos |
+
+No barramento do chip, a cache de dados troca os bits altos do endereço pela base da região, então o testbench usa só o deslocamento dentro da janela de 64 MiB.
+
 ---
 
 Copyright 2026 Insper. Licenciado sob a [Apache License, Version 2.0](../../LICENSE).

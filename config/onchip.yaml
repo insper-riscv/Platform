@@ -1,4 +1,4 @@
-# Memória de dados na SDRAM da placa, a de instruções emulada.
+# Memórias de instruções e de dados emuladas em blocos do FPGA.
 toolchain:
   gcc: riscv32-unknown-elf-gcc
   objcopy: riscv32-unknown-elf-objcopy
@@ -26,7 +26,6 @@ quartus:
   instr_mem_instances: []
   program_wait_seconds: 15
   poll_interval_seconds: 2.5
-  default_timeout_s: 15
-  data_backend: sdram_debug
-  sdram_debug_instance: 3
-  sdram_debug_protocol: memory-v0.6
+  default_timeout_seconds: 15
+  data_backend: ismce
+  data_mem_instance: 0
