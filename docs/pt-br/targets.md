@@ -23,6 +23,8 @@ A memória de inicialização, chamada `BOOT_MEMORY` nos arquivos, guarda o cód
 | `video` | Framebuffer indexado de 320 por 200 |
 | `peripherals` | Os que um projeto pode pedir pelo nome, cada um com a chave, o bloco de endereços e o papel de `io` ou de `buses` da placa que o liga |
 
+Nos nomes de periféricos, o nome sem dígito é a primeira instância e o dígito no fim é o índice das seguintes, como em `i2c` e `i2c1`. A chave usada no programa em C pode trazer o índice zero, como `I2C0`, `ETH0`, `ADC0` e `SPI0`.
+
 ## 3. Simulação
 
 `targets/simulation.yaml` descreve um projeto sem placa, simulado no topo `modular_sim_top`.

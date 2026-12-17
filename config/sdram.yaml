@@ -11,7 +11,7 @@ paths:
   c_dir: tests/c
   asm_dir: tests/asm
   # O projeto acrescenta o stdio do console dele: Platform/runtime/jtag/stdio.c ou
-  # Platform/runtime/pinos/stdio.c, conforme o `console` do platform.yaml.
+  # Platform/runtime/pins/stdio.c, conforme o `console` do platform.yaml.
   sources:
     - Platform/runtime/_exit.c
 emulator:

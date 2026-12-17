@@ -371,7 +371,7 @@ begin
 
     inst_cache : entity work.dcache
         generic map (
-            base_sdram => base, write_through => write_through
+            base_data => base, write_through => write_through
         )
         port map (
             i_clk         => i_clk,

@@ -10,7 +10,7 @@
 | `src/soc/`, `src/interconnect/` | SoC e interconector em VHDL-2008 |
 | `src/boot/boot_core.S` | Código comum de inicialização |
 | `src/simulation/`, `testbench/` | Topo de simulação e testes cocotb |
-| `runtime/` | Suporte de execução dos programas em C, com um `stdio.c` por console (`jtag/` e `pinos/`), o `_exit.c` e o `spike_exit.S` |
+| `runtime/` | Suporte de execução dos programas em C, com um `stdio.c` por console (`jtag/` e `pins/`), o `_exit.c` e o `spike_exit.S` |
 | `sdk/` | SDK dos programas em [C, C++ e Rust](../../sdk/README.md), com os drivers dos periféricos |
 | `config/` | Configurações de ferramentas que um projeto estende |
 | `targets/` | Padrões de um projeto novo para cada alvo |

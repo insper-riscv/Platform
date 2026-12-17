@@ -10,7 +10,7 @@
 | `src/soc/`, `src/interconnect/` | SoC and interconnect in VHDL-2008 |
 | `src/boot/boot_core.S` | Common startup code |
 | `src/simulation/`, `testbench/` | Simulation top and cocotb tests |
-| `runtime/` | Runtime support for C programs, with one `stdio.c` per console (`jtag/` and `pinos/`), `_exit.c` and `spike_exit.S` |
+| `runtime/` | Runtime support for C programs, with one `stdio.c` per console (`jtag/` and `pins/`), `_exit.c` and `spike_exit.S` |
 | `sdk/` | SDK of the programs in [C, C++ and Rust](../../sdk/README.en.md), with the peripheral drivers |
 | `config/` | Tool configurations that a project extends |
 | `targets/` | Defaults of a new project for each target |

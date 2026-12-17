@@ -41,7 +41,7 @@ entity soc_peripherals is
         -- Largura do endereço de palavra dos periféricos externos.
         ext_addr_width      : positive range 1 to 26;
         -- O papel das chaves existe.
-        has_switches_role   : boolean;
+        soc_switches        : boolean;
         -- Índice das chaves.
         switches_index      : natural;
         -- Número de chaves.
@@ -49,7 +49,7 @@ entity soc_peripherals is
         -- Chaves ativas em nível baixo no pino.
         switches_active_low : boolean;
         -- O papel dos botões existe.
-        has_keys_role       : boolean;
+        soc_keys            : boolean;
         -- Índice dos botões.
         keys_index          : natural;
         -- Número de botões.
@@ -57,7 +57,7 @@ entity soc_peripherals is
         -- Botões ativos em nível baixo no pino.
         keys_active_low     : boolean;
         -- O papel do display existe.
-        has_display_role    : boolean;
+        soc_display         : boolean;
         -- Índice do display.
         display_index       : natural;
         -- Número de dígitos do display.
@@ -264,12 +264,12 @@ begin
     -- Cada interrupção vai à linha do PLIC que a tabela dá ao periférico; fonte zero a deixa sem linha. Uma fonte
     -- acima de plic_n_sources não é ligada aqui, para a asserção do soc a recusar com o nome do generic.
 
-    gen_switches_line : if has_switches_role and switches_irq_id > 0 and switches_irq_id <= plic_n_sources generate
+    gen_switches_line : if soc_switches and switches_irq_id > 0 and switches_irq_id <= plic_n_sources generate
     begin
         irq_lines(switches_irq_id) <= switches_irq;
     end generate gen_switches_line;
 
-    gen_keys_line : if has_keys_role and keys_irq_id > 0 and keys_irq_id <= plic_n_sources generate
+    gen_keys_line : if soc_keys and keys_irq_id > 0 and keys_irq_id <= plic_n_sources generate
     begin
         irq_lines(keys_irq_id) <= keys_irq;
     end generate gen_keys_line;
@@ -289,7 +289,7 @@ begin
         irq_lines(uart_pins_irq_id) <= uart_pins_irq;
     end generate gen_uart_pins_line;
 
-    gen_switches : if has_switches_role generate
+    gen_switches : if soc_switches generate
     begin
 
         inst_switches : entity work.gpio
@@ -316,7 +316,7 @@ begin
 
     end generate gen_switches;
 
-    gen_keys : if has_keys_role generate
+    gen_keys : if soc_keys generate
     begin
 
         inst_keys : entity work.gpio
@@ -343,7 +343,7 @@ begin
 
     end generate gen_keys;
 
-    gen_display : if has_display_role generate
+    gen_display : if soc_display generate
     begin
 
         inst_display : entity work.seg_display
@@ -372,7 +372,7 @@ begin
 
     end generate gen_display;
 
-    -- O console é um só bloco de periférico; o backend ("jtag" ou "pinos") é a escolha da instância.
+    -- O console é um só bloco de periférico; o backend ("jtag" ou "pins") é a escolha da instância.
 
     gen_uart_jtag : if soc_uart_jtag generate
     begin
@@ -428,7 +428,7 @@ begin
 
     end generate gen_flash_ctrl;
 
-    gen_no_display : if not has_display_role generate
+    gen_no_display : if not soc_display generate
     begin
         o_display_tdo  <= '0';
         o_display_fail <= '0';
@@ -504,7 +504,7 @@ begin
 
         inst_uart_pins : entity work.console
             generic map (
-                backend   => "pinos",
+                backend   => "pins",
                 tx_invert => uart_tx_invert,
                 rx_invert => uart_rx_invert
             )

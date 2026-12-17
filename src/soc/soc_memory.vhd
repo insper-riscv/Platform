@@ -4,7 +4,7 @@
 -- O bloco leva os pedidos do hart (cache de instruções ou ponte de busca, e dados) às
 -- faces dos chips externos. A face que não existe na plataforma fica parada.
 --
---   | instr_port | data_port | Instruções                    | Dados                          |
+--   | instr_on_bus | data_on_bus | Instruções                    | Dados                          |
 --   | sim        | sim       | roteador, árbitro e chips     | roteador, chip de RAM          |
 --   | sim        | não       | árbitro e chip de FLASH       | roteador, árbitro e FLASH      |
 --   | não        | sim       | (memória direta do núcleo)    | direto ao chip de RAM          |
@@ -23,9 +23,9 @@ use work.soc_pkg.all;
 entity soc_memory is
     generic (
         -- A memória de instruções é alcançada pelo barramento.
-        instr_port        : boolean;
+        instr_on_bus      : boolean;
         -- A memória de dados é alcançada pelo barramento.
-        data_port         : boolean;
+        data_on_bus       : boolean;
         -- Existe cache de instruções; sem ela, a ponte de busca.
         mem_l1i           : boolean;
         -- Tamanho da BOOT_MEMORY em KiB, onde a memória de instruções começa.
@@ -52,10 +52,10 @@ entity soc_memory is
         i_data_req  : in    soc_mem_req_t;
         -- Resposta aos dados.
         o_data_rsp  : out   soc_mem_rsp_t;
-        -- Chip de FLASH: pedido.
-        o_flash_req : out   soc_mem_req_t;
-        -- Chip de FLASH: resposta.
-        i_flash_rsp : in    soc_mem_rsp_t;
+        -- Chip de instruções: pedido.
+        o_imem_req  : out   soc_mem_req_t;
+        -- Chip de instruções: resposta.
+        i_imem_rsp  : in    soc_mem_rsp_t;
         -- Chip de RAM, porta de dados: pedido.
         o_dmemd_req  : out   soc_mem_req_t;
         -- Chip de RAM, porta de dados: resposta.
@@ -116,11 +116,11 @@ begin
     o_fetch_rsp <= fetch_rsp;
     o_instr_rsp <= id_rsp;
     o_data_rsp  <= dd_rsp;
-    o_flash_req <= fc_req;
+    o_imem_req  <= fc_req;
 
     -- Instruções via porta, sem cache: a ponte de busca, que guarda só a linha corrente.
 
-    gen_ifetch : if instr_port and not mem_l1i generate
+    gen_ifetch : if instr_on_bus and not mem_l1i generate
     begin
 
         inst_ifetch : entity work.ifetch_bridge
@@ -152,21 +152,21 @@ begin
 
     -- Com cache de instruções, o pedido vem dela.
 
-    gen_cached_fetch : if instr_port and mem_l1i generate
+    gen_cached_fetch : if instr_on_bus and mem_l1i generate
     begin
         id_req <= i_instr_req;
     end generate gen_cached_fetch;
 
     -- Sem a memória de instruções via porta, a face do chip de FLASH fica parada.
 
-    gen_flash_idle : if not instr_port generate
+    gen_flash_idle : if not instr_on_bus generate
     begin
         fc_req <= SOC_MEM_REQ_IDLE;
     end generate gen_flash_idle;
 
     -- Só a memória de dados via porta: o lado da memória dos dados fala direto com o chip de RAM.
 
-    gen_direct_data : if data_port and not instr_port generate
+    gen_direct_data : if data_on_bus and not instr_on_bus generate
     begin
         o_dmemd_req <= i_data_req;
         dd_rsp     <= i_dmemd_rsp;
@@ -174,14 +174,14 @@ begin
 
     -- Sem a memória de dados via porta, a face do chip de RAM dos dados fica parada.
 
-    gen_ramd_idle : if not data_port generate
+    gen_ramd_idle : if not data_on_bus generate
     begin
         o_dmemd_req <= SOC_MEM_REQ_IDLE;
     end generate gen_ramd_idle;
 
     -- A porta de instruções do chip de RAM só existe com as duas memórias via porta.
 
-    gen_rami_idle : if not (instr_port and data_port) generate
+    gen_rami_idle : if not (instr_on_bus and data_on_bus) generate
     begin
         o_dmemi_req <= SOC_MEM_REQ_IDLE;
     end generate gen_rami_idle;
@@ -189,7 +189,7 @@ begin
     -- Só a memória de instruções via porta: o roteador leva os dados das instruções ao chip, e o que cai fora dela
     -- responde zero.
 
-    gen_instr_only : if instr_port and not data_port generate
+    gen_instr_only : if instr_on_bus and not data_on_bus generate
     begin
         sd_rsp <= (ready => '1', rdata => (others => '0'), rdata_x => (others => '0'));
         fa_req <= id_req;
@@ -198,7 +198,7 @@ begin
 
     -- A memória de instruções via porta: o roteador dos dados e o árbitro entre a busca e os dados no chip de FLASH.
 
-    gen_instr_path : if instr_port generate
+    gen_instr_path : if instr_on_bus generate
     begin
 
         inst_router_d : entity work.mem_region_router
@@ -264,9 +264,9 @@ begin
                 o_rden      => fc_req.rden,
                 o_line      => fc_req.line,
                 o_advance   => fc_req.advance,
-                i_ready     => i_flash_rsp.ready,
-                i_rdata     => i_flash_rsp.rdata,
-                i_rdata_x   => i_flash_rsp.rdata_x
+                i_ready     => i_imem_rsp.ready,
+                i_rdata     => i_imem_rsp.rdata,
+                i_rdata_x   => i_imem_rsp.rdata_x
             );
 
     end generate gen_instr_path;
@@ -274,7 +274,7 @@ begin
     -- As duas memórias via porta: o roteador da busca separa as instruções do chip de RAM, e o dos dados
     -- entrega o que não é instrução ao chip.
 
-    gen_routed : if instr_port and data_port generate
+    gen_routed : if instr_on_bus and data_on_bus generate
     begin
 
         inst_router_i : entity work.mem_region_router
