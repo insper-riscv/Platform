@@ -207,6 +207,8 @@ entity modular_sim_top is
         i_uart_state_uir : in    std_logic                     := '0';
         -- Linha serial de recepção da UART via pinos.
         i_uart_rx        : in    std_logic                     := '1';
+        -- Interrupção não mascarável do núcleo (Smrnmi), de nível.
+        i_nmi            : in    std_logic                     := '0';
         -- Linha serial de transmissão da UART via pinos.
         o_uart_tx        : out   std_logic
     );
@@ -460,6 +462,7 @@ begin
             i_uart_state_udr  => i_uart_state_udr,
             i_uart_state_uir  => i_uart_state_uir,
             i_uart_rx         => i_uart_rx,
+            i_nmi             => i_nmi,
             o_uart_tx         => o_uart_tx
         );
 
