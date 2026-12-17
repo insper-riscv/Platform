@@ -32,6 +32,17 @@ The `testbench/test_c_program.py` testbench reads these variables, which the `si
 | `GOLDEN_PATH` | Expected data memory contents, in a memory test | `riscv-tools` |
 | `RV32_SIM_STDOUT_FILE` | File that receives the program `stdout` | SDK, in `sim.env` |
 
+## 2. Data Buses
+
+The testbench looks for the result of the program in the data writes, on two sets of signals of the top.
+
+| Prefix | Data memory | The write ends with |
+| :--- | :--- | :--- |
+| `data_` | Inside the core | `data_en` and `data_wren` high |
+| `data_ext_` | On the external chip, with or without data cache | `data_ext_wren`, `data_ext_ready` and `data_ext_advance` high |
+
+On the chip bus, the data cache replaces the upper bits of the address with the base of the region, so the testbench uses only the offset inside the 64 MiB window.
+
 ---
 
 Copyright 2026 Insper. Licensed under the [Apache License, Version 2.0](../../LICENSE).

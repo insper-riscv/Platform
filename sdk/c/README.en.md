@@ -27,8 +27,8 @@ The measurements are the `text` field of `riscv32-unknown-elf-size` over one-lin
 
 | Example | What it shows | Peripherals of the project |
 | :--- | :--- | :--- |
-| `gpio` | Pins and events | `sw,key` |
-| `peripherals` | TIMER, UART, DISPLAY, CLINT and PLIC | `clint,plic,timer,sw,key,display` |
+| `gpio` | Pins and events | `switches,keys` |
+| `peripherals` | TIMER, UART, DISPLAY, CLINT and PLIC | `clint,plic,timer,switches,keys,display` |
 | `stepper` | Stepper motor on a board | `clint,gpio` |
 
 ---

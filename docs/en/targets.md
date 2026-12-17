@@ -36,7 +36,7 @@ In the peripheral names, the name without a digit is the first instance and the 
 | `memory` | 4K boot at `0x00000000`, 64K of instructions at `0x00001000` and 64K of data at `0x00100000`, all `onchip` |
 | `console` | `jtag` |
 | `interrupts` | `clock_hz` and `mtime_hz` at 10 MHz and PLIC priorities with 3 bits |
-| `peripherals` | `uart`, `clint`, `plic`, `timer`, `sw`, `key` and `display`, those the top models. `clint` and `plic` enter the SoC through the generated core configuration, and the others through the `soc_*` generics of the top |
+| `peripherals` | `uart`, `clint`, `plic`, `timer`, `switches`, `keys` and `display`, those the top models. `clint` and `plic` enter the SoC through the generated core configuration, and the others through the `soc_*` generics of the top |
 
 ## 4. ASIC
 
@@ -45,7 +45,7 @@ In the peripheral names, the name without a digit is the first instance and the 
 The memories are black boxes, which synthesis does not open and simulation replaces with models. Synthesis ends in a netlist, the list of logic gates and blocks of the circuit, with no layout. An example:
 
 ```bash
-riscv-tools new-project --new "My ASIC" --target asic --peripherals clint,plic,timer,sw,key,display
+riscv-tools new-project --new "My ASIC" --target asic --peripherals clint,plic,timer,switches,keys,display
 cd my-asic/hardware
 riscv-tools asic check --platform src/asic/my-asic/platform.yaml
 riscv-tools --config src/asic/my-asic/config.yaml compile --emit mif

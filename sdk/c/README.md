@@ -27,8 +27,8 @@ As medidas são o campo `text` do `riscv32-unknown-elf-size` sobre programas de 
 
 | Exemplo | O que mostra | Periféricos do projeto |
 | :--- | :--- | :--- |
-| `gpio` | Pinos e eventos | `sw,key` |
-| `peripherals` | TIMER, UART, DISPLAY, CLINT e PLIC | `clint,plic,timer,sw,key,display` |
+| `gpio` | Pinos e eventos | `switches,keys` |
+| `peripherals` | TIMER, UART, DISPLAY, CLINT e PLIC | `clint,plic,timer,switches,keys,display` |
 | `stepper` | Motor de passo numa placa | `clint,gpio` |
 
 ---

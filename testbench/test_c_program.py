@@ -9,10 +9,13 @@ O topo monta a memória de dados de dois jeitos conforme a arquitetura (ver
 modular_sim_top), e o mesmo programa roda nos dois:
 
 - Memória do núcleo (sem cache de dados e sem chip externo): o barramento
-  ram_* do topo, escrito quando ram_en e ram_wren estão altos.
+  data_* do topo, escrito quando data_en e data_wren estão altos.
 - Memória via porta (chip externo ou atrás da cache de dados): o barramento
-  externo sdram_*, cuja escrita termina quando sdram_ready e mem_advance
-  estão altos na borda do clock do núcleo.
+  do chip, data_ext_*, cuja escrita termina quando data_ext_ready e
+  data_ext_advance estão altos na borda do clock do núcleo. A cache de
+  dados escreve no chip a cada store, com os bits altos do endereço
+  trocados pela base da região no barramento, então o testbench só usa o
+  deslocamento dentro da janela e o soma a DATA_BASE.
 
 Um topo com dois relógios defasados e sem gerador próprio (o do alvo
 ASIC) recebe o segundo de SIM_DELAYED_CLOCK, atrasado de
@@ -55,6 +58,8 @@ DATA_END = (TOHOST_ADDR | 0xFFF) + 1
 # esse código.
 TOHOST_PASS = 1
 FULL_WORD = 0xF
+# A menor janela de endereços que a cache de dados guarda (64 MiB).
+CACHE_WINDOW_BYTES = 1 << 26
 _golden_path_env = os.environ.get("GOLDEN_PATH", "")
 GOLDEN_PATH = Path(_golden_path_env) if _golden_path_env else None
 TEST_NAME = os.environ.get("TEST_NAME", "?")
@@ -91,21 +96,16 @@ def retired_now(dut: Any) -> int:
         return 0
 
 
-def bus_write(
-    dut: Any, enable: str, done: str | None
-) -> tuple[int, int, int] | None:
+def bus_write(dut: Any, prefix: str) -> tuple[int, int, int] | None:
     """Lê a escrita que termina nesta borda de um dos barramentos.
 
     Parameters
     ----------
     dut : Any
         O topo sob teste.
-    enable : str
-        Prefixo do barramento, ``ram`` (memória do núcleo) ou ``sdram``
-        (externo).
-    done : str or None
-        Nome do sinal que marca o fim do acesso, ou None quando a
-        escrita vale enquanto os sinais de habilitação estão altos.
+    prefix : str
+        Prefixo do barramento, ``data`` (memória do núcleo) ou
+        ``data_ext`` (chip externo).
 
     Returns
     -------
@@ -114,22 +114,21 @@ def bus_write(
         não termina escrita nenhuma.
     """
     # O topo só tem o barramento da arquitetura que monta.
-    if not hasattr(dut, f"{enable}_wren"):
+    if not hasattr(dut, f"{prefix}_wren"):
         return None
-    if getattr(dut, f"{enable}_wren").value != 1:
-        return None
-    gate = "ram_en" if enable == "ram" else "mem_advance"
-    if getattr(dut, gate).value != 1:
-        return None
-    if done is not None and getattr(dut, done).value != 1:
-        return None
+    gates = ("ready", "advance") if prefix == "data_ext" else ("en",)
+    for name in ("wren", *gates):
+        if getattr(dut, f"{prefix}_{name}").value != 1:
+            return None
     try:
-        address = int(getattr(dut, f"{enable}_addr").value)
-        wdata = int(getattr(dut, f"{enable}_wdata").value)
-        byteena = int(getattr(dut, f"{enable}_byteena").value)
+        address = int(getattr(dut, f"{prefix}_addr").value)
+        wdata = int(getattr(dut, f"{prefix}_wdata").value)
+        byteena = int(getattr(dut, f"{prefix}_byteena").value)
     except ValueError:
         # Endereço ou dado indefinido: nada a aproveitar.
         return None
+    if prefix == "data_ext":
+        address = DATA_BASE + (address - DATA_BASE) % CACHE_WINDOW_BYTES
     return address, wdata, byteena
 
 
@@ -168,8 +167,8 @@ class DataImage:
             esta borda não escreve nela.
         """
         for write in (
-            bus_write(self.dut, "ram", None),
-            bus_write(self.dut, "sdram", "sdram_ready"),
+            bus_write(self.dut, "data"),
+            bus_write(self.dut, "data_ext"),
         ):
             if write is None:
                 continue

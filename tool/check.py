@@ -22,7 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MODULES = ("Common-Components", "Core", "Memory", "Peripherals")
 ORGANIZATION = "https://github.com/insper-riscv"
-SDK_PERIPHERALS = "clint,plic,timer,sw,key,display"
+SDK_PERIPHERALS = "clint,plic,timer,switches,keys,display"
 PROGRAM = (
     "#include <stdio.h>",
     "int main(void) {",
@@ -238,6 +238,9 @@ def check_boards(work: Path) -> None:
 def check_simulation(work: Path) -> None:
     """Confira o alvo de simulação: hex no `sim` e mif no `spike-run`.
 
+    O `sim` roda com a memória de dados dentro do núcleo e, depois, no
+    chip externo, sem cache e com a cache de dados.
+
     Parameters
     ----------
     work : Path
@@ -255,6 +258,20 @@ def check_simulation(work: Path) -> None:
         ("spike-run",),
     ):
         run(["riscv-tools", "--config", config, *step], cwd=folder)
+    for memory in ("data=ext", "data=ext,dcache=on"):
+        print(f"==> simulação: --memory {memory}", flush=True)
+        for step in (("compile", "--emit", "hex"), ("sim",)):
+            run(
+                [
+                    "riscv-tools",
+                    "--memory",
+                    memory,
+                    "--config",
+                    config,
+                    *step,
+                ],
+                cwd=folder,
+            )
 
 
 def check_asic(work: Path) -> None:

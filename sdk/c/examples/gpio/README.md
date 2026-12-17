@@ -3,7 +3,7 @@
 🌐 [Português](https://github.com/insper-riscv/Platform/blob/main/sdk/c/examples/gpio/README.md) · [English](https://github.com/insper-riscv/Platform/blob/main/sdk/c/examples/gpio/README.en.md)
 
 Direção, escrita, alternância e eventos por pino nas chaves e nos botões.
-Exige um projeto de simulação com `--peripherals sw,key`.
+Exige um projeto de simulação com `--peripherals switches,keys`.
 
 ---
 

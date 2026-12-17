@@ -36,7 +36,7 @@ Nos nomes de periféricos, o nome sem dígito é a primeira instância e o dígi
 | `memory` | Inicialização de 4K em `0x00000000`, instruções de 64K em `0x00001000` e dados de 64K em `0x00100000`, todas `onchip` |
 | `console` | `jtag` |
 | `interrupts` | `clock_hz` e `mtime_hz` a 10 MHz e prioridades do PLIC com 3 bits |
-| `peripherals` | `uart`, `clint`, `plic`, `timer`, `sw`, `key` e `display`, os que o topo modela. `clint` e `plic` entram no SoC pela configuração gerada do núcleo, e os demais pelos generics `soc_*` do topo |
+| `peripherals` | `uart`, `clint`, `plic`, `timer`, `switches`, `keys` e `display`, os que o topo modela. `clint` e `plic` entram no SoC pela configuração gerada do núcleo, e os demais pelos generics `soc_*` do topo |
 
 ## 4. ASIC
 
@@ -45,7 +45,7 @@ Nos nomes de periféricos, o nome sem dígito é a primeira instância e o dígi
 As memórias são caixas-pretas, que a síntese não abre e que a simulação substitui por modelos. A síntese termina numa netlist, a lista de portas lógicas e blocos do circuito, sem layout. Um exemplo:
 
 ```bash
-riscv-tools new-project --new "Meu ASIC" --target asic --peripherals clint,plic,timer,sw,key,display
+riscv-tools new-project --new "Meu ASIC" --target asic --peripherals clint,plic,timer,switches,keys,display
 cd meu-asic/hardware
 riscv-tools asic check --platform src/asic/meu-asic/platform.yaml
 riscv-tools --config src/asic/meu-asic/config.yaml compile --emit mif
