@@ -68,7 +68,11 @@ entity soc_tile is
         -- Uma página da memória de dados nunca é guardada na cache de dados.
         mem_l1d_bypass          : boolean;
         -- Essa página, bits ADDR_BITS-1:12 do endereço.
-        bypass_page             : std_logic_vector(ADDR_BITS - 13 downto 0)
+        bypass_page             : std_logic_vector(ADDR_BITS - 13 downto 0);
+        -- Endereço do tratador da interrupção não mascarável do núcleo (ISA_SMRNMI), alinhado a 4 bytes.
+        nmi_vector              : word_st                       := std_logic_vector(to_unsigned(4, XLEN));
+        -- Endereço do tratador das exceções tomadas com mnstatus.NMIE em '0' (ISA_SMRNMI), alinhado a 4 bytes.
+        nmi_exc_vector          : word_st                       := std_logic_vector(to_unsigned(8, XLEN))
     );
     port (
         -- Relógio do núcleo e das memórias de dados.
@@ -109,6 +113,8 @@ entity soc_tile is
         i_dmem_rdata   : in    word_st;
         -- Interrupções de máquina e mtime.
         i_irq          : in    soc_irq_t;
+        -- Interrupção não mascarável do núcleo (Smrnmi), de nível, já no domínio de clock do núcleo.
+        i_nmi          : in    std_logic := '0';
         -- Janela de periféricos: endereço, dado e habilitação de bytes.
         o_periph       : out   soc_periph_req_t;
         -- Janela de periféricos: pulso de escrita, um bit por periférico.
@@ -278,9 +284,12 @@ begin
             hpm_counters     => hpm_counters,
             hpm_width        => hpm_width,
             time_external    => PRIV_M_INTERRUPTS,
-            early_fetch_addr => early_fetch_addr
+            early_fetch_addr => early_fetch_addr,
+            nmi_vector       => nmi_vector,
+            nmi_exc_vector   => nmi_exc_vector
         )
         port map (
+            i_nmi              => i_nmi,
             o_trap             => open,
             o_retire           => o_retire,
             o_trap_cause       => open,

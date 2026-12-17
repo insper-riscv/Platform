@@ -208,7 +208,11 @@ entity soc is
         -- Fonte do PLIC dos botões; zero os deixa sem linha.
         keys_irq_id             : natural                       := LINE_KEYS;
         -- Fonte do PLIC do controlador de FLASH; zero o deixa sem linha.
-        flash_irq_id            : natural                       := LINE_FLASH
+        flash_irq_id            : natural                       := LINE_FLASH;
+        -- Endereço do tratador da interrupção não mascarável do núcleo (ISA_SMRNMI), alinhado a 4 bytes.
+        nmi_vector              : word_st                       := std_logic_vector(to_unsigned(4, XLEN));
+        -- Endereço do tratador das exceções tomadas com mnstatus.NMIE em '0' (ISA_SMRNMI), alinhado a 4 bytes.
+        nmi_exc_vector          : word_st                       := std_logic_vector(to_unsigned(8, XLEN))
     );
     port (
         -- Relógio do núcleo e das memórias de dados (estágios ID, EX e MEM).
@@ -217,6 +221,8 @@ entity soc is
         i_clk_fetch         : in    std_logic;
         -- Reset, ativo em '1'.
         i_rst               : in    std_logic                     := '0';
+        -- Interrupção não mascarável do núcleo (Smrnmi), de nível e sem relação com os clocks; o SoC a sincroniza.
+        i_nmi               : in    std_logic                     := '0';
         -- Pulso de retirada de instrução do núcleo, que o testbench conta para o CPI.
         o_retire            : out   std_logic;
         -- Endereço de palavra da busca de instrução, para a BOOT_MEMORY e a memória de instruções interna.
@@ -459,6 +465,8 @@ architecture behaviour of soc is
     signal irq_lines    : std_logic_vector(plic_n_sources downto 1);
     -- Interrupções de máquina e mtime, do CLINT e do PLIC para o hart.
     signal irq          : soc_irq_t;
+    -- Interrupção não mascarável sincronizada no clock do núcleo.
+    signal nmi_sync     : std_logic_vector(0 downto 0);
 
     -- Busca de instrução do hart para a ponte de busca, e a resposta.
     signal fetch_req : soc_fetch_req_t;
@@ -659,6 +667,14 @@ begin
     o_dmemi_line    <= dmemi_req.line;
     o_dmemi_advance <= dmemi_req.advance;
 
+    inst_nmi_sync : entity work.synchronizer
+        port map (
+            i_clk  => i_clk_core,
+            i_rst  => i_rst,
+            i_d(0) => i_nmi,
+            o_d    => nmi_sync
+        );
+
     inst_tile : entity work.soc_tile
         generic map (
             instr_on_bus            => instr_on_bus,
@@ -684,9 +700,12 @@ begin
             fast_icache_select      => fast_icache_select,
             early_fetch_addr        => early_fetch_addr,
             mem_l1d_bypass          => mem_l1d_bypass,
-            bypass_page             => bypass_page
+            bypass_page             => bypass_page,
+            nmi_vector              => nmi_vector,
+            nmi_exc_vector          => nmi_exc_vector
         )
         port map (
+            i_nmi          => nmi_sync(0),
             i_clk_core     => i_clk_core,
             i_clk_fetch    => i_clk_fetch,
             i_rst          => i_rst,
