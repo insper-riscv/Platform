@@ -36,6 +36,12 @@ The SDK adds the project's driver crates to `Cargo.toml`. Handwritten dependenci
 
 The `runtime/` crate (`rv32-runtime`) provides `entry!`, the allocator over the picolibc `malloc`, `print!`, `println!` and the `panic_handler`, which prints the message and loops. In a simulation, a `panic` shows up as a timeout.
 
+## 5. Build and debugging
+
+In an image with `libs-build`, `core` and `alloc` are compiled for the core of the platform on first use, without `rustup` targets. The toolchain needs the `rust-src` component, which the Dev Container installs.
+
+The template's `Cargo.toml` turns on debug information in the `release` profile, without changing the programmed image. Debugging with GDB is in [section 8 of the SDK](../README.en.md#8-generated-libraries-and-debugging).
+
 ---
 
 Copyright 2026 Insper. Licensed under the [Apache License, Version 2.0](../../LICENSE).

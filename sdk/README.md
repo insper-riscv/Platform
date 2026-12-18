@@ -95,7 +95,27 @@ As tarefas `RV32:` chamam os comandos da seção 4. A extensão do repositório 
 
 Para gravar placas de dentro do container, defina `RV32_QUARTUS_DIR` no computador com a pasta `25.1std` do Quartus antes de abrir o container.
 
-## 8. Verificação
+## 8. Bibliotecas geradas e depuração
+
+Numa imagem que tem o `libs-build`, as bibliotecas do núcleo que não vêm prontas são geradas no primeiro uso, o que leva alguns minutos, e ficam no cache `hardware/build/libs`.
+
+| Linguagem | O que é gerado |
+| :--- | :--- |
+| C | libc e libm |
+| C++ | libc, libm, `libstdc++` e os cabeçalhos, que o clangd também passa a ler |
+| Rust | `core` e `alloc`, com o alvo e as extensões do núcleo, sem alvos do `rustup` |
+
+Numa imagem sem o `libs-build`, valem as bibliotecas que a toolchain e o `rustup` trazem.
+
+O cache ganha o arquivo `gdbinit`, que mostra ao GDB onde estão os fontes das bibliotecas. Na raiz do projeto:
+
+```bash
+riscv32-unknown-elf-gdb -x hardware/build/libs/gdbinit <programa>.elf
+```
+
+O `.elf` do programa fica em `build/`, ao lado das imagens. O arquivo `gdbinit` só existe depois que alguma biblioteca foi gerada.
+
+## 9. Verificação
 
 ```bash
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -w /w \
