@@ -18,6 +18,7 @@ from rv32_sdk import (
     driver_metadata,
     drivers,
     editor,
+    libs,
     new,
     run,
     rust_support,
@@ -410,3 +411,145 @@ def test_a_board_platform_refuses_to_simulate(tmp_path: Path) -> None:
     app.target = "fpga"
     with pytest.raises(SystemExit, match="não tem simulação"):
         run.simulate(as_app(app), io.StringIO())
+
+
+def answer(
+    monkeypatch: pytest.MonkeyPatch, text: str, commands: list[list[str]]
+) -> None:
+    """Faça o `build-libs` falso responder o texto dado."""
+
+    def fake(command: list[str], **_options: object) -> SimpleNamespace:
+        """Guarda o comando e devolve a resposta."""
+        commands.append(command)
+        return SimpleNamespace(stdout=text, returncode=0)
+
+    monkeypatch.setattr(libs.subprocess, "run", fake)
+
+
+def libs_app(tmp_path: Path, language: str) -> App:
+    """Cria um programa falso com a plataforma em `tmp_path`."""
+    return as_app(
+        SimpleNamespace(
+            hardware=tmp_path,
+            platform_file=tmp_path / "platform.yaml",
+            language=language,
+        )
+    )
+
+
+def test_build_libs_returns_the_data_of_the_document(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Confere o comando e o `data` que o SDK lê do `build-libs`."""
+    commands: list[list[str]] = []
+    answer(monkeypatch, '{"ok": true, "data": {"target": "t"}}', commands)
+    app = libs_app(tmp_path, "rust")
+    assert libs.query(app, "--rust") == {"target": "t"}
+    assert commands[0][3:] == [
+        "build-libs",
+        "--platform",
+        str(tmp_path / "platform.yaml"),
+        "--json",
+        "--rust",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ('{"ok": false, "error": {"message": "sem rede"}}', "sem rede"),
+        ("usage: riscv-tools", "2.5.0"),
+    ],
+)
+def test_a_failed_build_libs_stops_the_program(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    text: str,
+    message: str,
+) -> None:
+    """Confere que a falha do `build-libs` para com a causa."""
+    answer(monkeypatch, text, [])
+    with pytest.raises(SystemExit, match=message):
+        libs.query(libs_app(tmp_path, "rust"))
+
+
+@pytest.mark.parametrize(
+    ("language", "available", "expected"),
+    [
+        ("cpp", True, ["-isystem/c/include"]),
+        ("cpp", False, []),
+        ("c", True, []),
+    ],
+)
+def test_clangd_reads_the_generated_headers_only_in_cpp(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    language: str,
+    available: bool,
+    expected: list[str],
+) -> None:
+    """Confere quando o editor recebe os cabeçalhos gerados."""
+    monkeypatch.setattr(libs, "available", lambda: available)
+    answer(
+        monkeypatch,
+        '{"ok": true, "data": {"compile_flags": ["-isystem/c/include"]}}',
+        [],
+    )
+    app = libs_app(tmp_path, language)
+    assert editor.library_flags(app) == expected
+
+
+@pytest.mark.parametrize("generated", [True, False])
+def test_cargo_uses_the_generated_core_only_with_libs_build(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, generated: bool
+) -> None:
+    """Confere o alvo e as opções do `rustc` com e sem `libs-build`."""
+    data = {
+        "target": "riscv32i-unknown-none-elf",
+        "rustflags": ["--sysroot=/a b", "-Ctarget-feature=+m"],
+        "cargo_flags": ["-Zflag"],
+        "env": {"RUSTC_BOOTSTRAP": "1"},
+    }
+    seen: list[tuple[list[str], dict[str, str]]] = []
+
+    def cargo(_app: App, command: list[str], env: dict[str, str]) -> Path:
+        """Guarda o comando e o ambiente do Cargo."""
+        seen.append((command, env))
+        return tmp_path / "libapp.a"
+
+    def which(name: str) -> str:
+        """Diz que todo comando existe."""
+        return name
+
+    def query(_app: App, *_options: str) -> dict[str, Any]:
+        """Devolve o documento falso."""
+        return data
+
+    monkeypatch.delenv("CARGO_ENCODED_RUSTFLAGS", raising=False)
+    monkeypatch.delenv("RUSTFLAGS", raising=False)
+    monkeypatch.setattr(build.shutil, "which", which)
+    monkeypatch.setattr(libs, "available", lambda: generated)
+    monkeypatch.setattr(libs, "query", query)
+    monkeypatch.setattr(build, "_run_cargo", cargo)
+    (tmp_path / "Cargo.toml").write_text("")
+    app = as_app(
+        SimpleNamespace(
+            root=tmp_path, options={}, rust_target="riscv32im-unknown-none-elf"
+        )
+    )
+    drivers_made = {"hardware": {}, "drivers": []}
+    monkeypatch.setattr(drivers, "driver_names", lambda _hardware: [])
+    build.cargo_library(app, drivers_made, False)
+    command, env = seen[0]
+    target = command[command.index("--target") + 1]
+    if not generated:
+        assert target == "riscv32im-unknown-none-elf"
+        assert "CARGO_ENCODED_RUSTFLAGS" not in env
+        assert "-Zflag" not in command
+        return
+    assert target == data["target"]
+    assert command[-1] == "-Zflag"
+    flags = env["CARGO_ENCODED_RUSTFLAGS"].split("\x1f")
+    assert flags[:2] == data["rustflags"]
+    assert "--check-cfg=cfg(rv32_spike)" in flags
+    assert env["RUSTC_BOOTSTRAP"] == "1"
