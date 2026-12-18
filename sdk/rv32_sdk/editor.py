@@ -8,6 +8,7 @@ from typing import Any
 
 from riscv_tools.compiler.build import optimize_flags
 
+from rv32_sdk import libs
 from rv32_sdk.project import App
 
 
@@ -141,6 +142,25 @@ def _editor_sources(app: App, cfg: dict[str, Any]) -> list[Path]:
     return sources
 
 
+def library_flags(app: App) -> list[str]:
+    """Devolva as opções de C++ das bibliotecas geradas.
+
+    Parameters
+    ----------
+    app : App
+        O programa.
+
+    Returns
+    -------
+    list of str
+        O `-isystem` dos cabeçalhos da variante, ou nada sem o
+        `libs-build` ou quando a imagem já traz a variante.
+    """
+    if app.language != "cpp" or not libs.available():
+        return []
+    return libs.query(app)["compile_flags"]
+
+
 def configure(app: App, cfg: dict[str, Any], includes: list[Path]) -> None:
     """Atualize as chaves do servidor de linguagem, mantendo as demais.
 
@@ -165,6 +185,7 @@ def configure(app: App, cfg: dict[str, Any], includes: list[Path]) -> None:
     march = "rv32im" if app.isa_m else "rv32i"
     folders = [app.hardware / cfg["paths"]["include_dir"], *includes]
     records: list[dict[str, Any]] = []
+    headers = library_flags(app)
     for source in dict.fromkeys(sources):
         if not source.is_file():
             continue
@@ -176,6 +197,7 @@ def configure(app: App, cfg: dict[str, Any], includes: list[Path]) -> None:
                 "arguments": [
                     compiler.removesuffix("gcc") + "g++" if cxx else compiler,
                     *optimize_flags(march, cxx),
+                    *(headers if cxx else []),
                     *[f"-I{folder}" for folder in folders],
                     "-c",
                     str(source.resolve()),

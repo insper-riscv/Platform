@@ -16,7 +16,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import TextIO
 
-from rv32_sdk import build, drivers, editor, project, run
+from rv32_sdk import build, drivers, editor, libs, project, run
 
 COMMANDS = {
     "setup": "prepara o programa: drivers, editor e conferência",
@@ -111,7 +111,8 @@ def _problems(app: project.App) -> list[str]:
     )
     if app.language == "rust":
         problems += _missing_commands(("cargo", "clang"))
-        installed = run.rust_installed(app)
+        # Com o libs-build, o core não vem de um alvo do rustup.
+        installed = [] if libs.available() else run.rust_installed(app)
         if installed and app.rust_target not in installed:
             problems.append(f"rode: rustup target add {app.rust_target}")
     return problems
@@ -149,7 +150,8 @@ def setup(app: project.App) -> None:
     app : project.App
         O programa.
     """
-    if app.language == "rust" and shutil.which("rustup"):
+    rustup = shutil.which("rustup") and not libs.available()
+    if app.language == "rust" and rustup:
         build.run(["rustup", "target", "add", app.rust_target], app.root)
     generated = build.prepare_drivers(app)
     includes = build.include_dirs(app, generated)

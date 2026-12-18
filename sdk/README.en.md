@@ -95,7 +95,27 @@ The `RV32:` tasks call the commands of section 4. The extension of the [insper-r
 
 To program boards from inside the container, set `RV32_QUARTUS_DIR` on the computer to the Quartus `25.1std` folder before opening the container.
 
-## 8. Verification
+## 8. Generated libraries and debugging
+
+In an image that has `libs-build` and riscv-tools 2.5.0 or newer, the libraries of the core that do not come prebuilt are generated on first use, which takes a few minutes, and stay in the `hardware/build/libs` cache.
+
+| Language | What is generated |
+| :--- | :--- |
+| C | libc and libm |
+| C++ | libc, libm, `libstdc++` and the headers, which clangd also reads |
+| Rust | `core` and `alloc`, with the target and extensions of the core, without `rustup` targets |
+
+Without both, the libraries of the toolchain and of `rustup` apply.
+
+The cache gets a `gdbinit` file, which tells GDB where the library sources are. At the project root:
+
+```bash
+riscv32-unknown-elf-gdb -x hardware/build/libs/gdbinit <program>.elf
+```
+
+The program's `.elf` is in `build/`, next to the images. The `gdbinit` file only exists after some library has been generated.
+
+## 9. Verification
 
 ```bash
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -w /w \

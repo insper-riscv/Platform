@@ -17,7 +17,7 @@ import yaml
 from riscv_tools.mem_validator import parse_mif_words
 from riscv_tools.settings import load_config
 
-from rv32_sdk import drivers, editor
+from rv32_sdk import drivers, editor, libs
 from rv32_sdk.project import App
 
 CXX_OPTIONS = ["-fno-exceptions", "-fno-rtti"]
@@ -401,6 +401,10 @@ def rust_flags(generated: dict[str, Any], spike: bool) -> str:
 def cargo_library(app: App, generated: dict[str, Any], spike: bool) -> Path:
     """Compile o programa em Rust numa biblioteca estática.
 
+    Numa imagem com o `libs-build`, o alvo, o `core` e o `alloc` são os
+    do `build-libs --rust` para o núcleo da plataforma. Sem ele, valem
+    o alvo e as bibliotecas que o `rustup` instalou.
+
     Parameters
     ----------
     app : App
@@ -432,6 +436,7 @@ def cargo_library(app: App, generated: dict[str, Any], spike: bool) -> Path:
     ).resolve()
     if not manifest.is_file():
         raise SystemExit(f"Manifesto do Rust inexistente: {manifest}")
+    built = libs.query(app, "--rust") if libs.available() else None
     target_dir = app.root / "build" / ("cargo-spike" if spike else "cargo")
     command = [
         "cargo",
@@ -440,13 +445,15 @@ def cargo_library(app: App, generated: dict[str, Any], spike: bool) -> Path:
         "--manifest-path",
         str(manifest),
         "--target",
-        app.rust_target,
+        built["target"] if built else app.rust_target,
         "--target-dir",
         str(target_dir),
         "--message-format=json-render-diagnostics",
+        *(built["cargo_flags"] if built else []),
     ]
     print("+", " ".join(command), flush=True)
-    library = _run_cargo(app, command, _cargo_env(generated, spike))
+    env = _cargo_env(generated, spike, built)
+    library = _run_cargo(app, command, env)
     if library is None:
         raise SystemExit(
             'O Cargo.toml precisa de [lib] com crate-type = ["staticlib"]'
@@ -454,7 +461,11 @@ def cargo_library(app: App, generated: dict[str, Any], spike: bool) -> Path:
     return library
 
 
-def _cargo_env(generated: dict[str, Any], spike: bool) -> dict[str, str]:
+def _cargo_env(
+    generated: dict[str, Any],
+    spike: bool,
+    built: dict[str, Any] | None = None,
+) -> dict[str, str]:
     """Monte o ambiente do Cargo, com o `RUSTFLAGS` do programa.
 
     Parameters
@@ -463,19 +474,36 @@ def _cargo_env(generated: dict[str, Any], spike: bool) -> dict[str, str]:
         O que os drivers geraram.
     spike : bool
         Se o programa roda no Spike.
+    built : dict of {str: Any}, optional
+        O `data` do `build-libs --rust`, se o `core` é o dele.
 
     Returns
     -------
     dict of {str: str}
-        O ambiente do processo mais `RUSTFLAGS` e os grupos de GPIO.
+        O ambiente do processo mais as opções do `rustc` e os grupos de
+        GPIO.
     """
     env = dict(os.environ)
-    env["RUSTFLAGS"] = " ".join(
-        filter(
-            None,
-            [env.get("RUSTFLAGS", ""), rust_flags(generated, spike)],
+    if built is None:
+        env["RUSTFLAGS"] = " ".join(
+            filter(
+                None,
+                [env.get("RUSTFLAGS", ""), rust_flags(generated, spike)],
+            )
         )
-    )
+    else:
+        # Na forma codificada, o --sysroot pode ter espaços no caminho.
+        encoded = env.get("CARGO_ENCODED_RUSTFLAGS")
+        given = (
+            encoded.split("\x1f")
+            if encoded
+            else env.get("RUSTFLAGS", "").split()
+        )
+        flags = rust_flags(generated, spike).split()
+        env["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(
+            [*given, *built["rustflags"], *flags]
+        )
+        env.update(built["env"])
     # O índice de grupo de cada bloco de GPIO, para option_env!().
     for name, index in generated.get("gpio_groups", {}).items():
         env[f"RV32_GPIO_GROUP_{name}"] = str(index)

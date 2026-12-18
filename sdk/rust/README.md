@@ -36,6 +36,12 @@ O SDK acrescenta ao `Cargo.toml` os crates dos drivers do projeto. Dependências
 
 O crate `runtime/` (`rv32-runtime`) dá o `entry!`, o alocador sobre o `malloc` da picolibc, `print!`, `println!` e o `panic_handler`, que imprime a mensagem e fica em laço. Numa simulação, um `panic` aparece como tempo esgotado.
 
+## 5. Compilação e depuração
+
+Numa imagem com o `libs-build`, o `core` e o `alloc` são compilados para o núcleo da plataforma no primeiro uso, sem alvos do `rustup`. O toolchain precisa do componente `rust-src`, que o Dev Container instala.
+
+O `Cargo.toml` do modelo liga a informação de depuração no perfil `release`, sem mudar a imagem gravada. A depuração com o GDB está na [seção 8 do SDK](../README.md#8-bibliotecas-geradas-e-depuração).
+
 ---
 
 Copyright 2026 Insper. Licenciado sob a [Apache License, Version 2.0](../../LICENSE).

@@ -24,7 +24,10 @@ if grep -Eq '^[[:space:]]*language[[:space:]]*=[[:space:]]*"rust"' \
     curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
       | sh -s -- -y --profile minimal --default-toolchain stable
   fi
-  rustup target add riscv32i-unknown-none-elf riscv32im-unknown-none-elf
+  # Com o libs-build, o core é gerado sob demanda, sem alvos do rustup.
+  if ! command -v libs-build >/dev/null 2>&1; then
+    rustup target add riscv32i-unknown-none-elf riscv32im-unknown-none-elf
+  fi
   rustup component add rust-src rust-analyzer
   bash "${script_dir}/rust-build-deps.sh"
 fi
