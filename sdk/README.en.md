@@ -97,7 +97,7 @@ To program boards from inside the container, set `RV32_QUARTUS_DIR` on the compu
 
 ## 8. Generated libraries and debugging
 
-In an image that has `libs-build`, the libraries of the core that do not come prebuilt are generated on first use, which takes a few minutes, and stay in the `hardware/build/libs` cache.
+In an image that has `libs-build` and riscv-tools 2.5.0 or newer, the libraries of the core that do not come prebuilt are generated on first use, which takes a few minutes, and stay in the `hardware/build/libs` cache.
 
 | Language | What is generated |
 | :--- | :--- |
@@ -105,7 +105,7 @@ In an image that has `libs-build`, the libraries of the core that do not come pr
 | C++ | libc, libm, `libstdc++` and the headers, which clangd also reads |
 | Rust | `core` and `alloc`, with the target and extensions of the core, without `rustup` targets |
 
-In an image without `libs-build`, the libraries of the toolchain and of `rustup` apply.
+Without both, the libraries of the toolchain and of `rustup` apply.
 
 The cache gets a `gdbinit` file, which tells GDB where the library sources are. At the project root:
 

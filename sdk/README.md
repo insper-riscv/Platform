@@ -97,7 +97,7 @@ Para gravar placas de dentro do container, defina `RV32_QUARTUS_DIR` no computad
 
 ## 8. Bibliotecas geradas e depuração
 
-Numa imagem que tem o `libs-build`, as bibliotecas do núcleo que não vêm prontas são geradas no primeiro uso, o que leva alguns minutos, e ficam no cache `hardware/build/libs`.
+Numa imagem que tem o `libs-build` e o riscv-tools 2.5.0 ou mais novo, as bibliotecas do núcleo que não vêm prontas são geradas no primeiro uso, o que leva alguns minutos, e ficam no cache `hardware/build/libs`.
 
 | Linguagem | O que é gerado |
 | :--- | :--- |
@@ -105,7 +105,7 @@ Numa imagem que tem o `libs-build`, as bibliotecas do núcleo que não vêm pron
 | C++ | libc, libm, `libstdc++` e os cabeçalhos, que o clangd também passa a ler |
 | Rust | `core` e `alloc`, com o alvo e as extensões do núcleo, sem alvos do `rustup` |
 
-Numa imagem sem o `libs-build`, valem as bibliotecas que a toolchain e o `rustup` trazem.
+Sem os dois, valem as bibliotecas que a toolchain e o `rustup` trazem.
 
 O cache ganha o arquivo `gdbinit`, que mostra ao GDB onde estão os fontes das bibliotecas. Na raiz do projeto:
 
