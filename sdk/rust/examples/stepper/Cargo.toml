@@ -23,6 +23,8 @@ opt-level = "s"
 panic = "abort"
 lto = true
 codegen-units = 1
+# A imagem gravada não muda; o .elf ganha os fontes e as linhas.
+debug = true
 
 # O projeto continua independente dentro de outra árvore Cargo.
 [workspace]
