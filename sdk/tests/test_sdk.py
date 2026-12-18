@@ -458,7 +458,7 @@ def test_build_libs_returns_the_data_of_the_document(
     ("text", "message"),
     [
         ('{"ok": false, "error": {"message": "sem rede"}}', "sem rede"),
-        ("usage: riscv-tools", "2.5.0"),
+        ("usage: riscv-tools", "não respondeu"),
     ],
 )
 def test_a_failed_build_libs_stops_the_program(
@@ -553,3 +553,28 @@ def test_cargo_uses_the_generated_core_only_with_libs_build(
     assert flags[:2] == data["rustflags"]
     assert "--check-cfg=cfg(rv32_spike)" in flags
     assert env["RUSTC_BOOTSTRAP"] == "1"
+
+
+@pytest.mark.parametrize(
+    ("generator", "module", "expected"),
+    [
+        ("libs-build", "json", True),
+        ("libs-build", "riscv_tools.ausente", False),
+        (None, "json", False),
+    ],
+)
+def test_libraries_need_the_generator_and_a_tools_that_uses_it(
+    monkeypatch: pytest.MonkeyPatch,
+    generator: str | None,
+    module: str,
+    expected: bool,
+) -> None:
+    """Confere o que a imagem precisa ter para gerar bibliotecas."""
+
+    def which(_name: str) -> str | None:
+        """Diz onde está o gerador falso."""
+        return generator
+
+    monkeypatch.setattr(libs.shutil, "which", which)
+    monkeypatch.setattr(libs, "TOOLS_MODULE", module)
+    assert libs.available() is expected
