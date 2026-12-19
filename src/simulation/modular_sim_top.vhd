@@ -90,7 +90,7 @@ entity modular_sim_top is
         mem_l1d_size_bits        : positive                 := 4096;
         -- Largura da janela de endereços das caches, em bits: a tag guarda os bits abaixo dela (26 é 64 MiB, 27 é 128
         -- MiB).
-        cache_window_bits        : natural range 26 to 29   := MEM_L1I_WINDOW_BITS;
+        cache_window_bits        : natural range 12 to 29   := MEM_L1I_WINDOW_BITS;
         -- Bordas até a primeira palavra do chip de instruções.
         instr_first_latency      : natural                  := 24;
         -- Bordas entre as palavras seguintes da mesma linha do chip de instruções.
@@ -474,7 +474,7 @@ begin
 
     inst_boot_memory : entity work.rom_simulation
         generic map (
-            init_file => boot_memory_file, size_bytes => boot_memory_size_bytes
+            addr_bits => ADDR_BITS - 2, init_file => boot_memory_file, size_bytes => boot_memory_size_bytes
         )
         port map (
             i_addr => if_addr,
@@ -490,7 +490,7 @@ begin
 
         inst_flash : entity work.rom_simulation
             generic map (
-                init_file => instr_file, size_bytes => instr_size_bytes
+                addr_bits => ADDR_BITS - 2, init_file => instr_file, size_bytes => instr_size_bytes
             )
             port map (
                 i_addr  => flash_if_offset,
@@ -512,7 +512,7 @@ begin
 
         inst_ram : entity work.ram_simulation
             generic map (
-                size_bytes => data_size_bytes, init_file => data_file
+                addr_bits => ADDR_BITS - 2, size_bytes => data_size_bytes, init_file => data_file
             )
             port map (
                 i_addr     => data_addr(ADDR_BITS - 1 downto 2),
@@ -555,7 +555,7 @@ begin
 
         inst_flash_storage : entity work.rom_simulation
             generic map (
-                init_file => instr_file, size_bytes => instr_size_bytes
+                addr_bits => ADDR_BITS - 2, init_file => instr_file, size_bytes => instr_size_bytes
             )
             port map (
                 i_addr => flash_mem_addr(ADDR_BITS - 1 downto 2),

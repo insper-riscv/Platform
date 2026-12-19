@@ -56,7 +56,7 @@ entity soc_tile is
         -- Clocks de um acerto da cache de dados.
         mem_l1d_hit_latency     : natural range 1 to 2;
         -- Largura da janela de endereços das caches, em bits.
-        cache_window_bits       : natural range 26 to 29;
+        cache_window_bits       : natural range 12 to 29;
         -- Quantidade de contadores de eventos do Zihpm.
         hpm_counters         : natural range 0 to 29;
         -- Largura, em bits, de cada contador de eventos do Zihpm.
@@ -411,7 +411,7 @@ begin
         inst_dcache : entity work.dcache
             generic map (
                 size_bits        => mem_l1d_size_bits,
-                window_bits      => cache_window_bits,
+                window_bits      => maximum(cache_window_bits, 26),
                 write_through    => true,
                 write_buffer     => mem_l1d_write_buffer,
                 scratch_kib      => mem_l1d_scratch_kib,
@@ -480,7 +480,7 @@ begin
         inst_icache : entity work.icache
             generic map (
                 size_bits      => mem_l1i_size_bits,
-                window_bits    => cache_window_bits,
+                window_bits    => maximum(cache_window_bits, 26),
                 instr_base_kib => boot_kib,
                 instr_end_kib  => instr_end_kib,
                 sel_from_kib   => ic_select_from(fast_mem_l1i_select, boot_kib),

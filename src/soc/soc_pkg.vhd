@@ -41,6 +41,9 @@ package soc_pkg is
     constant INSTR_ALIAS_BASE_KIB : natural := 2 ** 19;
     -- Fim exclusivo, em KiB, do alias das instruções (0x40000000), o dobro da base.
     constant INSTR_ALIAS_END_KIB  : natural := 2 * INSTR_ALIAS_BASE_KIB;
+    -- O alias cabe no endereço físico (o fim dele pede 30 bits). Num endereço mais estreito as caches e a ponte de
+    -- busca o truncam, e os roteadores veem as instruções nos endereços do mapa.
+    constant INSTR_ALIAS_FITS     : boolean := ADDR_BITS >= 30;
 
     -- Largura do endereço de palavra do record da janela de periféricos, o teto de plic_addr_width.
     constant SOC_PERIPH_ADDR_MAX : positive := 26;

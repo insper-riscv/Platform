@@ -105,8 +105,9 @@ entity soc is
         -- efetivo que o estágio EX entrega (o_ex_ea do núcleo); 2 é o comportamento sem a leitura adiantada.
         mem_l1d_hit_latency     : natural range 1 to 2          := 2;
         -- Largura da janela de endereços das caches, em bits: a tag guarda os bits abaixo dela (26 é 64 MiB, 27 é 128
-        -- MiB); MEM_L1I_WINDOW_BITS e MEM_L1D_WINDOW_BITS do pacote de mapa têm o mesmo valor.
-        cache_window_bits       : natural range 26 to 29        := 26;
+        -- MiB); MEM_L1I_WINDOW_BITS e MEM_L1D_WINDOW_BITS do pacote de mapa têm o mesmo valor. Com ADDR_BITS
+        -- abaixo de 26 o mapa entrega ADDR_BITS, e as caches recebem 26, que elas limitam ao endereço.
+        cache_window_bits       : natural range 12 to 29        := 26;
         -- Quantidade de contadores de eventos do Zihpm (de 0 a 29), com os índices a partir de 3.
         hpm_counters            : natural range 0 to 29         := 29;
         -- Largura, em bits, de cada contador de eventos do Zihpm.
