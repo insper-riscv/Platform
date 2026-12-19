@@ -52,7 +52,7 @@ No check uses Quartus or a board. The CI runs the jobs below on every Pull Reque
 | `Platform: Check` | The script above, in the `dev_tools` image |
 | `Repository: Guides` | The Markdown and Bash guides, with `riscv-tools --root . check-guides --lang markdown,bash` in the `ci-elf` image |
 | `VHDL: Lint` | The style of the VHDL files of `src/`, with `riscv-tools --root . check-vhdl-style` |
-| `Rust: Lint` | `cargo fmt --check` and `cargo clippy -D warnings` of the `sdk/rust/runtime` library, on the core target and on the host |
+| `Rust: Lint` | `cargo fmt --check` and `cargo clippy -D warnings` of the `sdk/rust/runtime` library, on the core target (`core` is built on demand with `-Zbuild-std`) and on the host |
 | `CI: Reuse` | Computes the key of the inputs of `Platform: Check` and skips it when an earlier run already passed with the same key |
 
 The key of `CI: Reuse` is the hash of the versioned tree without the documentation and the `lint.yml` workflow, with the commit of each submodule, and of the digest of the `dev_tools` image. A re-run with debug logging enabled never reuses a pass.

@@ -52,7 +52,7 @@ Nenhuma conferência usa o Quartus nem uma placa. O CI roda os jobs abaixo em to
 | `Platform: Check` | O script acima, na imagem `dev_tools` |
 | `Repository: Guides` | Os guias de Markdown e de Bash, por `riscv-tools --root . check-guides --lang markdown,bash` na imagem `ci-elf` |
 | `VHDL: Lint` | O estilo dos arquivos VHDL de `src/`, por `riscv-tools --root . check-vhdl-style` |
-| `Rust: Lint` | `cargo fmt --check` e `cargo clippy -D warnings` da biblioteca `sdk/rust/runtime`, no alvo do núcleo e no hospedeiro |
+| `Rust: Lint` | `cargo fmt --check` e `cargo clippy -D warnings` da biblioteca `sdk/rust/runtime`, no alvo do núcleo (o `core` é gerado sob demanda com `-Zbuild-std`) e no hospedeiro |
 | `CI: Reuse` | Calcula a chave das entradas do `Platform: Check` e o pula quando uma execução anterior já passou com a mesma chave |
 
 A chave do `CI: Reuse` é o resumo da árvore versionada sem a documentação e sem o workflow `lint.yml`, com o commit de cada submódulo, e do digest da imagem `dev_tools`. Uma reexecução com o registro de depuração ligado nunca reaproveita um passe.
