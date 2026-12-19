@@ -1,0 +1,6 @@
+# A simulação da plataforma min-e: o topo modular com o núcleo e as memórias do platform.yaml daqui.
+extends: ../modular/config.yaml
+memory_map: platform.yaml
+# O carregador inclui os fragmentos de boot das extensões deste núcleo.
+paths:
+  boot_memory: src/test/MIN_E/runtime/boot_memory.S

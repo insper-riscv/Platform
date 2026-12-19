@@ -129,6 +129,46 @@ provides:
     sources:
       - src/test/DEBUG/config_pkg.vhd
       - src/test/DEBUG/debug_map_pkg.vhd
+  min_i_config:
+    requires: [Common-Components/utils]
+    sources:
+      - src/test/MIN_I/config_pkg.vhd
+  min_e_config:
+    requires: [Common-Components/utils]
+    sources:
+      - src/test/MIN_E/config_pkg.vhd
+  peripherals_test_config:
+    requires: [Common-Components/utils]
+    sources:
+      - src/test/PERIPHERALS/config_pkg.vhd
+  rv32e_config:
+    requires: [Common-Components/utils]
+    sources:
+      - src/test/RV32E/config_pkg.vhd
+  rv32i_config:
+    requires: [Common-Components/utils]
+    sources:
+      - src/test/RV32I/config_pkg.vhd
+  rvi20u32_config:
+    requires: [Common-Components/utils]
+    sources:
+      - src/test/RVI20U32/config_pkg.vhd
+  mc100_32_config:
+    requires: [Common-Components/utils]
+    sources:
+      - src/test/MC100-32/config_pkg.vhd
+  mc200_32_config:
+    requires: [Common-Components/utils]
+    sources:
+      - src/test/MC200-32/config_pkg.vhd
+  full_i_config:
+    requires: [Common-Components/utils]
+    sources:
+      - src/test/FULL_I/config_pkg.vhd
+  full_e_config:
+    requires: [Common-Components/utils]
+    sources:
+      - src/test/FULL_E/config_pkg.vhd
   fpga_integrated_map:
     requires: [Common-Components/utils]
     sources:
