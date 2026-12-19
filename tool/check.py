@@ -39,6 +39,7 @@ SOURCE_LISTS = {
     "internal-mem/config.yaml": ("internal_mem_sim_top",),
     "internal-mem/config.fpga-sim.yaml": ("pll_sim", "core_fpga_test"),
     "modular/config.yaml": ("modular_map", "modular_sim_top"),
+    "DEBUG/config.yaml": ("debug_map", "modular_sim_top"),
     "board/de0-cv/config.yaml": ("de0_cv_sim_top",),
     "board/de0-cv-emulated/config.yaml": ("de0_cv_emulated_sim_top",),
     "board/fpga-integrated/config.yaml": (
@@ -145,6 +146,8 @@ peripherals:
 # Plataformas de src/test que são compiladas e simuladas no layout de um
 # projeto que monta o Platform como submódulo.
 SIMULATED = ("modular", "internal-mem", "board/de0-cv")
+# Uma variante de cada destino e de cada protocolo do trace.
+DEBUG_VARIANTS = ("etrace", "ntrace", "pib", "atb")
 
 
 class CheckError(Exception):
@@ -551,6 +554,21 @@ def check_asic(work: Path) -> None:
     )
 
 
+def check_debug(work: Path) -> None:
+    """Depure no SoC com o GDB e confira o trace de cada destino.
+
+    Parameters
+    ----------
+    work : Path
+        Pasta temporária dos projetos.
+    """
+    print("==> depuração e trace", flush=True)
+    command: list[str | Path] = [tools_python(), "-m", "testbench.debug_flow"]
+    for variant in DEBUG_VARIANTS:
+        command += ["--variant", variant]
+    run([*command, "--out", work / "debug"], cwd=ROOT)
+
+
 def output(command: Sequence[str | Path]) -> str:
     """Rode um comando na raiz e devolva o que ele imprime.
 
@@ -828,6 +846,7 @@ def main() -> int:
             check_test_maps(work)
             check_test_sources()
             check_test_layout(work)
+            check_debug(work)
         except CheckError as error:
             return error.code
     print("==> tudo passou")

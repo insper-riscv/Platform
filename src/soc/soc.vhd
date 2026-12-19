@@ -20,6 +20,8 @@
 --   | soc_memory        | roteadores, árbitro e ponte de busca                                    |
 --   | soc_interrupts    | CLINT e PLIC                                                            |
 --   | soc_peripherals   | GPIO, display, UARTs, controlador de FLASH, temporizadores e externos   |
+--   | soc_debug         | Debug Module e JTAG (DBG_MODULE e DBG_JTAG)                             |
+--   | soc_trace         | codificador, funil e destino do trace (DBG_TRACE e DBG_TRACE_SINK)      |
 --
 --   instr_on_bus = instruções no barramento (MEM_INSTR_ON_BUS do config_pkg)
 --   data_on_bus = dados no barramento (MEM_DATA_ON_BUS do config_pkg)
@@ -52,6 +54,9 @@
 -- omitido. A polaridade dos pinos é um generic por papel,
 -- resolvido por quem instancia o SoC; o periférico vê sempre o programa ativo em '1'.
 --
+-- O Debug Module pede em ndmreset o reinício de tudo menos dele: o SoC junta o pedido ao i_rst em todos os outros
+-- blocos. Os modelos de chip e os periféricos externos do topo não o recebem.
+--
 -- O núcleo e o SoC leem a ISA (base, extensões, interrupções e a cache de dados) do config_pkg gerado do
 -- platform.yaml da plataforma, sem genérico de ISA. O SoC confere em asserções que os genéricos do mapa, que
 -- quem instancia lê do pacote do mapa, concordam com ele. Todos os tamanhos são genéricos
@@ -64,6 +69,7 @@ use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 use work.utils_pkg.all;
 use work.config_pkg.all;
+use work.rhti_pkg.all;
 use work.interconnect_pkg.all;
 use work.soc_pkg.all;
 
@@ -209,6 +215,18 @@ entity soc is
         keys_irq_id             : natural                       := LINE_KEYS;
         -- Fonte do PLIC do controlador de FLASH; zero o deixa sem linha.
         flash_ctrl_irq_id       : natural                       := LINE_FLASH;
+        -- Há um funil de trace entre o codificador e o destino (com DBG_TRACE).
+        soc_trace_funnel        : boolean                       := false;
+        -- Índice da janela do codificador de trace na tabela de periféricos (com DBG_TRACE).
+        trace_te_index          : natural                       := 0;
+        -- Índice da janela do destino de trace em RAM (com DBG_TRACE_SINK = RAM).
+        trace_ram_index         : natural                       := 0;
+        -- Índice da janela do funil de trace (com soc_trace_funnel).
+        trace_funnel_index      : natural                       := 0;
+        -- Índice da janela do destino de trace nos pinos (com DBG_TRACE_SINK = PIB).
+        trace_pib_index         : natural                       := 0;
+        -- Índice da janela da ponte ATB (com DBG_TRACE_SINK = ATB).
+        trace_atb_index         : natural                       := 0;
         -- Endereço do tratador da interrupção não mascarável do núcleo (ISA_SMRNMI), alinhado a 4 bytes.
         nmi_vector              : word_st                       := std_logic_vector(to_unsigned(4, XLEN));
         -- Endereço do tratador das exceções tomadas com mnstatus.NMIE em '0' (ISA_SMRNMI), alinhado a 4 bytes.
@@ -223,6 +241,48 @@ entity soc is
         i_rst               : in    std_logic                     := '0';
         -- Interrupção não mascarável do núcleo (Smrnmi), de nível e sem relação com os clocks; o SoC a sincroniza.
         i_nmi               : in    std_logic                     := '0';
+        -- JTAG da depuração (DBG_JTAG = PINS): clock de teste.
+        i_jtag_tck          : in    std_logic                     := '0';
+        -- JTAG da depuração: seleção de modo de teste.
+        i_jtag_tms          : in    std_logic                     := '1';
+        -- JTAG da depuração: dado serial de entrada.
+        i_jtag_tdi          : in    std_logic                     := '0';
+        -- JTAG da depuração: reset de teste, ativo em '0'; sem o pino, fica em '1'.
+        i_jtag_trst_n       : in    std_logic                     := '1';
+        -- JTAG da depuração: dado serial de saída.
+        o_jtag_tdo          : out   std_logic;
+        -- Virtual JTAG da depuração (DBG_JTAG = VIRTUAL), que o topo instancia: clock da cadeia.
+        i_debug_tck         : in    std_logic                     := '0';
+        -- Virtual JTAG da depuração: dado vindo do hospedeiro.
+        i_debug_tdi         : in    std_logic                     := '0';
+        -- Virtual JTAG da depuração: dado para o hospedeiro.
+        o_debug_tdo         : out   std_logic;
+        -- Virtual JTAG da depuração: registrador de instrução, o do DTM.
+        i_debug_ir_in       : in    std_logic_vector(4 downto 0)  := "00000";
+        -- Virtual JTAG da depuração: estado Capture-DR.
+        i_debug_state_cdr   : in    std_logic                     := '0';
+        -- Virtual JTAG da depuração: estado Shift-DR.
+        i_debug_state_sdr   : in    std_logic                     := '0';
+        -- Virtual JTAG da depuração: estado Update-DR.
+        i_debug_state_udr   : in    std_logic                     := '0';
+        -- Trace nos pinos (DBG_TRACE_SINK = PIB): relógio de trace.
+        o_trc_clk           : out   std_logic;
+        -- Trace nos pinos: dados; um bit só no modo serial.
+        o_trc_data          : out   std_logic_vector(maximum(DBG_TRACE_PIB_WIDTH, 1) - 1 downto 0);
+        -- Ponte ATB (DBG_TRACE_SINK = ATB): ATVALID.
+        o_atvalid           : out   std_logic;
+        -- Ponte ATB: ATREADY.
+        i_atready           : in    std_logic                     := '1';
+        -- Ponte ATB: ATDATA.
+        o_atdata            : out   std_logic_vector(31 downto 0);
+        -- Ponte ATB: ATBYTES, bytes válidos menos um.
+        o_atbytes           : out   std_logic_vector(1 downto 0);
+        -- Ponte ATB: ATID.
+        o_atid              : out   std_logic_vector(6 downto 0);
+        -- Ponte ATB: AFVALID, pedido de esvaziamento.
+        i_afvalid           : in    std_logic                     := '0';
+        -- Ponte ATB: AFREADY, esvaziamento concluído.
+        o_afready           : out   std_logic;
         -- Pulso de retirada de instrução do núcleo, que o testbench conta para o CPI.
         o_retire            : out   std_logic;
         -- Endereço de palavra da busca de instrução, para a BOOT_MEMORY e a memória de instruções interna.
@@ -411,6 +471,15 @@ architecture behaviour of soc is
     -- O papel do display existe: pedido pelo generic e com pelo menos um dígito.
     constant DISPLAY_PRESENT   : boolean := soc_display and display_digits > 0;
 
+    -- Componentes de trace que a plataforma tem, cada um com a sua janela.
+    constant TRACE_RAM_PRESENT    : boolean := DBG_TRACE and DBG_TRACE_SINK = RAM;
+    -- Há um funil de trace.
+    constant TRACE_FUNNEL_PRESENT : boolean := DBG_TRACE and soc_trace_funnel;
+    -- Há o destino nos pinos.
+    constant TRACE_PIB_PRESENT    : boolean := DBG_TRACE and DBG_TRACE_SINK = PIB;
+    -- Há a ponte ATB.
+    constant TRACE_ATB_PRESENT    : boolean := DBG_TRACE and DBG_TRACE_SINK = ATB;
+
     -- Número de temporizadores de uso geral: os elementos de timer_indices, ou zero com o valor padrão NO_INTEGERS.
     constant TIMER_N : natural := count_of(timer_indices);
     -- Número de fontes do PLIC dos temporizadores: os elementos de timer_irq_ids, ou zero com o valor padrão.
@@ -424,9 +493,9 @@ architecture behaviour of soc is
     -- Primeiro KiB da memória de instruções, do config_pkg: ela pode começar bem acima da BOOT_MEMORY.
     constant INSTR_FIRST_KIB : natural := to_integer(shift_right(work.config_pkg.INSTR_BASE, 10));
 
-    -- Periféricos de instância única: se existem, a janela e a fonte do PLIC de cada um. O CLINT e o PLIC não são
-    -- fontes do PLIC.
-    constant SINGLE_PERIPHERALS : soc_periph_table_t(0 to 7) := (
+    -- Periféricos de instância única: se existem, a janela e a fonte do PLIC de cada um. O CLINT, o PLIC e os
+    -- componentes de trace não são fontes do PLIC.
+    constant SINGLE_PERIPHERALS : soc_periph_table_t(0 to 12) := (
         (PRIV_M_INTERRUPTS, clint_index, 0),
         (PRIV_M_INTERRUPTS, plic_index, 0),
         (SWITCHES_PRESENT, switches_index, switches_irq_id),
@@ -434,7 +503,12 @@ architecture behaviour of soc is
         (DISPLAY_PRESENT, display_index, 0),
         (soc_uart_jtag, uart_jtag_index, uart_jtag_irq_id),
         (soc_uart_pins, uart_pins_index, uart_pins_irq_id),
-        (soc_flash_ctrl, flash_ctrl_index, flash_ctrl_irq_id)
+        (soc_flash_ctrl, flash_ctrl_index, flash_ctrl_irq_id),
+        (DBG_TRACE, trace_te_index, 0),
+        (TRACE_RAM_PRESENT, trace_ram_index, 0),
+        (TRACE_FUNNEL_PRESENT, trace_funnel_index, 0),
+        (TRACE_PIB_PRESENT, trace_pib_index, 0),
+        (TRACE_ATB_PRESENT, trace_atb_index, 0)
     );
     -- A tabela de periféricos inteira: os de instância única, os temporizadores e os externos.
     constant PERIPHERAL_TABLE : soc_periph_table_t := soc_periph_table(
@@ -448,6 +522,23 @@ architecture behaviour of soc is
 
     -- Tamanho máximo, em KiB, de uma região que a janela das caches cobre.
     constant CACHE_WINDOW_KIB : natural := 2 ** (cache_window_bits - 10);
+
+    -- Reset do sistema: o do topo ou o ndmreset do Debug Module.
+    signal rst          : std_logic;
+    -- ndmreset do Debug Module.
+    signal ndmreset     : std_logic;
+    -- Pedidos do Debug Module ao hart.
+    signal dbg_req      : soc_dbg_req_t;
+    -- Respostas do hart ao Debug Module.
+    signal dbg_rsp      : soc_dbg_rsp_t;
+    -- RHTI de instruções do hart.
+    signal rhti         : rhti_instr_t;
+    -- RHTI de dados do hart.
+    signal rhti_data    : rhti_data_t;
+    -- Parada pedida pelo codificador de trace.
+    signal trace_stall  : std_logic;
+    -- Palavras lidas dos componentes de trace.
+    signal trace_rdata  : soc_trace_rdata_t;
 
     -- Janela de periféricos, do hart para as interrupções e os periféricos.
     signal periph       : soc_periph_req_t;
@@ -494,6 +585,8 @@ architecture behaviour of soc is
     signal dmemi_rsp  : soc_mem_rsp_t;
 
 begin
+
+    rst <= i_rst or ndmreset;
 
     assert boot_memory_size_bytes mod 1024 = 0
         report "boot_memory_size_bytes deve ser múltiplo de 1 KiB"
@@ -605,9 +698,14 @@ begin
                & "a polaridade só vale para os pinos TX e RX"
         severity failure;
 
+    assert DBG_TRACE or not soc_trace_funnel
+        report "soc_trace_funnel exige DBG_TRACE, o funil leva o fluxo do codificador"
+        severity failure;
+
     assert table_indices_valid(PERIPHERAL_TABLE, 0, SINGLE_PERIPHERALS'length - 1, periph_count)
         report "clint_index, plic_index, switches_index, keys_index, display_index, uart_jtag_index, "
-               & "uart_pins_index e flash_ctrl_index: um periférico presente fica fora da tabela ou dois usam o mesmo índice"
+               & "uart_pins_index, flash_ctrl_index e os trace_*_index: um periférico presente fica fora da tabela "
+               & "ou dois usam o mesmo índice"
         severity failure;
     assert table_lines_valid(PERIPHERAL_TABLE, 0, SINGLE_PERIPHERALS'length - 1, plic_n_sources)
         report "switches_irq_id, keys_irq_id, uart_jtag_irq_id, uart_pins_irq_id e flash_ctrl_irq_id: uma fonte "
@@ -670,7 +768,7 @@ begin
     inst_nmi_sync : entity work.synchronizer
         port map (
             i_clk  => i_clk_core,
-            i_rst  => i_rst,
+            i_rst  => rst,
             i_d(0) => i_nmi,
             o_d    => nmi_sync
         );
@@ -708,7 +806,7 @@ begin
             i_nmi          => nmi_sync(0),
             i_clk_core     => i_clk_core,
             i_clk_fetch    => i_clk_fetch,
-            i_rst          => i_rst,
+            i_rst          => rst,
             o_retire       => o_retire,
             o_if_addr      => o_if_addr,
             o_if_rden      => o_if_rden,
@@ -738,7 +836,64 @@ begin
             i_imem_busy    => i_imem_busy,
             i_inval_valid  => i_inval_valid,
             i_inval_first  => i_inval_first,
-            i_inval_last   => i_inval_last
+            i_inval_last   => i_inval_last,
+            i_dbg          => dbg_req,
+            o_dbg          => dbg_rsp,
+            o_rhti         => rhti,
+            o_rhti_data    => rhti_data,
+            i_trace_stall  => trace_stall
+        );
+
+    inst_debug : entity work.soc_debug
+        port map (
+            i_clk      => i_clk_core,
+            i_rst      => i_rst,
+            i_tck      => i_jtag_tck,
+            i_tms      => i_jtag_tms,
+            i_tdi      => i_jtag_tdi,
+            i_trst_n   => i_jtag_trst_n,
+            o_tdo      => o_jtag_tdo,
+            i_vjtag_tck => i_debug_tck,
+            i_vjtag_tdi => i_debug_tdi,
+            o_vjtag_tdo => o_debug_tdo,
+            i_vjtag_ir  => i_debug_ir_in,
+            i_vjtag_cdr => i_debug_state_cdr,
+            i_vjtag_sdr => i_debug_state_sdr,
+            i_vjtag_udr => i_debug_state_udr,
+            o_dbg      => dbg_req,
+            i_dbg      => dbg_rsp,
+            o_ndmreset => ndmreset
+        );
+
+    inst_trace : entity work.soc_trace
+        generic map (
+            periph_count => periph_count,
+            te_index     => trace_te_index,
+            ram_index    => trace_ram_index,
+            soc_funnel   => TRACE_FUNNEL_PRESENT,
+            funnel_index => trace_funnel_index,
+            pib_index    => trace_pib_index,
+            atb_index    => trace_atb_index
+        )
+        port map (
+            i_clk       => i_clk_core,
+            i_rst       => rst,
+            i_rhti      => rhti,
+            i_rhti_data => rhti_data,
+            o_stall     => trace_stall,
+            i_periph    => periph,
+            i_periph_we => periph_we,
+            i_periph_re => periph_re,
+            o_rdata     => trace_rdata,
+            o_trc_clk   => o_trc_clk,
+            o_trc_data  => o_trc_data,
+            o_atvalid   => o_atvalid,
+            i_atready   => i_atready,
+            o_atdata    => o_atdata,
+            o_atbytes   => o_atbytes,
+            o_atid      => o_atid,
+            i_afvalid   => i_afvalid,
+            o_afready   => o_afready
         );
 
     inst_memory : entity work.soc_memory
@@ -752,7 +907,7 @@ begin
         )
         port map (
             i_clk       => i_clk_core,
-            i_rst       => i_rst,
+            i_rst       => rst,
             i_fetch_req => fetch_req,
             o_fetch_rsp => fetch_rsp,
             i_instr_req => instr_req,
@@ -780,7 +935,7 @@ begin
         )
         port map (
             i_clk         => i_clk_core,
-            i_rst         => i_rst,
+            i_rst         => rst,
             i_periph      => periph,
             i_periph_we   => periph_we,
             i_periph_re   => periph_re,
@@ -825,17 +980,28 @@ begin
             uart_jtag_irq_id    => uart_jtag_irq_id,
             switches_irq_id     => switches_irq_id,
             keys_irq_id         => keys_irq_id,
-            flash_ctrl_irq_id   => flash_ctrl_irq_id
+            flash_ctrl_irq_id   => flash_ctrl_irq_id,
+            trace_encoder       => DBG_TRACE,
+            trace_te_index      => trace_te_index,
+            trace_ram           => TRACE_RAM_PRESENT,
+            trace_ram_index     => trace_ram_index,
+            trace_funnel        => TRACE_FUNNEL_PRESENT,
+            trace_funnel_index  => trace_funnel_index,
+            trace_pib           => TRACE_PIB_PRESENT,
+            trace_pib_index     => trace_pib_index,
+            trace_atb           => TRACE_ATB_PRESENT,
+            trace_atb_index     => trace_atb_index
         )
         port map (
             i_clk               => i_clk_core,
-            i_rst               => i_rst,
+            i_rst               => rst,
             i_periph            => periph,
             i_periph_we         => periph_we,
             i_periph_re         => periph_re,
             o_periph_rdata      => periph_rdata,
             i_clint_rdata       => clint_rdata,
             i_plic_rdata        => plic_rdata,
+            i_trace_rdata       => trace_rdata,
             o_irq_lines         => irq_lines,
             io_switches         => io_switches,
             io_keys             => io_keys,
