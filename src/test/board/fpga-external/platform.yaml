@@ -1,0 +1,91 @@
+# The memory map of the fpga-external platform: DE0-CV platform, FLASH chip and SDRAM behind the instruction and data caches; switches, buttons and displays.
+#
+#   riscv-tools --root . generate-memory-map --platform src/test/board/fpga-external/platform.yaml
+#
+# The SDRAM of the board has 64 MiB; the platform maps 32 MiB of it, the largest chip model (ram_chip) of the simulation.
+# The source of truth of the generics of modular_sim_top and of the linker script of the programs. The
+# `memory` section is the combination of this platform; a test replaces it for one run (`--memory`).
+platform: fpga-external
+core:
+  xlen: 32
+  base: I
+  extensions:
+    - M
+    - Zicclsm
+    - Zicntr
+    - Zihpm
+    - Zifencei
+    - Zimop
+    - Zicond
+profiles: ../../../../Core/profiles/matrix.yaml
+
+memory:
+  boot:
+    base: 0x00000000
+    size: 4K
+  instructions:
+    - type: onchip
+      base: 0x00001000
+      size: 252K
+      on_bus: true
+      cache:
+        size_bits: 32768
+  data:
+    - type: onchip
+      base: 0x40000000
+      size: 32M
+      on_bus: true
+      cache:
+        size_bits: 32768
+
+reserved:
+  stdout:   {base: 0x41FFFBE0, size: 1K+8}
+  tohost:   {base: 0x41FFFFE8, size: 8}
+  fromhost: {base: 0x41FFFFF0, size: 8}
+
+boot:
+  entry: 0x00001000
+  wait_restart: 0x00000100
+
+# An access to the padding of a peripheral window (what its registers do not take) is an access fault when true;
+# the map package of the platform carries it as STRICT_PERIPH.
+strict_periph: true
+
+# The peripheral windows (the base is where the program sees the peripheral; the window is the smallest power of
+# two, of at least 16 bytes, that holds the registers).
+peripherals:
+  SWITCHES:   # the ten slide switches SW (GPIO)
+    base: 0x90000000
+    size: 64
+  KEYS:   # the four push buttons KEY (GPIO)
+    base: 0xA0000000
+    size: 64
+  DISPLAY:   # the six seven-segment displays HEX0 to HEX5 (display)
+    base: 0xD0000000
+    size: 1K
+
+generate:
+  specs: {path: src/test/board/fpga-external/runtime/rv32im-fpga.specs, instr: INSTR, data: DATA, data_limit: stdout}
+  boot_ld: {path: src/test/board/fpga-external/runtime/boot_memory.ld}
+  boot_config_h: {path: src/test/board/fpga-external/runtime/boot_config.h}
+  runtime: {path: src/test/board/fpga-external/runtime/memory_map.h, data: DATA}
+  vhdl:
+    path: src/test/board/fpga-external/modular_map_pkg.vhd
+    package: modular_map_pkg
+    instr: INSTR
+    data: DATA
+  # The constants of the platform for the whole design (ISA, address width, memory map in bytes, peripherals):
+  # this file takes the place of the default config_pkg of the Common-Components in the source lists.
+  config_pkg: {path: src/test/board/fpga-external/config_pkg.vhd}
+
+# What the config.yaml of the platform reads from this map (`memory_map: platform.yaml`).
+config:
+  instr: INSTR
+  data: DATA
+  addr_widths: []
+
+checks:
+  - {name: Tests header RV_DATA_BASE, file: ../tools/riscv_build/include-fpga-sdram/rv32_platform.h, optional: true, pattern: '#define RV_DATA_BASE\s+(0x[0-9A-Fa-f]+)', expect: DATA.base}
+  - {name: Tests header RV_DATA_END, file: ../tools/riscv_build/include-fpga-sdram/rv32_platform.h, optional: true, pattern: '#define RV_DATA_END\s+(0x[0-9A-Fa-f]+)', expect: DATA.end}
+  - {name: Tests header RV32_STDOUT_BASE, file: ../tools/riscv_build/include-fpga-sdram/rv32_platform.h, optional: true, pattern: '#define RV32_STDOUT_BASE\s+(0x[0-9A-Fa-f]+)', expect: stdout.base}
+  - {name: Tests header RV32_TOHOST, file: ../tools/riscv_build/include-fpga-sdram/rv32_platform.h, optional: true, pattern: '#define RV32_TOHOST\s+(0x[0-9A-Fa-f]+)', expect: tohost.base}
