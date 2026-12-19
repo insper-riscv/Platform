@@ -12,6 +12,7 @@ como o `new-project` os encontra.
 """
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -30,6 +31,42 @@ PROGRAM = (
     "    return 0;",
     "}",
 )
+TEST_PLATFORMS = ROOT / "src" / "test"
+MODULAR = "src/test/modular"
+# Componentes de cuja ordem de fontes sai a lista `vhdl_sources` de cada
+# configuração de simulação de src/test.
+SOURCE_LISTS = {
+    "internal-mem/config.yaml": ("internal_mem_sim_top",),
+    "internal-mem/config.fpga-sim.yaml": ("pll_sim", "core_fpga_test"),
+    "modular/config.yaml": ("modular_map", "modular_sim_top"),
+    "board/de0-cv/config.yaml": ("de0_cv_sim_top",),
+    "board/de0-cv-emulated/config.yaml": ("de0_cv_emulated_sim_top",),
+    "board/fpga-integrated/config.yaml": (
+        "fpga_integrated_map",
+        "modular_sim_top",
+    ),
+    "board/fpga-external-instruction/config.yaml": (
+        "fpga_external_instruction_map",
+        "modular_sim_top",
+    ),
+    "board/fpga-external/config.yaml": (
+        "fpga_external_map",
+        "modular_sim_top",
+    ),
+}
+# Combinação de memórias de cada variante da plataforma modular, na
+# ordem instr, data, icache e dcache.
+VARIANTS = {
+    "rom_bridge": ("external", "internal", "off", "off"),
+    "ram_direct": ("internal", "external", "off", "off"),
+    "bridge_direct": ("external", "external", "off", "off"),
+    "bridge_dcache": ("external", "external", "off", "on"),
+    "icache_direct": ("external", "external", "on", "off"),
+    "bridge_caches": ("external", "external", "on", "on"),
+}
+# Plataformas de src/test que são compiladas e simuladas no layout de um
+# projeto que monta o Platform como submódulo.
+SIMULATED = ("modular", "internal-mem", "board/de0-cv")
 
 
 class CheckError(Exception):
@@ -303,6 +340,199 @@ def check_asic(work: Path) -> None:
     )
 
 
+def output(command: Sequence[str | Path]) -> str:
+    """Rode um comando na raiz e devolva o que ele imprime.
+
+    Parameters
+    ----------
+    command : sequence of str or Path
+        O comando e os argumentos.
+
+    Returns
+    -------
+    str
+        A saída padrão do comando.
+
+    Raises
+    ------
+    CheckError
+        Se o comando termina com código diferente de zero.
+    """
+    done = subprocess.run(
+        command, cwd=ROOT, check=False, capture_output=True, text=True
+    )
+    if done.returncode != 0:
+        print(done.stderr, end="", file=sys.stderr)
+        raise CheckError(done.returncode)
+    return done.stdout
+
+
+def fail(message: str) -> None:
+    """Imprima a falha e interrompa a verificação.
+
+    Parameters
+    ----------
+    message : str
+        O que não conferiu.
+
+    Raises
+    ------
+    CheckError
+        Sempre.
+    """
+    print(message, file=sys.stderr)
+    raise CheckError(1)
+
+
+def listed_sources(config: Path) -> list[str]:
+    """Leia a lista `vhdl_sources` de uma configuração.
+
+    Parameters
+    ----------
+    config : Path
+        O `config.yaml`.
+
+    Returns
+    -------
+    list of str
+        Os arquivos, na ordem em que aparecem.
+    """
+    found = re.search(
+        r"^ +vhdl_sources: *\n((?: +- .+\n)+)",
+        config.read_text(encoding="utf-8"),
+        re.MULTILINE,
+    )
+    return [] if found is None else found.group(1).split()[1::2]
+
+
+def check_test_maps(work: Path) -> None:
+    """Confira o mapa e os arquivos gerados das plataformas de teste.
+
+    Parameters
+    ----------
+    work : Path
+        Pasta temporária dos projetos.
+    """
+    for platform in sorted(TEST_PLATFORMS.rglob("platform.yaml")):
+        relative = platform.relative_to(ROOT)
+        print(f"==> teste: mapa de {relative.parent}", flush=True)
+        for step in (
+            ("check-memory-map",),
+            ("generate-memory-map", "--check"),
+        ):
+            run(
+                [
+                    "riscv-tools",
+                    "--root",
+                    ".",
+                    *step,
+                    "--platform",
+                    relative,
+                ],
+                cwd=ROOT,
+                log=work / "maps.log",
+            )
+    for name, (instr, data, icache, dcache) in VARIANTS.items():
+        written = work / f"variant-{name}.vhd"
+        run(
+            [
+                "riscv-tools",
+                "--root",
+                ".",
+                "--memory",
+                f"instr={instr},data={data},icache={icache},dcache={dcache}",
+                "generate-config-pkg",
+                "--platform",
+                f"{MODULAR}/platform.yaml",
+                "--output",
+                written,
+            ],
+            cwd=ROOT,
+            log=work / "maps.log",
+        )
+        kept = ROOT / MODULAR / "variants" / name / "config_pkg.vhd"
+        if written.read_bytes() != kept.read_bytes():
+            fail(f"desatualizado: {kept.relative_to(ROOT)}")
+
+
+def check_test_sources() -> None:
+    """Confira as listas de fontes das plataformas de teste."""
+    print("==> teste: listas de fontes", flush=True)
+    for name, targets in SOURCE_LISTS.items():
+        config = TEST_PLATFORMS / name
+        wanted = output(["riscv-tools", "--root", ".", "sources", *targets])
+        if listed_sources(config) != wanted.split():
+            fail(f"vhdl_sources de {name} difere do provides")
+    for project in sorted(TEST_PLATFORMS.rglob("*.qsf")):
+        for written in re.findall(
+            r"-name (?:VHDL|VERILOG|QIP)_FILE (\S+)",
+            project.read_text(encoding="utf-8"),
+        ):
+            if not (project.parent / written).is_file():
+                fail(f"{project.name}: {written} não existe")
+
+
+def tests_workspace(folder: Path) -> None:
+    """Monte um repositório de testes que tem o Platform de submódulo.
+
+    Parameters
+    ----------
+    folder : Path
+        Pasta do repositório de testes.
+    """
+    shutil.copytree(ROOT, folder / "Platform", ignore=ignore_git)
+    (folder / ".gitmodules").write_text(
+        '[submodule "Platform"]\n\tpath = Platform\n'
+        f"\turl = {ORGANIZATION}/Platform.git\n"
+    )
+    write_program(folder)
+
+
+def check_test_layout(work: Path) -> None:
+    """Compile e simule pelo `platform sync`, como o Tests faz.
+
+    Parameters
+    ----------
+    work : Path
+        Pasta temporária dos projetos.
+    """
+    folder = work / "Tests"
+    tests_workspace(folder)
+    for platform in SIMULATED:
+        name = Path(platform).name
+        print(f"==> teste: compilação e simulação de {platform}", flush=True)
+        run(
+            [
+                "riscv-tools",
+                "--root",
+                ".",
+                "platform",
+                "sync",
+                "--prefix",
+                "Platform",
+                "--source",
+                f"Platform/src/test/{platform}/config.yaml",
+                "--output",
+                f"platform-{name}.yaml",
+            ],
+            cwd=folder,
+            log=work / "layout.log",
+        )
+        config = folder / f"config.{name}.yaml"
+        config.write_text(
+            f"extends: platform-{name}.yaml\n"
+            f"paths:\n  build_dir: build-{name}\n"
+            "  c_dir: tests/c\n  asm_dir: tests/asm\n"
+            "  include_dir: tests/include\n"
+        )
+        for step in (("compile", "--emit", "hex"), ("sim",)):
+            run(
+                ["riscv-tools", "--root", ".", "--config", config, *step],
+                cwd=folder,
+                log=work / "layout.log",
+            )
+
+
 def tools_python() -> str:
     """Devolva o Python do `riscv-tools`, que traz o `pytest`.
 
@@ -375,6 +605,9 @@ def main() -> int:
             check_simulation(work)
             check_asic(work)
             check_sdk(work)
+            check_test_maps(work)
+            check_test_sources()
+            check_test_layout(work)
         except CheckError as error:
             return error.code
     print("==> tudo passou")

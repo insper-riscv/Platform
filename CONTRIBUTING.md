@@ -8,7 +8,7 @@ Este guia reúne as regras que são só do `Platform`. As regras de código de c
 
 | Linguagem | Onde aparece no repositório | Guia |
 | :--- | :--- | :--- |
-| VHDL | `src/soc/`, `src/interconnect/`, `src/simulation/` | [vhdl.md](https://github.com/insper-riscv/.github/blob/main/contributing/pt-br/vhdl.md) |
+| VHDL | `src/soc/`, `src/interconnect/`, `src/simulation/`, `src/test/` | [vhdl.md](https://github.com/insper-riscv/.github/blob/main/contributing/pt-br/vhdl.md) |
 | Python | `sdk/rv32_sdk/`, `sdk/tests/`, `testbench/`, `tool/check.py`, `stubs/` | [python.md](https://github.com/insper-riscv/.github/blob/main/contributing/pt-br/python.md) |
 | C | `runtime/`, `sdk/c/` | [c.md](https://github.com/insper-riscv/.github/blob/main/contributing/pt-br/c.md) |
 | C++ | `sdk/cpp/` | [cpp.md](https://github.com/insper-riscv/.github/blob/main/contributing/pt-br/cpp.md) |
@@ -42,6 +42,7 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -w /w \
 | Simulação | `new-project`, um programa em C no `sim` e no `spike-run`, e no `sim` com a memória de dados externa, sem e com cache |
 | ASIC | `new-project`, o programa no `sim` e `asic check` |
 | SDK | Testes do SDK, um programa em C e um em C++ no `spike` e no `sim`, um em Rust nos dois quando há `cargo` e `clang`, e a compilação de um numa placa |
+| Plataformas de teste | Em `src/test/`, o mapa e os arquivos gerados, as listas de fontes e, num repositório que tem o `Platform` de submódulo, um programa em C simulado em três delas |
 
 Nenhuma conferência usa o Quartus nem uma placa. O CI roda os jobs abaixo em todo Pull Request.
 
