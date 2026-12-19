@@ -668,7 +668,7 @@ def check_debug(work: Path, suite: subprocess.Popen[bytes]) -> None:
     if code != 0:
         for log in sorted((work / "riscv-tests").glob("part*/logs/*.log")):
             text = log.read_text(errors="replace")
-            if "Result: pass" not in text[-2000:]:
+            if re.search(r"^Result: (fail|exception)", text, re.MULTILINE):
                 print(f"===== {log.name}", text[-4000:], sep="\n")
         raise CheckError(code)
     print("==> depuração e trace", flush=True)

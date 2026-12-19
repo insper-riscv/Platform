@@ -56,12 +56,13 @@ def prepare(work: Path) -> Path:
         r"^#include",
         "#include <stddef.h>\n#include",
     )
-    # A simulação é lenta demais para mil interrupções em 2 s.
+    # A simulação é lenta demais para mil interrupções em 2 s. A espera
+    # acaba assim que elas chegam, e o prazo longo cobre uma máquina lenta.
     server = debug / "gdbserver.py"
     _patch(
         server,
         r"(^class InterruptTest[\s\S]*?time\.sleep\()2\)",
-        r"\g<1>60)",
+        r"\g<1>120)",
     )
     # O aviso de lentidão do OpenOCD cai no meio dos valores lidos.
     _patch(
