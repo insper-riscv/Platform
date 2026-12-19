@@ -30,6 +30,9 @@ _GENERICS: dict[str, object] = {
     "trace_ram_index": 4,
     "trace_pib_index": 5,
     "trace_atb_index": 6,
+    # Com um tick por ciclo, um temporizador curto de um teste dispara antes de
+    # o tratador em memória no barramento terminar.
+    "clint_tick_cycles": 4,
 }
 # O que cada variante troca na plataforma, pelo `--set` do
 # generate-config-pkg.
