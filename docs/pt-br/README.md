@@ -11,6 +11,7 @@
 | [Arquivos de Placa](boards.md) | Campos dos arquivos de placa, de família e de vídeo |
 | [Configurações de Ferramentas](configuration.md) | Arquivos de `config/` e suas seções |
 | [Variáveis da Simulação](simulation.md) | Variáveis que o testbench lê |
+| [Depuração e Trace no SoC](debug_trace.md) | JTAG, componentes de trace e como testá-los |
 | [SDK](../../sdk/README.md) | Programas em C, C++ e Rust |
 | [Contribuição](../../CONTRIBUTING.md) | Regras do repositório e verificação |
 
