@@ -65,6 +65,10 @@ memories:
     chip: S29GL064N90
     bus_width: 8
     signals: FL
+# Cabecalhos que recebem a placa adaptadora de cada conector de trace: o de 40 pinos (tabela 4-12) e o HSMC (tabela 4-9).
+connectors:
+  MIPI20: "GPIO[35:0]"
+  MICTOR38: "HSMC_CLKIN0,HSMC_CLKIN_N[2:1],HSMC_CLKIN_P[2:1],HSMC_CLKOUT0,HSMC_CLKOUT_N[2:1],HSMC_CLKOUT_P[2:1],HSMC_D[3:0],HSMC_RX_D_N[16:0],HSMC_RX_D_P[16:0],HSMC_TX_D_N[16:0],HSMC_TX_D_P[16:0]"
 # Papeis de pino dos perifericos externos (secao `buses`), um por kind de `Peripherals`. O video fica em io.video.
 buses:
   ps2:
