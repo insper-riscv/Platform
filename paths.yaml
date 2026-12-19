@@ -71,6 +71,14 @@ provides:
   de0_cv_board:
     requires: [soc, de0_cv_map, Memory/sdram_jtag_shell, Common-Components/utils, Common-Components/virtual_jtag, Memory/sdram, Memory/sdram_debug, Memory/boot_memory, Memory/flash_arbiter]
     sources: []
+  de0_cv_trace_map:
+    requires: [Common-Components/utils]
+    sources:
+      - src/test/board/de0-cv-trace/config_pkg.vhd
+      - src/test/board/de0-cv-trace/de0_cv_trace_map_pkg.vhd
+  de0_cv_trace_board:
+    requires: [soc, de0_cv_trace_map, Memory/sdram_jtag_shell, Common-Components/utils, Common-Components/virtual_jtag, Memory/sdram, Memory/sdram_debug, Memory/boot_memory, Memory/flash_arbiter]
+    sources: []
   de0_cv_sim_top:
     requires: [de0_cv_map, ext_interconnect, clk_gen_3way, Core/core, Memory/rom_simulation, Memory/sdram_system, Memory/dcache, Memory/icache, Memory/flash_arbiter, Memory/mem_region_router, Peripherals/jtag_uart, Peripherals/display, Peripherals/CLINT, Peripherals/PLIC]
     sources:
@@ -110,6 +118,14 @@ provides:
       - src/test/board/de2-115/de2_115_map_pkg.vhd
   de2_115_board:
     requires: [soc, de2_115_map, Common-Components/utils, Common-Components/virtual_jtag, Memory/boot_memory, Memory/sdram, Memory/sdram_debug, Memory/sdram_jtag_shell, Memory/nor_flash_ctrl]
+    sources: []
+  de2_115_trace_map:
+    requires: [Common-Components/utils]
+    sources:
+      - src/test/board/de2-115-trace/config_pkg.vhd
+      - src/test/board/de2-115-trace/de2_115_trace_map_pkg.vhd
+  de2_115_trace_board:
+    requires: [soc, de2_115_trace_map, Common-Components/utils, Common-Components/virtual_jtag, Memory/boot_memory, Memory/sdram, Memory/sdram_debug, Memory/sdram_jtag_shell, Memory/nor_flash_ctrl]
     sources: []
   de2_115_n2_map:
     requires: [Common-Components/utils]

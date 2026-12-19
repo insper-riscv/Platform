@@ -44,7 +44,8 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -w /w \
 | ASIC | `new-project`, the program on `sim` and `asic check` |
 | SDK | SDK tests, one C and one C++ program on `spike` and `sim`, one Rust program on both when `cargo` and `clang` exist, and the build of one on a board |
 | Test platforms | In `src/test/`, the map and the generated files, the source lists and, in a repository that has `Platform` as a submodule, a C program simulated on three of them and on every run of the categories |
-| Debug and trace | In `src/test/DEBUG`, a GDB session over the simulated JTAG and the trace of each sink against the executed path |
+| Trace pins | `board generate` of the platforms with `MIPI20` and `Mictor-38` in `debug_pins` |
+| Debug and trace | The `riscv-tests/debug` suite and, in `src/test/DEBUG`, a GDB session over the simulated JTAG in each variant of sink and protocol, with the trace against the executed path, down to the line, and against an independent decoder |
 
 No check uses Quartus or a board. The CI runs the jobs below on every Pull Request.
 

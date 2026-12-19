@@ -86,6 +86,8 @@ entity rv32im_sdram_flash_sim_test is
         i_clk_mem        : in    std_logic;
         -- Reset do topo, ativo em '1'.
         i_rst            : in    std_logic                     := '0';
+        -- Interrupção não mascarável do núcleo (Smrnmi), de nível e no clock do núcleo, da bancada.
+        i_nmi            : in    std_logic                     := '0';
         -- Índice de palavra lido direto do modelo do chip de SDRAM, para o testbench.
         i_dbg_word_addr  : in    std_logic_vector(23 downto 0) := (others => '0');
         -- Palavra do modelo do chip de SDRAM no índice de i_dbg_word_addr.
@@ -450,6 +452,7 @@ begin
             hpm_counters => hpm_counters, hpm_width => hpm_width, time_external => priv_m_interrupts
         )
         port map (
+            i_nmi        => i_nmi,
             o_trap       => core_trap,
             o_retire     => core_retire,
             o_trap_cause => core_trap_cause,
