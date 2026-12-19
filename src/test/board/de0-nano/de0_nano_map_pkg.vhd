@@ -35,8 +35,12 @@ package de0_nano_map_pkg is
 	constant ISA_ZIHINTNTL       : boolean  := false;
 	-- A extensão Zihintpause está no perfil.
 	constant ISA_ZIHINTPAUSE     : boolean  := false;
+	-- A extensão Zilsd está no perfil.
+	constant ISA_ZILSD           : boolean  := false;
 	-- A extensão Zifencei está no perfil.
 	constant ISA_ZIFENCEI        : boolean  := true;
+	-- A extensão Ztso está no perfil.
+	constant ISA_ZTSO            : boolean  := false;
 	-- A extensão Zicclsm está no perfil.
 	constant ISA_ZICCLSM         : boolean  := false;
 	-- A extensão Interrupts está no perfil.
@@ -45,12 +49,16 @@ package de0_nano_map_pkg is
 	constant ISA_SSCOFPMF        : boolean  := false;
 	-- A extensão Sdext está no perfil.
 	constant ISA_SDEXT           : boolean  := false;
+	-- A extensão Sdtrig está no perfil.
+	constant ISA_SDTRIG          : boolean  := false;
 	-- A extensão Smrnmi está no perfil.
 	constant ISA_SMRNMI          : boolean  := false;
 	-- A extensão AccessFaults está no perfil.
 	constant PRIV_ACCESS_FAULTS  : boolean  := false;
 	-- A extensão U está no perfil.
 	constant ISA_U               : boolean  := false;
+	-- A extensão Smepmp está no perfil.
+	constant ISA_SMEPMP          : boolean  := false;
 	-- A extensão B está no perfil.
 	constant ISA_B               : boolean  := false;
 	-- A extensão Zba está no perfil.
@@ -67,6 +75,8 @@ package de0_nano_map_pkg is
 	constant ISA_ZBKC            : boolean  := false;
 	-- A extensão Zbkx está no perfil.
 	constant ISA_ZBKX            : boolean  := false;
+	-- A extensão C está no perfil.
+	constant ISA_C               : boolean  := false;
 	-- A extensão Zca está no perfil.
 	constant ISA_ZCA             : boolean  := false;
 	-- A extensão Zcb está no perfil.
@@ -79,6 +89,8 @@ package de0_nano_map_pkg is
 	constant ISA_ZCMOP           : boolean  := false;
 	-- A extensão Zce está no perfil.
 	constant ISA_ZCE             : boolean  := false;
+	-- A extensão Zclsd está no perfil.
+	constant ISA_ZCLSD           : boolean  := false;
 	-- Expoente do tamanho da BOOT_MEMORY, em [0, 2**BOOT_MEMORY_BITS).
 	constant BOOT_MEMORY_BITS       : natural  := 12;
 	-- Tamanho da BOOT_MEMORY, em bytes.

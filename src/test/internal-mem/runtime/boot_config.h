@@ -31,15 +31,21 @@
 #define RV_ISA_ZCMP 0
 #define RV_ISA_ZCMT 0
 #define RV_ISA_ZCMOP 0
+#define RV_ISA_ZILSD 0
+#define RV_ISA_ZCLSD 0
 #define RV_ISA_ZCE 0
+#define RV_ISA_ZTSO 0
 #define RV_ISA_ZIHINTNTL 0
 #define RV_ISA_ZIHINTPAUSE 0
 #define RV_PRIV_M_INTERRUPTS 0
 #define RV_ISA_SSCOFPMF 0
 #define RV_ISA_SDEXT 0
+#define RV_ISA_SDTRIG 0
 #define RV_ISA_SMRNMI 0
 #define RV_PRIV_ACCESS_FAULTS 0
 #define RV_ISA_U 0
+#define RV_ISA_SMEPMP 0
+#define RV_ISA_C 0
 #define RV_RVE 0
 #define RV32_TEST_WAIT 1
 #endif
