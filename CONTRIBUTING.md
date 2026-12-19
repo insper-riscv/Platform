@@ -50,7 +50,7 @@ Nenhuma conferência usa o Quartus nem uma placa. O CI roda os jobs abaixo em to
 
 | Job | O que confere |
 | :--- | :--- |
-| `Platform: Check` | O script acima, na imagem `dev_tools` |
+| `Platform: Check` | O script acima, na imagem `dev_tools`, com as categorias de `src/test`; o limite é de 120 minutos |
 | `Repository: Guides` | Os guias de Markdown e de Bash, por `riscv-tools --root . check-guides --lang markdown,bash` na imagem `ci-elf` |
 | `VHDL: Lint` | O estilo dos arquivos VHDL de `src/`, por `riscv-tools --root . check-vhdl-style` |
 | `Rust: Lint` | `cargo fmt --check` e `cargo clippy -D warnings` da biblioteca `sdk/rust/runtime`, no alvo do núcleo (o `core` é gerado sob demanda com `-Zbuild-std`) e no hospedeiro |

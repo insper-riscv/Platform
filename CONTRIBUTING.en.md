@@ -50,7 +50,7 @@ No check uses Quartus or a board. The CI runs the jobs below on every Pull Reque
 
 | Job | What it checks |
 | :--- | :--- |
-| `Platform: Check` | The script above, in the `dev_tools` image |
+| `Platform: Check` | The script above, in the `dev_tools` image, including the `src/test` categories; the limit is 120 minutes |
 | `Repository: Guides` | The Markdown and Bash guides, with `riscv-tools --root . check-guides --lang markdown,bash` in the `ci-elf` image |
 | `VHDL: Lint` | The style of the VHDL files of `src/`, with `riscv-tools --root . check-vhdl-style` |
 | `Rust: Lint` | `cargo fmt --check` and `cargo clippy -D warnings` of the `sdk/rust/runtime` library, on the core target (`core` is built on demand with `-Zbuild-std`) and on the host |
