@@ -12,6 +12,7 @@ como o `new-project` os encontra.
 """
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -30,6 +31,123 @@ PROGRAM = (
     "    return 0;",
     "}",
 )
+TEST_PLATFORMS = ROOT / "src" / "test"
+MODULAR = "src/test/modular"
+# Componentes de cuja ordem de fontes sai a lista `vhdl_sources` de cada
+# configuração de simulação de src/test.
+SOURCE_LISTS = {
+    "internal-mem/config.yaml": ("internal_mem_sim_top",),
+    "internal-mem/config.fpga-sim.yaml": ("pll_sim", "core_fpga_test"),
+    "modular/config.yaml": ("modular_map", "modular_sim_top"),
+    "DEBUG/config.yaml": ("debug_map", "modular_sim_top"),
+    "board/de0-cv/config.yaml": ("de0_cv_sim_top",),
+    "board/de0-cv-emulated/config.yaml": ("de0_cv_emulated_sim_top",),
+    "board/fpga-integrated/config.yaml": (
+        "fpga_integrated_map",
+        "modular_sim_top",
+    ),
+    "board/fpga-external-instruction/config.yaml": (
+        "fpga_external_instruction_map",
+        "modular_sim_top",
+    ),
+    "board/fpga-external/config.yaml": (
+        "fpga_external_map",
+        "modular_sim_top",
+    ),
+}
+# Os projetos do Quartus escritos à mão e os componentes de cuja ordem
+# de fontes sai a lista de arquivos deles.
+PROJECT_LISTS = {
+    "internal-mem/quartus/core_fpga_test.qsf": ("pll_ip", "core_fpga_test"),
+}
+# Combinação de memórias de cada variante da plataforma modular, na
+# ordem instr, data, icache e dcache.
+VARIANTS = {
+    "rom_bridge": ("external", "internal", "off", "off"),
+    "ram_direct": ("internal", "external", "off", "off"),
+    "bridge_direct": ("external", "external", "off", "off"),
+    "bridge_dcache": ("external", "external", "off", "on"),
+    "icache_direct": ("external", "external", "on", "off"),
+    "bridge_caches": ("external", "external", "on", "on"),
+}
+# Núcleo com todas as extensões da Fase 1 ligadas no SoC (o perfil
+# MC200-32 e as opcionais) e, para cada variante, os parâmetros dele.
+PHASE1_EXTENSIONS = (
+    "M, Zicclsm, Zifencei, Zicsr, Zicntr, Zihpm, Ztso, Interrupts, "
+    "AccessFaults, Zba, Zbb, Zbs, Zbc, Zbkb, Zbkc, Zbkx, C, Zca, Zcb, "
+    "Zcmp, Zcmt, Zcmop, Zilsd, Zclsd, Zimop, Zicond, U, Smrnmi, Smepmp"
+)
+PHASE1_CORES = {
+    "iter": "PRIV_PMP_ENTRIES: 16, MUL_IMPL: ASIC_ITER, MUL_RADIX: 4, "
+    "DIV_RADIX: 4",
+    "tree": "PRIV_PMP_ENTRIES: 64, MUL_IMPL: ASIC_TREE, MUL_STAGES: 3",
+    "synth": "PRIV_PMP_ENTRIES: 16, MUL_IMPL: ASIC_SYNTH, MUL_STAGES: 1",
+    "dsp": "PRIV_PMP_ENTRIES: 16",
+}
+# A variante que roda também com as memórias externas atrás de cache.
+PHASE1_CACHED = "dsp"
+PHASE1_MEMORY = "instr=ext,data=ext,icache=on,dcache=on"
+# O programa confere os próprios resultados com as mesmas contas feitas
+# na compilação e devolve o número da primeira que falha.
+PHASE1_PROGRAM = (
+    "// RV32_EXT: M,Zba,Zbb,Zbs,Zbc,Zbkb,Zbkc,Zbkx,C,Zcb,Zcmp,Zcmt,Zcmop,"
+    "Zilsd,Zclsd,Zicond,Zicsr,Zifencei",
+    "#include <stdint.h>",
+    "#include <stdio.h>",
+    "#define A 0x12345678u",
+    "#define B 0x0000ABCDu",
+    "#define C (-98765)",
+    "#define D 321",
+    "#define W 0x0123456789ABCDEFull",
+    "#define ROTATE(x) (((x) << 7) | ((x) >> 25))",
+    "static volatile uint32_t va = A, vb = B;",
+    "static volatile int32_t vc = C, vd = D;",
+    "static volatile uint64_t source = W, copy;",
+    "static __attribute__((noinline)) uint32_t mix(uint32_t x, uint32_t y)",
+    "{",
+    '    printf("x\\n");',
+    "    return (x & ~y) ^ ROTATE(x);",
+    "}",
+    "int main(void)",
+    "{",
+    "    if (va * vb != A * B) return 1;",
+    "    if ((uint64_t)va * vb != (uint64_t)A * B) return 2;",
+    "    if (vc / vd != C / D || vc % vd != C % D) return 3;",
+    "    if (__builtin_clz(vb) != __builtin_clz(B)) return 4;",
+    "    if (__builtin_popcount(va) != __builtin_popcount(A)) return 5;",
+    "    if (__builtin_bswap32(va) != __builtin_bswap32(A)) return 6;",
+    "    if (mix(va, vb) != ((A & ~B) ^ ROTATE(A))) return 7;",
+    "    copy = source;",
+    "    if (copy != W) return 8;",
+    '    printf("ola\\n");',
+    "    return 0;",
+    "}",
+)
+# Plataforma simulada com um endereço de 15 bits: o mapa inteiro cabe
+# em 32 KiB.
+NARROW_MAP = """address_bits: 15
+profiles: ../../../Core/profiles/matrix.yaml
+memory:
+  boot: {base: 0x0000, size: 4K}
+  instructions:
+    - {type: onchip, base: 0x1000, size: 12K, on_bus: false}
+  data:
+    - {type: onchip, base: 0x4000, size: 8K, on_bus: false}
+reserved:
+  stdout:   {base: 0x5BE0, size: 1K+8}
+  tohost:   {base: 0x5FE8, size: 8}
+  fromhost: {base: 0x5FF0, size: 8}
+boot: {entry: 0x1000, wait_restart: 0x0100}
+strict_periph: true
+console: jtag
+peripherals:
+  UART: {base: 0x7000, size: 1K}
+"""
+# Plataformas de src/test que são compiladas e simuladas no layout de um
+# projeto que monta o Platform como submódulo.
+SIMULATED = ("modular", "internal-mem", "board/de0-cv")
+# Uma variante de cada destino e de cada protocolo do trace.
+DEBUG_VARIANTS = ("etrace", "ntrace", "pib", "atb")
 
 
 class CheckError(Exception):
@@ -172,17 +290,19 @@ def new(work: Path, name: str, *options: str) -> None:
     )
 
 
-def write_program(folder: Path) -> None:
+def write_program(folder: Path, lines: Sequence[str] = PROGRAM) -> None:
     """Escreva o programa em C que os alvos compilam.
 
     Parameters
     ----------
     folder : Path
         Pasta do projeto, onde fica `tests/c/ola/src.c`.
+    lines : sequence of str, optional
+        As linhas do programa, por padrão as que escrevem `ola`.
     """
     target = folder / "tests" / "c" / "ola"
     target.mkdir(parents=True, exist_ok=True)
-    (target / "src.c").write_text("\n".join(PROGRAM) + "\n")
+    (target / "src.c").write_text("\n".join(lines) + "\n")
 
 
 def app(work: Path, project: str, language: str, *commands: str) -> None:
@@ -274,6 +394,137 @@ def check_simulation(work: Path) -> None:
             )
 
 
+def simulate(folder: Path, config: str, *options: str) -> None:
+    """Gere o mapa de um projeto simulado, compile e simule.
+
+    Parameters
+    ----------
+    folder : Path
+        Pasta `hardware/` do projeto.
+    config : str
+        O `config.yaml`, ao lado do `platform.yaml`.
+    *options : str
+        Opções globais do `riscv-tools`, antes do subcomando.
+
+    Raises
+    ------
+    CheckError
+        Se um dos comandos falha, inclusive se o programa devolve um
+        valor diferente de zero.
+    """
+    platform = str(Path(config).with_name("platform.yaml"))
+    run(
+        [
+            "riscv-tools",
+            "--root",
+            ".",
+            "generate-memory-map",
+            "--platform",
+            platform,
+        ],
+        cwd=folder,
+        log=folder / "map.log",
+    )
+    for step in (("compile", "--emit", "hex"), ("sim",)):
+        run(
+            ["riscv-tools", *options, "--config", config, *step],
+            cwd=folder,
+            log=folder / "sim.log",
+        )
+
+
+def rewrite(platform: Path, start: str, end: str, block: str) -> None:
+    """Troque um trecho de um `platform.yaml` gerado.
+
+    Parameters
+    ----------
+    platform : Path
+        O arquivo.
+    start : str
+        Início da primeira linha do trecho.
+    end : str
+        Início da primeira linha depois dele.
+    block : str
+        O texto novo, terminado em quebra de linha.
+
+    Raises
+    ------
+    CheckError
+        Se o arquivo não tem o trecho.
+    """
+    text = platform.read_text(encoding="utf-8")
+    pattern = rf"^{start}.*?(?=^{end})"
+    text, count = re.subn(
+        pattern, lambda _: block, text, count=1, flags=re.M | re.S
+    )
+    if count != 1:
+        fail(f"{platform.name}: trecho {start} não encontrado")
+    platform.write_text(text, encoding="utf-8")
+
+
+def check_phase1(work: Path) -> None:
+    """Confira o SoC com as extensões da Fase 1 e cada variante de `M`.
+
+    Parameters
+    ----------
+    work : Path
+        Pasta temporária dos projetos.
+    """
+    new(
+        work,
+        "fase1",
+        "--target",
+        "simulation",
+        "--peripherals",
+        "uart,clint,plic",
+    )
+    folder = work / "fase1" / "hardware"
+    write_program(folder, PHASE1_PROGRAM)
+    config = "src/simulation/fase1/config.yaml"
+    platform = folder / "src/simulation/fase1/platform.yaml"
+    for name, parameters in PHASE1_CORES.items():
+        print(f"==> fase 1: {name}", flush=True)
+        rewrite(
+            platform,
+            "core:",
+            "profiles:",
+            "core:\n  xlen: 32\n  base: I\n  riscv_profile: MC200-32\n"
+            f"  extensions: [{PHASE1_EXTENSIONS}]\n"
+            f"  parameters: {{{parameters}}}\n",
+        )
+        simulate(folder, config)
+        if name == PHASE1_CACHED:
+            print(f"==> fase 1: {name}, --memory {PHASE1_MEMORY}", flush=True)
+            simulate(folder, config, "--memory", PHASE1_MEMORY)
+
+
+def check_narrow_address(work: Path) -> None:
+    """Confira o SoC com um endereço de 15 bits.
+
+    Parameters
+    ----------
+    work : Path
+        Pasta temporária dos projetos.
+    """
+    new(work, "estreito", "--target", "simulation")
+    folder = work / "estreito" / "hardware"
+    write_program(folder)
+    platform = folder / "src/simulation/estreito/platform.yaml"
+    print("==> fase 1: ADDR_BITS de 15 bits", flush=True)
+    rewrite(
+        platform,
+        "core:",
+        "profiles:",
+        "core:\n  xlen: 32\n  base: I\n"
+        "  extensions: [M, Zicsr, Zicclsm, Zifencei, AccessFaults]\n",
+    )
+    rewrite(platform, "profiles:", "generate:", NARROW_MAP)
+    config = "src/simulation/estreito/config.yaml"
+    simulate(folder, config)
+    print(f"==> fase 1: 15 bits, --memory {PHASE1_MEMORY}", flush=True)
+    simulate(folder, config, "--memory", PHASE1_MEMORY)
+
+
 def check_asic(work: Path) -> None:
     """Confira o alvo ASIC: o programa no `sim` e o `asic check`.
 
@@ -301,6 +552,221 @@ def check_asic(work: Path) -> None:
         ],
         cwd=folder,
     )
+
+
+def check_debug(work: Path) -> None:
+    """Depure no SoC com o GDB e confira o trace de cada destino.
+
+    Parameters
+    ----------
+    work : Path
+        Pasta temporária dos projetos.
+    """
+    print("==> depuração e trace", flush=True)
+    command: list[str | Path] = [tools_python(), "-m", "testbench.debug_flow"]
+    for variant in DEBUG_VARIANTS:
+        command += ["--variant", variant]
+    run([*command, "--out", work / "debug"], cwd=ROOT)
+
+
+def output(command: Sequence[str | Path]) -> str:
+    """Rode um comando na raiz e devolva o que ele imprime.
+
+    Parameters
+    ----------
+    command : sequence of str or Path
+        O comando e os argumentos.
+
+    Returns
+    -------
+    str
+        A saída padrão do comando.
+
+    Raises
+    ------
+    CheckError
+        Se o comando termina com código diferente de zero.
+    """
+    done = subprocess.run(
+        command, cwd=ROOT, check=False, capture_output=True, text=True
+    )
+    if done.returncode != 0:
+        print(done.stderr, end="", file=sys.stderr)
+        raise CheckError(done.returncode)
+    return done.stdout
+
+
+def fail(message: str) -> None:
+    """Imprima a falha e interrompa a verificação.
+
+    Parameters
+    ----------
+    message : str
+        O que não conferiu.
+
+    Raises
+    ------
+    CheckError
+        Sempre.
+    """
+    print(message, file=sys.stderr)
+    raise CheckError(1)
+
+
+def listed_sources(config: Path) -> list[str]:
+    """Leia a lista `vhdl_sources` de uma configuração.
+
+    Parameters
+    ----------
+    config : Path
+        O `config.yaml`.
+
+    Returns
+    -------
+    list of str
+        Os arquivos, na ordem em que aparecem.
+    """
+    found = re.search(
+        r"^ +vhdl_sources: *\n((?: +- .+\n)+)",
+        config.read_text(encoding="utf-8"),
+        re.MULTILINE,
+    )
+    return [] if found is None else found.group(1).split()[1::2]
+
+
+def check_test_maps(work: Path) -> None:
+    """Confira o mapa e os arquivos gerados das plataformas de teste.
+
+    Parameters
+    ----------
+    work : Path
+        Pasta temporária dos projetos.
+    """
+    for platform in sorted(TEST_PLATFORMS.rglob("platform.yaml")):
+        relative = platform.relative_to(ROOT)
+        print(f"==> teste: mapa de {relative.parent}", flush=True)
+        for step in (
+            ("check-memory-map",),
+            ("generate-memory-map", "--check"),
+        ):
+            run(
+                [
+                    "riscv-tools",
+                    "--root",
+                    ".",
+                    *step,
+                    "--platform",
+                    relative,
+                ],
+                cwd=ROOT,
+                log=work / "maps.log",
+            )
+    for name, (instr, data, icache, dcache) in VARIANTS.items():
+        written = work / f"variant-{name}.vhd"
+        run(
+            [
+                "riscv-tools",
+                "--root",
+                ".",
+                "--memory",
+                f"instr={instr},data={data},icache={icache},dcache={dcache}",
+                "generate-config-pkg",
+                "--platform",
+                f"{MODULAR}/platform.yaml",
+                "--output",
+                written,
+            ],
+            cwd=ROOT,
+            log=work / "maps.log",
+        )
+        kept = ROOT / MODULAR / "variants" / name / "config_pkg.vhd"
+        if written.read_bytes() != kept.read_bytes():
+            fail(f"desatualizado: {kept.relative_to(ROOT)}")
+
+
+def check_test_sources() -> None:
+    """Confira as listas de fontes das plataformas de teste."""
+    print("==> teste: listas de fontes", flush=True)
+    for name, targets in SOURCE_LISTS.items():
+        config = TEST_PLATFORMS / name
+        wanted = output(["riscv-tools", "--root", ".", "sources", *targets])
+        if listed_sources(config) != wanted.split():
+            fail(f"vhdl_sources de {name} difere do provides")
+    for name, targets in PROJECT_LISTS.items():
+        project = TEST_PLATFORMS / name
+        written = re.findall(
+            r"-name (?:VHDL|QIP)_FILE (\S+)",
+            project.read_text(encoding="utf-8"),
+        )
+        wanted = [
+            os.path.relpath(ROOT / source, project.parent)
+            for source in output(
+                ["riscv-tools", "--root", ".", "sources", *targets]
+            ).split()
+        ]
+        if written != wanted:
+            fail(f"lista de fontes de {name} difere do provides")
+
+
+def tests_workspace(folder: Path) -> None:
+    """Monte um repositório de testes que tem o Platform de submódulo.
+
+    Parameters
+    ----------
+    folder : Path
+        Pasta do repositório de testes.
+    """
+    shutil.copytree(ROOT, folder / "Platform", ignore=ignore_git)
+    (folder / ".gitmodules").write_text(
+        '[submodule "Platform"]\n\tpath = Platform\n'
+        f"\turl = {ORGANIZATION}/Platform.git\n"
+    )
+    write_program(folder)
+
+
+def check_test_layout(work: Path) -> None:
+    """Compile e simule pelo `platform sync`, como o Tests faz.
+
+    Parameters
+    ----------
+    work : Path
+        Pasta temporária dos projetos.
+    """
+    folder = work / "Tests"
+    tests_workspace(folder)
+    for platform in SIMULATED:
+        name = Path(platform).name
+        print(f"==> teste: compilação e simulação de {platform}", flush=True)
+        run(
+            [
+                "riscv-tools",
+                "--root",
+                ".",
+                "platform",
+                "sync",
+                "--prefix",
+                "Platform",
+                "--source",
+                f"Platform/src/test/{platform}/config.yaml",
+                "--output",
+                f"platform-{name}.yaml",
+            ],
+            cwd=folder,
+            log=work / "layout.log",
+        )
+        config = folder / f"config.{name}.yaml"
+        config.write_text(
+            f"extends: platform-{name}.yaml\n"
+            f"paths:\n  build_dir: build-{name}\n"
+            "  c_dir: tests/c\n  asm_dir: tests/asm\n"
+            "  include_dir: tests/include\n"
+        )
+        for step in (("compile", "--emit", "hex"), ("sim",)):
+            run(
+                ["riscv-tools", "--root", ".", "--config", config, *step],
+                cwd=folder,
+                log=work / "layout.log",
+            )
 
 
 def tools_python() -> str:
@@ -373,8 +839,14 @@ def main() -> int:
             check_extensions()
             check_boards(work)
             check_simulation(work)
+            check_phase1(work)
+            check_narrow_address(work)
             check_asic(work)
             check_sdk(work)
+            check_test_maps(work)
+            check_test_sources()
+            check_test_layout(work)
+            check_debug(work)
         except CheckError as error:
             return error.code
     print("==> tudo passou")

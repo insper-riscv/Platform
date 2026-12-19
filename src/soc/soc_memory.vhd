@@ -33,7 +33,7 @@ entity soc_memory is
         -- Fim exclusivo, em KiB, da memória de instruções.
         instr_end_kib       : natural;
         -- Largura da janela de endereços das caches, em bits.
-        cache_window_bits : natural range 26 to 29
+        cache_window_bits : natural range 12 to 29
     );
     port (
         -- Relógio do núcleo.
@@ -73,10 +73,15 @@ architecture behaviour of soc_memory is
     constant MEM_L1D : boolean := work.config_pkg.MEM_L1D;
 
     -- Base da região de instruções, em KiB, nos endereços que o roteador dos dados vê: a cache de dados os
-    -- troca pelos do alias das instruções, e sem ela chegam os do mapa.
-    constant D_INSTR_BASE_KIB   : natural := pick(MEM_L1D, INSTR_ALIAS_BASE_KIB, boot_kib);
+    -- troca pelos do alias das instruções, quando ele cabe no endereço, e sem ela chegam os do mapa.
+    constant D_INSTR_BASE_KIB   : natural := pick(MEM_L1D and INSTR_ALIAS_FITS, INSTR_ALIAS_BASE_KIB, boot_kib);
     -- Fim exclusivo da região de instruções, em KiB, nos endereços que o roteador dos dados vê.
-    constant D_INSTR_END_KIB    : natural := pick(MEM_L1D, INSTR_ALIAS_END_KIB, instr_end_kib);
+    constant D_INSTR_END_KIB    : natural := pick(MEM_L1D and INSTR_ALIAS_FITS, INSTR_ALIAS_END_KIB, instr_end_kib);
+    -- Base da região de instruções, em KiB, no roteador da busca: a cache de instruções e a ponte de busca pedem
+    -- pelo alias, quando ele cabe no endereço.
+    constant I_INSTR_BASE_KIB   : natural := pick(INSTR_ALIAS_FITS, INSTR_ALIAS_BASE_KIB, boot_kib);
+    -- Fim exclusivo da região de instruções, em KiB, no roteador da busca.
+    constant I_INSTR_END_KIB    : natural := pick(INSTR_ALIAS_FITS, INSTR_ALIAS_END_KIB, instr_end_kib);
     -- Janela, em KiB, do chip da FLASH no roteador dos dados.
     constant D_INSTR_WINDOW_KIB : natural := data_instr_window_kib(MEM_L1D, boot_kib, instr_end_kib);
     -- Janela, em KiB, do chip da FLASH no roteador da busca.
@@ -126,7 +131,7 @@ begin
         inst_ifetch : entity work.ifetch_bridge
             generic map (
                 fetch_line     => true,
-                window_bits    => cache_window_bits,
+                window_bits    => maximum(cache_window_bits, 26),
                 instr_base_kib => boot_kib,
                 instr_end_kib  => instr_end_kib
             )
@@ -279,6 +284,8 @@ begin
 
         inst_router_i : entity work.mem_region_router
             generic map (
+                instr_base_kib   => I_INSTR_BASE_KIB,
+                instr_end_kib    => I_INSTR_END_KIB,
                 instr_window_kib => I_INSTR_WINDOW_KIB
             )
             port map (

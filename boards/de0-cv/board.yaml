@@ -40,6 +40,9 @@ memories:
     chips: 1
     signals: DRAM
     clk_phase_ps: 4000
+# Cabecalhos que recebem a placa adaptadora de cada conector de trace. Os pinos sao escolhidos em `debug_pins`.
+connectors:
+  MIPI20: ["GPIO_0[35:0]", "GPIO_1[35:0]"]
 # Papeis de pino dos perifericos externos (secao `buses`), um por kind de `Peripherals`. O video fica em io.video.
 buses:
   ps2:

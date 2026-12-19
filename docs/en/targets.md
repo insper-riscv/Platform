@@ -25,7 +25,7 @@ The boot memory, named `BOOT_MEMORY` in the files, holds the code that runs at r
 
 In the peripheral names, the name without a digit is the first instance and the trailing digit is the index of the following ones, as in `i2c` and `i2c1`. The key used by the C program may carry index zero, as in `I2C0`, `ETH0`, `ADC0` and `SPI0`.
 
-For I/O keys, the FPGA target uses the names printed on the boards (`LEDR`, `SW`, `KEY` and `HEX`), while simulation and ASIC, with no physical board, use the names of the peripherals themselves (`SWITCHES`, `KEYS` and `DISPLAY`).
+The I/O peripherals have the same name in every target (`leds`, `switches`, `keys` and `display`, with the keys `LEDS`, `SWITCHES`, `KEYS` and `DISPLAY`), whatever the name printed on the board.
 
 ## 3. Simulation
 
