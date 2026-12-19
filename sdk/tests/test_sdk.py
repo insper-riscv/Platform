@@ -66,9 +66,9 @@ def as_app(namespace: SimpleNamespace) -> App:
     ("instance", "expected"),
     [
         ({"name": "TIMER0", "kind": "timer"}, "TIMER"),
-        ({"name": "HEX", "kind": "seg_display"}, "DISPLAY"),
+        ({"name": "DISPLAY", "kind": "seg_display"}, "DISPLAY"),
         ({"name": "DISPLAY"}, "DISPLAY"),
-        ({"name": "LEDR", "kind": "gpio"}, "GPIO"),
+        ({"name": "LEDS", "kind": "gpio"}, "GPIO"),
         ({"name": "SWITCHES"}, "GPIO"),
         ({"name": "SERIAL", "kind": "uart"}, "UART"),
     ],
@@ -93,8 +93,8 @@ def test_blocks_of_new_projects_find_their_driver(
 
 def test_gpio_group_indexes_follow_the_flattened_order() -> None:
     """Confere que os índices de GPIO seguem a ordem achatada."""
-    groups = [("LEDR", 0, 1), ("LEDR", 1, 1), ("GPIO", 0, 8)]
-    assert drivers.group_indexes(groups) == {"LEDR": 0, "GPIO": 2}
+    groups = [("LEDS", 0, 1), ("LEDS", 1, 1), ("GPIO", 0, 8)]
+    assert drivers.group_indexes(groups) == {"LEDS": 0, "GPIO": 2}
 
 
 def test_cpu_requirement_uses_the_package_name(
