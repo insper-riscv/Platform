@@ -36,6 +36,33 @@ Um repositório de testes monta o `Platform` como submódulo e usa estas platafo
 
 Os itens `checks:` comparam o mapa com os cabeçalhos em `../tools/riscv_build/` do repositório que monta o `Platform`. Fora dele o arquivo não existe e o item é pulado. O CI de quem guarda os cabeçalhos roda o `check-memory-map` com `--require-optional-checks`, e um cabeçalho que suma reprova.
 
+### 2.1. Categorias
+
+Cada pasta abaixo é o topo modular com um conjunto fixo de extensões. O `config.yaml` estende o de `modular/`, e o mapa, os periféricos, o runtime dos programas e a lista de fontes são os dele. São da categoria o núcleo, o modo de memória padrão e o boot, em `runtime/`, que inclui os fragmentos das extensões do núcleo, e o `sim` compila o `config_pkg` dela. O `runs.json` lista as execuções, cada uma com o `--memory` e, quando muda o conjunto, o `--profile`.
+
+| Pasta em `src/test/` | Núcleo | Execuções |
+| :--- | :--- | :--- |
+| `MIN_I/`, `MIN_E/` | `RV32I` ou `RV32E`, sem extensão e com `Zicclsm` | Os quatro modos de memória, com `Zifencei` no `external` |
+| `RV32I/` | `M`, `Zicsr`, `Zicntr`, `Zihpm`, `Zicclsm`, `Zimop`, `Zicond`, `Zihintntl`, `Zihintpause`, `Zca`, `Zcb`, `Zcmop`, `B`, `Zbc`, `Zbkc`, `Zbkb`, `Zbkx`, `Interrupts` e PMP de 16 entradas | Os quatro modos, com `Zifencei` no `external` |
+| `RV32E/` | `E`, `M`, `Zca`, `Zcb`, `Zba`, `Zbb` e `Zbs` | Os quatro modos |
+| `PERIPHERALS/` | `RV32I`, `Zicsr`, `Interrupts`, `Zifencei` e `Zicclsm` | `external` |
+| `RVI20U32/`, `MC100-32/`, `MC200-32/` | O que o perfil da RISC-V de mesmo nome exige | `external` |
+| `FULL_I/`, `FULL_E/` | Todas as extensões do núcleo juntas, sem depuração nem trace | Os quatro modos, com `Zifencei` no `external` |
+| `DEBUG/` | Depuração e trace, em [Depuração e trace](debug_trace.md) | Pelo `testbench.debug_flow` |
+
+Todas as categorias têm os periféricos de `modular/`. O CLINT e o PLIC só são instanciados com `Interrupts`, e por isso não existem em `MIN_I/`, `MIN_E/`, `RV32E/` e `RVI20U32/`.
+
+Os quatro modos são `internal`, `external-data`, `external-instructions` e `external`. Toda memória externa tem a cache dela. Uma execução simulada é assim:
+
+```bash
+riscv-tools --root Platform --memory instr=ext,data=ext,icache=on,dcache=on --profile PERFIL generate-memory-map \
+  --platform src/test/RV32I/platform.yaml
+riscv-tools --root . --memory instr=ext,data=ext,icache=on,dcache=on platform sync --prefix Platform \
+  --source Platform/src/test/RV32I/config.yaml --output platform-RV32I.yaml
+```
+
+Numa execução cujo perfil acrescenta `Zifencei`, o primeiro comando regrava o boot com o fragmento dela, e o segundo leva o mesmo `--profile`. Nas demais só o segundo é preciso, porque o `generate-memory-map` recusa instruções externas sem `Zifencei` (regra V-I2) e o boot versionado serve. A configuração do consumidor estende o arquivo escrito, e o `compile` e o `sim` recebem as mesmas opções. As memórias internas têm 1 MiB cada, e a simulação delas precisa de mais de 4 GB de RAM.
+
 ---
 
 Copyright 2026 Insper. Licenciado sob a [Apache License, Version 2.0](../../LICENSE).

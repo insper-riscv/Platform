@@ -1,0 +1,3 @@
+[
+  {"name": "external", "memory": "instr=ext,data=ext,icache=on,dcache=on"}
+]

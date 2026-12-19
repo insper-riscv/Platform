@@ -1,0 +1,10 @@
+[
+  {"name": "rv32e-internal", "memory": "instr=int,data=int,icache=off,dcache=off"},
+  {"name": "rv32e_zicclsm-internal", "memory": "instr=int,data=int,icache=off,dcache=off", "profile": "rv32e_zicclsm"},
+  {"name": "rv32e-external-data", "memory": "instr=int,data=ext,icache=off,dcache=on"},
+  {"name": "rv32e_zicclsm-external-data", "memory": "instr=int,data=ext,icache=off,dcache=on", "profile": "rv32e_zicclsm"},
+  {"name": "rv32e-external-instructions", "memory": "instr=ext,data=int,icache=on,dcache=off"},
+  {"name": "rv32e_zicclsm-external-instructions", "memory": "instr=ext,data=int,icache=on,dcache=off", "profile": "rv32e_zicclsm"},
+  {"name": "rv32e-external", "memory": "instr=ext,data=ext,icache=on,dcache=on", "profile": "rv32e_zifencei"},
+  {"name": "rv32e_zicclsm-external", "memory": "instr=ext,data=ext,icache=on,dcache=on", "profile": "rv32e_zicclsm_zifencei"}
+]
