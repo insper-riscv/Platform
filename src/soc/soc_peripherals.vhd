@@ -85,7 +85,27 @@ entity soc_peripherals is
         -- Fonte do PLIC dos botões.
         keys_irq_id         : natural;
         -- Fonte do PLIC do controlador de FLASH.
-        flash_ctrl_irq_id   : natural
+        flash_ctrl_irq_id   : natural;
+        -- Existe o codificador de trace.
+        trace_encoder       : boolean;
+        -- Índice do codificador de trace.
+        trace_te_index      : natural;
+        -- Existe o destino de trace em RAM.
+        trace_ram           : boolean;
+        -- Índice do destino em RAM.
+        trace_ram_index     : natural;
+        -- Existe o funil de trace.
+        trace_funnel        : boolean;
+        -- Índice do funil.
+        trace_funnel_index  : natural;
+        -- Existe o destino de trace nos pinos.
+        trace_pib           : boolean;
+        -- Índice do destino nos pinos.
+        trace_pib_index     : natural;
+        -- Existe a ponte ATB.
+        trace_atb           : boolean;
+        -- Índice da ponte ATB.
+        trace_atb_index     : natural
     );
     port (
         -- Relógio do núcleo.
@@ -104,6 +124,8 @@ entity soc_peripherals is
         i_clint_rdata       : in    word_st;
         -- Palavra lida da janela do PLIC.
         i_plic_rdata        : in    word_st;
+        -- Palavras lidas das janelas dos componentes de trace.
+        i_trace_rdata       : in    soc_trace_rdata_t;
         -- Linhas de interrupção para o PLIC; uma ausente fica em zero.
         o_irq_lines         : out   std_logic_vector(plic_n_sources downto 1);
         -- Chaves (pinos do GPIO).
@@ -260,6 +282,31 @@ begin
         p_rdata(XLEN * clint_index + XLEN - 1 downto XLEN * clint_index) <= i_clint_rdata;
         p_rdata(XLEN * plic_index + XLEN - 1 downto XLEN * plic_index)   <= i_plic_rdata;
     end generate gen_interrupt_rdata;
+
+    gen_trace_encoder_rdata : if trace_encoder generate
+    begin
+        p_rdata(XLEN * trace_te_index + XLEN - 1 downto XLEN * trace_te_index) <= i_trace_rdata.encoder;
+    end generate gen_trace_encoder_rdata;
+
+    gen_trace_ram_rdata : if trace_ram generate
+    begin
+        p_rdata(XLEN * trace_ram_index + XLEN - 1 downto XLEN * trace_ram_index) <= i_trace_rdata.ram;
+    end generate gen_trace_ram_rdata;
+
+    gen_trace_funnel_rdata : if trace_funnel generate
+    begin
+        p_rdata(XLEN * trace_funnel_index + XLEN - 1 downto XLEN * trace_funnel_index) <= i_trace_rdata.funnel;
+    end generate gen_trace_funnel_rdata;
+
+    gen_trace_pib_rdata : if trace_pib generate
+    begin
+        p_rdata(XLEN * trace_pib_index + XLEN - 1 downto XLEN * trace_pib_index) <= i_trace_rdata.pib;
+    end generate gen_trace_pib_rdata;
+
+    gen_trace_atb_rdata : if trace_atb generate
+    begin
+        p_rdata(XLEN * trace_atb_index + XLEN - 1 downto XLEN * trace_atb_index) <= i_trace_rdata.atb;
+    end generate gen_trace_atb_rdata;
 
     -- Cada interrupção vai à linha do PLIC que a tabela dá ao periférico; fonte zero a deixa sem linha. Uma fonte
     -- acima de plic_n_sources não é ligada aqui, para a asserção do soc a recusar com o nome do generic.

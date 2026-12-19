@@ -1,0 +1,253 @@
+# The de0-cv-emulated platform (simulation only): the DE0-CV with the instruction memory emulated as a chip behind the caches, with its controller (the
+# design of a real SoC). The core holds only the BOOT_MEMORY; the instruction memory (254 KiB right after the BOOT_MEMORY) and the SDRAM
+# (64 MB at 0x40000000, 143 MHz) are reached through an instruction cache and a write-through data
+# cache, whose line requests a region router sends to the FLASH chip model (through its arbiter) or to
+# the SDRAM controller. The SDRAM is THE data memory: it holds .data, .bss, the heap, the stack and the words
+# the host shares with the program (tohost, fromhost, stdout); there is no data memory inside the FPGA. The host
+# reads and writes the SDRAM through the debug port (JTAG). Only what differs from internal-mem is
+# written here.
+extends: ../../internal-mem/config.yaml
+
+# The tests are linked for bank A (from the end of its header page) and packed as its image: the boot memory
+# only runs a bank whose header (magic, size and CRC-32s) is valid.
+toolchain:
+  specs: src/test/board/de0-cv-emulated/runtime/rv32im-fpga-bank-a.specs
+
+flash_image: {bank: A, version: 1}
+
+# The addresses and the sizes come from the map of the platform (platform.yaml), as in internal-mem: the SDRAM is
+# the data memory and the instruction memory sits right after the BOOT_MEMORY.
+memory_map: platform.yaml
+
+paths:
+  sources:
+    - src/test/board/de0-cv-emulated/runtime/_exit.c
+    - src/test/board/de0-cv-emulated/runtime/stdio.c
+  boot_memory: src/test/board/de0-cv-emulated/runtime/boot_memory.S
+  boot_memory_linker_script: src/test/board/de0-cv-emulated/runtime/boot_memory.ld
+
+emulator:
+  sources:
+    - src/test/board/de0-cv-emulated/runtime/spike_exit.S
+
+sim:
+  toplevel: rv32im_sdram_flash_emulated_sim_test
+  # Lista gerada por `make generate-sources` (scripts/generate_sources.py) a partir do provides; não edite à mão.
+  vhdl_sources:
+    - Common-Components/src/utils_pkg.vhd
+    - src/test/board/de0-cv-emulated/config_pkg.vhd
+    - src/test/board/de0-cv-emulated/de0_cv_emulated_map_pkg.vhd
+    - src/interconnect/interconnect_pkg.vhd
+    - src/interconnect/ext_interconnect.vhd
+    - src/simulation/clk_gen_3way.vhd
+    - Core/src/shared/pipeline_types.vhd
+    - Core/src/shared/decode_pkg.vhd
+    - Core/src/shared/byte_mask_consts.vhd
+    - Core/src/shared/opcode_consts.vhd
+    - Core/src/shared/funct3_consts.vhd
+    - Core/src/shared/funct7_consts.vhd
+    - Core/src/shared/alu_consts.vhd
+    - Core/src/shared/ext_imm_consts.vhd
+    - Core/src/shared/ext_dmem_consts.vhd
+    - Core/src/shared/wb_sel_consts.vhd
+    - Core/src/shared/pc_src_consts.vhd
+    - Core/src/shared/mem_map_consts.vhd
+    - Core/src/shared/word_consts.vhd
+    - Core/src/Zba/zba_consts.vhd
+    - Core/src/Zbb/zbb_consts.vhd
+    - Core/src/Zbs/zbs_consts.vhd
+    - Core/src/Zbkb/zbkb_consts.vhd
+    - Core/src/Zbc/zbc_consts.vhd
+    - Core/src/Zbkx/zbkx_consts.vhd
+    - Core/src/shared/fwd_consts.vhd
+    - Core/src/Zicond/zicond_consts.vhd
+    - Core/src/M/muldiv_consts.vhd
+    - Core/src/Zicsr/trap_consts.vhd
+    - Core/src/Zicsr/csr_addr_consts.vhd
+    - Core/src/Zicsr/csr_event_consts.vhd
+    - Core/src/Zimop/zimop_consts.vhd
+    - Core/src/Zicsr/csr_value_consts.vhd
+    - Core/src/Zicsr/irq_consts.vhd
+    - Core/src/Zihintntl/zihintntl_consts.vhd
+    - Core/src/Zihintpause/zihintpause_consts.vhd
+    - Core/src/M/dadda_pkg.vhd
+    - Core/src/Zca/zca_consts.vhd
+    - Core/src/Zilsd/zilsd_consts.vhd
+    - Core/src/Smpmp/pmp_consts.vhd
+    - Core/src/Zcmt/zcmt_consts.vhd
+    - Core/src/Sdext/sdext_pkg.vhd
+    - Core/src/Sdtrig/sdtrig_pkg.vhd
+    - Common-Components/src/adder.vhd
+    - Common-Components/src/generic_register.vhd
+    - Common-Components/src/flip_flop.vhd
+    - Common-Components/src/clearable_register.vhd
+    - Common-Components/src/mux_2x1.vhd
+    - Common-Components/src/mux_4x1.vhd
+    - Common-Components/src/mux_8x1.vhd
+    - Common-Components/src/mux_tree.vhd
+    - Common-Components/src/mux_16x1.vhd
+    - Common-Components/src/mux_32x1.vhd
+    - Common-Components/src/mux_64x1.vhd
+    - Common-Components/src/onehot_decoder.vhd
+    - Core/src/shared/reg_file.vhd
+    - Core/src/shared/control_unit.vhd
+    - Core/src/shared/bubble_mux.vhd
+    - Core/src/shared/forwarding_match.vhd
+    - Core/src/shared/forwarding_unit.vhd
+    - Core/src/shared/hazard_detection_unit.vhd
+    - Core/src/shared/pc_fetch.vhd
+    - Core/src/shared/reg_if_id.vhd
+    - Core/src/shared/reg_id_ex.vhd
+    - Core/src/shared/reg_ex_mem.vhd
+    - Core/src/shared/reg_mem_wb.vhd
+    - Core/src/I-E/alu.vhd
+    - Core/src/I-E/extender_imm.vhd
+    - Core/src/I-E/extender_dmem.vhd
+    - Core/src/I-E/store_manager.vhd
+    - Core/src/M/m_decode.vhd
+    - Core/src/M/booth_multiplier_rv32.vhd
+    - Core/src/M/mul_pipe_ctrl.vhd
+    - Core/src/M/dsp_multiplier_rv32.vhd
+    - Core/src/M/muldiv_fusion.vhd
+    - Core/src/M/dadda_level.vhd
+    - Core/src/M/dots_cut.vhd
+    - Core/src/M/iterative_divider.vhd
+    - Core/src/M/partial_products.vhd
+    - Core/src/M/tree_multiplier.vhd
+    - Core/src/M/multdiv.vhd
+    - Core/src/Zicclsm/misaligned_unit.vhd
+    - Core/src/Zicond/zicond_decode.vhd
+    - Core/src/Zicond/zicond_unit.vhd
+    - Common-Components/src/counter64.vhd
+    - Core/src/Zicntr/tick_divider.vhd
+    - Core/src/Zicntr/csr_counter_bank.vhd
+    - Core/src/Zihpm/hpm_counter_bank.vhd
+    - Core/src/Zihpm/csr_hpm_bank.vhd
+    - Core/src/Zca/fetch_aligner.vhd
+    - Core/src/Zca/zca_encode.vhd
+    - Core/src/Zca/zc_decompressor.vhd
+    - Core/src/Zcmt/csr_jvt_bank.vhd
+    - Core/src/Zcmt/zcmt_sequencer.vhd
+    - Core/src/Sdext/csr_debug_bank.vhd
+    - Core/src/Sdext/debug_ctrl.vhd
+    - Core/src/Sdext/debug_instr_filter.vhd
+    - Core/src/Sdtrig/csr_trigger_bank.vhd
+    - Core/src/Sdtrig/trigger_unit.vhd
+    - Core/src/Smrnmi/csr_rnmi_bank.vhd
+    - Core/src/U/csr_umode_bank.vhd
+    - Core/src/Smepmp/pmp_mml.vhd
+    - Core/src/Smepmp/csr_mseccfg_bank.vhd
+    - Core/src/Smpmp/csr_pmp_bank.vhd
+    - Core/src/Smpmp/pmp_check.vhd
+    - Core/src/Smpmp/pmp_fetch.vhd
+    - Core/src/Zicsr/csr_decode.vhd
+    - Core/src/Zicsr/csr_mmode_bank.vhd
+    - Core/src/Zicsr/csr_inhibit_bank.vhd
+    - Core/src/Zicsr/csr_file.vhd
+    - Core/src/Zicsr/trap_unit.vhd
+    - Core/src/Zifencei/fencei_decode.vhd
+    - Core/src/Zifencei/fencei_unit.vhd
+    - Core/src/Zimop/zimop_decode.vhd
+    - Core/src/Zihintntl/zihintntl_decode.vhd
+    - Core/src/Zihintpause/zihintpause_decode.vhd
+    - Core/src/Zba/zba_decode.vhd
+    - Core/src/Zba/zba_unit.vhd
+    - Core/src/Zbb/zbb_decode.vhd
+    - Core/src/Zbb/zbb_unit.vhd
+    - Core/src/Zbs/zbs_decode.vhd
+    - Core/src/Zbs/zbs_unit.vhd
+    - Core/src/Zbkb/zbkb_decode.vhd
+    - Core/src/Zbkb/zbkb_unit.vhd
+    - Core/src/Zbc/zbc_decode.vhd
+    - Core/src/Zbc/zbc_unit.vhd
+    - Core/src/Zbkx/zbkx_decode.vhd
+    - Core/src/Zbkx/zbkx_unit.vhd
+    - Common-Components/src/rhti_pkg.vhd
+    - Common-Components/src/trace_stream_pkg.vhd
+    - Common-Components/src/trace_control_pkg.vhd
+    - Core/src/trace/trace_pkg.vhd
+    - Core/src/trace/trace_pipe.vhd
+    - Core/src/trace/trace_retire.vhd
+    - Core/src/trace/trace_pair.vhd
+    - Core/src/trace/rhti_itype.vhd
+    - Core/src/trace/rhti_unit.vhd
+    - Core/src/trace/etrace_pkg.vhd
+    - Core/src/trace/trace_encoder_pkg.vhd
+    - Core/src/trace/trace_registers.vhd
+    - Core/src/trace/trace_filter.vhd
+    - Core/src/trace/trace_return_stack.vhd
+    - Core/src/trace/trace_branch_predictor.vhd
+    - Core/src/trace/trace_jump_cache.vhd
+    - Core/src/trace/etrace_control.vhd
+    - Core/src/trace/etrace_payload.vhd
+    - Core/src/trace/etrace_packer.vhd
+    - Core/src/trace/trace_queue.vhd
+    - Core/src/trace/etrace_data.vhd
+    - Core/src/trace/ntrace_pkg.vhd
+    - Core/src/trace/ntrace_packer.vhd
+    - Core/src/trace/ntrace_control.vhd
+    - Core/src/trace/trace_arbiter.vhd
+    - Core/src/trace/trace_encoder.vhd
+    - Core/src/Zcmp/zcmp_sequencer.vhd
+    - Core/src/Zilsd/zilsd_sequencer.vhd
+    - Core/src/core/stage_if.vhd
+    - Core/src/core/decode_hub.vhd
+    - Core/src/core/stage_id.vhd
+    - Core/src/core/bitmanip_units.vhd
+    - Core/src/core/bitmanip_ex.vhd
+    - Core/src/core/fetch_access.vhd
+    - Core/src/core/stage_ex.vhd
+    - Core/src/core/stage_mem.vhd
+    - Core/src/core/stage_wb.vhd
+    - Core/src/core/core.vhd
+    - Memory/src/ROM/SoC/rom_simulation.vhd
+    - Memory/src/ROM/SoC/flash_simulation.vhd
+    - Memory/src/ROM/SoC/chip_timing_pkg.vhd
+    - Memory/src/cache/SoC/flash_cmd_port.vhd
+    - Common-Components/src/synchronizer.vhd
+    - Memory/src/RAM/SoC/sdram/sdram_pkg.vhd
+    - Memory/src/RAM/SoC/sdram/sdram_ctrl.vhd
+    - Memory/src/RAM/SoC/sdram/sdram_cpu_bridge.vhd
+    - Memory/src/RAM/SoC/sdram/sdram_arbiter.vhd
+    - Memory/src/RAM/FPGA/debug/sdram/sdram_dbg_master.vhd
+    - Memory/src/RAM/FPGA/debug/sdram/sdram_jtag_core.vhd
+    - Memory/src/RAM/SoC/sim/sdram_model.vhd
+    - Memory/src/RAM/SoC/sim/sdram_system.vhd
+    - Memory/src/cache/SoC/cache_pkg.vhd
+    - Memory/src/cache/SoC/dcache.vhd
+    - Memory/src/cache/SoC/icache.vhd
+    - Memory/src/latency/SoC/latency_counter.vhd
+    - Memory/src/cache/SoC/flash_chip.vhd
+    - Memory/src/cache/SoC/flash_arbiter.vhd
+    - Memory/src/cache/SoC/mem_region_router.vhd
+    - Peripherals/src/UART/jtag/jtag_uart.vhd
+    - Peripherals/src/GPIO/soc/gpio_pads.vhd
+    - Peripherals/src/GPIO/soc/gpio_pkg.vhd
+    - Peripherals/src/GPIO/soc/gpio_operation_decoder.vhd
+    - Peripherals/src/GPIO/soc/gpio_cell.vhd
+    - Peripherals/src/GPIO/soc/gpio_group.vhd
+    - Peripherals/src/GPIO/soc/gpio.vhd
+    - Peripherals/src/display/soc/hex_to_seg7.vhd
+    - Peripherals/src/display/soc/seg_display.vhd
+    - Peripherals/src/timer/soc/alu_ge_unsigned.vhd
+    - Peripherals/src/CLINT/soc/clint_consts.vhd
+    - Peripherals/src/CLINT/soc/clint.vhd
+    - Peripherals/src/PLIC/soc/plic_consts.vhd
+    - Peripherals/src/PLIC/soc/plic_gateway.vhd
+    - Peripherals/src/PLIC/soc/plic_arbiter.vhd
+    - Peripherals/src/PLIC/soc/plic.vhd
+    - Peripherals/src/flash-controller/soc/flash_controller.vhd
+    - src/test/board/de0-cv-emulated/de0-cv-emulated_sim_top.vhd
+  test_module: testbench.test_c_program
+  python_path:
+    - src/test/board/de0-cv
+  # The testbench also drives the SDRAM clock (7 ns, no relation to the core clock), and the SDRAM's
+  # power-up wait (200 us) comes before the first access: ticks of i_clk are counted for the timeout,
+  # so it is longer than internal-mem's. The boot memory also checks the CRC-32 of the image before the
+  # jump, about 850 ticks of i_clk for each word of the program (a program of 8 KiB takes 1.7 million).
+  env:
+    SIM_EXTRA_CLOCKS: "i_clk_mem:10"
+    SIM_SAMPLE_CLOCK: pll_clk_idexmem
+    SIM_TIMEOUT_CYCLES: "12000000"
+    UART_START_ON_ACCESS: "1"
+    UART_INDEX: "1"

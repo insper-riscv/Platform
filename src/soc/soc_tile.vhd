@@ -16,6 +16,7 @@ use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 use work.utils_pkg.all;
 use work.config_pkg.all;
+use work.rhti_pkg.all;
 use work.interconnect_pkg.all;
 use work.soc_pkg.all;
 
@@ -56,7 +57,7 @@ entity soc_tile is
         -- Clocks de um acerto da cache de dados.
         mem_l1d_hit_latency     : natural range 1 to 2;
         -- Largura da janela de endereços das caches, em bits.
-        cache_window_bits       : natural range 26 to 29;
+        cache_window_bits       : natural range 12 to 29;
         -- Quantidade de contadores de eventos do Zihpm.
         hpm_counters         : natural range 0 to 29;
         -- Largura, em bits, de cada contador de eventos do Zihpm.
@@ -68,7 +69,11 @@ entity soc_tile is
         -- Uma página da memória de dados nunca é guardada na cache de dados.
         mem_l1d_bypass          : boolean;
         -- Essa página, bits ADDR_BITS-1:12 do endereço.
-        mem_l1d_bypass_page     : std_logic_vector(ADDR_BITS - 13 downto 0)
+        mem_l1d_bypass_page     : std_logic_vector(ADDR_BITS - 13 downto 0);
+        -- Endereço do tratador da interrupção não mascarável do núcleo (ISA_SMRNMI), alinhado a 4 bytes.
+        nmi_vector              : word_st                       := std_logic_vector(to_unsigned(4, XLEN));
+        -- Endereço do tratador das exceções tomadas com mnstatus.NMIE em '0' (ISA_SMRNMI), alinhado a 4 bytes.
+        nmi_exc_vector          : word_st                       := std_logic_vector(to_unsigned(8, XLEN))
     );
     port (
         -- Relógio do núcleo e das memórias de dados.
@@ -109,6 +114,18 @@ entity soc_tile is
         i_dmem_rdata   : in    word_st;
         -- Interrupções de máquina e mtime.
         i_irq          : in    soc_irq_t;
+        -- Pedidos do Debug Module ao hart.
+        i_dbg          : in    soc_dbg_req_t := SOC_DBG_REQ_IDLE;
+        -- Respostas do hart ao Debug Module.
+        o_dbg          : out   soc_dbg_rsp_t;
+        -- Interface de instruções da RHTI para o codificador de trace.
+        o_rhti         : out   rhti_instr_t;
+        -- Interface de dados da RHTI.
+        o_rhti_data    : out   rhti_data_t;
+        -- Parada pedida pelo codificador de trace.
+        i_trace_stall  : in    std_logic := '0';
+        -- Interrupção não mascarável do núcleo (Smrnmi), de nível, já no domínio de clock do núcleo.
+        i_nmi          : in    std_logic := '0';
         -- Janela de periféricos: endereço, dado e habilitação de bytes.
         o_periph       : out   soc_periph_req_t;
         -- Janela de periféricos: pulso de escrita, um bit por periférico.
@@ -278,9 +295,31 @@ begin
             hpm_counters     => hpm_counters,
             hpm_width        => hpm_width,
             time_external    => PRIV_M_INTERRUPTS,
-            early_fetch_addr => early_fetch_addr
+            early_fetch_addr => early_fetch_addr,
+            nmi_vector       => nmi_vector,
+            nmi_exc_vector   => nmi_exc_vector
         )
         port map (
+            i_nmi              => i_nmi,
+            i_trace_stall      => i_trace_stall,
+            o_rhti             => o_rhti,
+            o_rhti_data        => o_rhti_data,
+            i_dbg_haltreq      => i_dbg.haltreq,
+            i_dbg_resumereq    => i_dbg.resumereq,
+            i_dbg_resethaltreq => i_dbg.resethaltreq,
+            i_dbg_ackhavereset => i_dbg.ackhavereset,
+            i_dbg_instr_valid  => i_dbg.instr_valid,
+            i_dbg_instr        => i_dbg.instr,
+            i_dbg_data         => i_dbg.data,
+            o_dbg_halted       => o_dbg.halted,
+            o_dbg_running      => o_dbg.running,
+            o_dbg_resumeack    => o_dbg.resumeack,
+            o_dbg_havereset    => o_dbg.havereset,
+            o_dbg_instr_ready  => o_dbg.instr_ready,
+            o_dbg_instr_done   => o_dbg.instr_done,
+            o_dbg_instr_err    => o_dbg.instr_err,
+            o_dbg_data         => o_dbg.data,
+            o_dbg_data_we      => o_dbg.data_we,
             o_trap             => open,
             o_retire           => o_retire,
             o_trap_cause       => open,
@@ -402,7 +441,7 @@ begin
         inst_dcache : entity work.dcache
             generic map (
                 size_bits        => mem_l1d_size_bits,
-                window_bits      => cache_window_bits,
+                window_bits      => maximum(cache_window_bits, 26),
                 write_through    => true,
                 write_buffer     => mem_l1d_write_buffer,
                 scratch_kib      => mem_l1d_scratch_kib,
@@ -471,7 +510,7 @@ begin
         inst_icache : entity work.icache
             generic map (
                 size_bits      => mem_l1i_size_bits,
-                window_bits    => cache_window_bits,
+                window_bits    => maximum(cache_window_bits, 26),
                 instr_base_kib => boot_kib,
                 instr_end_kib  => instr_end_kib,
                 sel_from_kib   => ic_select_from(fast_mem_l1i_select, boot_kib),

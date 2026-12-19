@@ -1,0 +1,112 @@
+# The memory map of the DE0-Nano platform: the reduced profile (RV32I with Zicsr and Zifencei) of the Terasic DE0-Nano (Cyclone IV E, EP4CE22,
+# 22,320 LEs and 608 kbit of M9K). The BOOT_MEMORY is inside the core, the instruction memory is emulated in the M9K blocks (28 KiB, right after the
+# BOOT_MEMORY, so that the store is 32 KiB) and the data memory is the 32 MB SDRAM of the board (one 16-bit chip), both behind two small caches. The full DE0-CV profile
+# does not fit this device: `riscv-tools board generate` refuses it by the data memory bits and the LEs (docs/pt-br/boards/de0-nano.md).
+#
+#   uv run riscv-tools --root . check-memory-map --platform src/test/board/de0-nano/platform.yaml
+platform: de0-nano
+# The board of the platform: `auto` asks for the identification by the JTAG; `boards` lists the boards it is built on.
+board: auto
+boards: [de0-nano]
+# The component of paths.yaml whose closure of `requires` is the source list of the generated project.
+top: Platform/de0_nano_board
+# The reduced profile: RV32I with the Zicsr and Zifencei extensions (no counters, no multiplier, no interrupts). The boot memory executes
+# fence.i at every reset, which a core without Zifencei takes as an illegal instruction and traps back to the reset, forever.
+core:
+  xlen: 32
+  base: I
+  extensions:
+    - Zicsr
+    - Zifencei
+profiles: ../../../../Core/profiles/matrix.yaml
+
+# The instruction memory is emulated in the M9K blocks with the latency of a serial chip and the SDRAM is the device of the board, both behind
+# the instruction and the data caches (8192 bits each).
+memory:
+  boot:
+    base: 0x00000000
+    size: 4K
+  instructions:
+    - type: emulated
+      base: 0x00001000
+      size: 28K
+      on_bus: true
+      latency: {first: 24, next: 4}
+      sector_bytes: 4096
+      cache:
+        size_bits: 8192
+  data:
+    - type: sdram
+      base: 0x40000000
+      size: 32M
+      on_bus: true
+      cache:
+        size_bits: 8192
+
+# Words at the top of data memory: the contract between the boot memory, the program and the host.
+reserved:
+  stdout:   {base: 0x41FFFBE0, size: 1K+8}
+  tohost:   {base: 0x41FFFFE8, size: 8}
+  fromhost: {base: 0x41FFFFF0, size: 8}
+
+boot:
+  entry: 0x00001000
+  wait_restart: 0x00000100
+
+# The two banks of the instruction memory for the program update, each starting with the 256-byte header page of the image and aligned to the 4 KiB sector.
+instr_banks:
+  region: INSTR
+  banks:
+    - {name: A, base: 0x00001000, size: 12K}
+    - {name: B, base: 0x00004000, size: 16K}
+
+# An access to the padding of a peripheral window (what its registers do not take) is an access fault when true;
+# the map package of the platform carries it as STRICT_PERIPH.
+strict_periph: true
+
+# The peripheral windows of the external interconnect: the FLASH controller of the program update and the JTAG UART.
+peripherals:
+  FLASH_CTRL:
+    base: 0xB0000000
+    size: 32
+  UART:
+    base: 0xC0000000
+    size: 1K
+
+# The clocks of the PLL, the single source of the generated PLL. The core is delayed 8250 ps against the fetch clock (the phase measured
+# at 50 MHz in docs/pt-br/platform/timing/MARCOS.md): the instruction memories read on the fetch clock, one cycle ahead of the core. `mem` is the clock of the SDRAM controller.
+clocks:
+  core:  {mhz: 50, phase_ps: 8250}
+  fetch: {mhz: 50, phase_ps: 0}
+  mem:  {mhz: 100}
+
+# The console is the JTAG UART (Virtual JTAG); the board has eight LEDs and no display. The four DIP switches and KEY[1] sit on
+# input-only pins of the EP4CE22, which a bidirectional GPIO cell cannot use, so the platform leaves the two roles out.
+console: jtag
+io:
+  leds: {count: 8, need: required}
+
+# The files written from this map by `riscv-tools generate-memory-map` (`make generate`).
+generate:
+  specs: {path: src/test/board/de0-nano/runtime/rv32im-fpga.specs, instr: INSTR, data: DATA, data_limit: stdout}
+  bank_specs:
+    - {path: src/test/board/de0-nano/runtime/rv32im-fpga-bank-a.specs, instr: BANK_A_PAYLOAD, data: DATA, data_limit: stdout}
+    - {path: src/test/board/de0-nano/runtime/rv32im-fpga-bank-b.specs, instr: BANK_B_PAYLOAD, data: DATA, data_limit: stdout}
+  banks_h: {path: src/test/board/de0-nano/runtime/instr_banks.h}
+  boot_ld: {path: src/test/board/de0-nano/runtime/boot_memory.ld}
+  boot_config_h: {path: src/test/board/de0-nano/runtime/boot_config.h}
+  runtime: {path: src/test/board/de0-nano/runtime/memory_map.h, data: DATA}
+  vhdl:
+    path: src/test/board/de0-nano/de0_nano_map_pkg.vhd
+    package: de0_nano_map_pkg
+    instr: INSTR
+    data: DATA
+  # The constants of the platform for the whole design (ISA, address width, memory map in bytes, peripherals):
+  # this file takes the place of the default config_pkg of the Common-Components in the source lists.
+  config_pkg: {path: src/test/board/de0-nano/config_pkg.vhd}
+
+# What the config.yaml of the platform reads from this map (`memory_map: platform.yaml`).
+config:
+  instr: INSTR
+  data: DATA
+  addr_widths: [boot_memory, instr]

@@ -1,0 +1,106 @@
+# The memory map of the platform on the board (Cyclone V 5CEBA4F23, memories
+# inside the FPGA): the source of truth `riscv-tools check-memory-map` checks
+# every hand-written copy against.
+#
+#   uv run riscv-tools --root . check-memory-map --platform src/test/internal-mem/platform.yaml
+#
+# Paths in `checks` are relative to the root of this repository; `Core` and
+# `Memory` are the submodules of this repository.
+# The copies that the project running the tests owns (its config.yaml, the
+# generated rv32_test.h) are not here: its memory section is this platform's
+# config.yaml, extended, and the header is generated from it.
+platform: internal-mem
+# The core of the platform: the width of the ISA, its base (I: 32 registers, E: 16) and the extensions it implements.
+# `--profile NAME` of riscv-tools replaces them for one run (a matrix of tests); `profiles` is the specification.
+core:
+  xlen: 32
+  base: I
+  extensions:
+    - M
+    - Zicclsm
+    - Zicntr
+    - Zihpm
+    - Zimop
+    - Zicond
+profiles: ../../../Core/profiles/matrix.yaml
+
+# The memory model: both memories inside the chip, no cache. The package takes MEM_INSTR_ON_BUS and MEM_DATA_ON_BUS from here.
+memory:
+  boot:
+    base: 0x00000000
+    size: 4K
+  instructions:
+    - type: onchip
+      base: 0x00001000
+      size: 28K
+      on_bus: false
+  data:
+    - type: onchip
+      base: 0x00008000
+      size: 160K
+      on_bus: false
+
+# Words at the top of data memory: the contract between the boot memory, the program and
+# the host (platform/boot_memory.S clears them at every reset).
+reserved:
+  stdout:   {base: 0x0002FBE0, size: 1K+8}
+  tohost:   {base: 0x0002FFE8, size: 8}
+  fromhost: {base: 0x0002FFF0, size: 8}
+
+boot:
+  entry: 0x00001000
+  wait_restart: 0x00000100
+
+# An access to the padding of a peripheral window (what its registers do not take) is an access fault when true;
+# the map package of the platform carries it as STRICT_PERIPH.
+strict_periph: true
+
+peripherals:
+  MOTOR:
+    base: 0x90000000
+    size: 64
+  UART:
+    base: 0xC0000000
+    size: 1K
+
+# The files written from this map by `riscv-tools generate-memory-map` (`make generate`): the linker
+# flags of the test programs and the linker script of the boot memory. `make memory-map` checks they are up to date.
+generate:
+  specs: {path: src/test/internal-mem/runtime/rv32im-fpga.specs, instr: INSTR, data: DATA, data_limit: stdout}
+  boot_ld: {path: src/test/internal-mem/runtime/boot_memory.ld}
+  boot_config_h: {path: src/test/internal-mem/runtime/boot_config.h}
+  runtime: {path: src/test/internal-mem/runtime/memory_map.h, data: DATA}
+  vhdl:
+    path: src/test/internal-mem/rtl/internal_mem_map_pkg.vhd
+    package: internal_mem_map_pkg
+    instr: INSTR
+    data: DATA
+  # The constants of the platform for the whole design (ISA, address width, memory map in bytes, peripherals):
+  # this file takes the place of the default config_pkg of the Common-Components in the source lists.
+  config_pkg: {path: src/test/internal-mem/rtl/config_pkg.vhd}
+
+# What the config.yaml of the platform reads from this map (`memory_map: platform.yaml`): the bases and
+# the words of the memories, tohost and fromhost, and the address width of each simulation memory.
+config:
+  instr: INSTR
+  data: DATA
+  addr_widths: [boot_memory, instr, data]
+
+checks:
+  # --- config.yaml ---------------------------------------------------------
+
+  # --- boot memory (boot_memory.S; its linker script is generated) --------------
+
+  # --- runtime and Spike stand-in ------------------------------------------
+
+  # --- VHDL of the core ----------------------------------------------------
+
+  # --- Quartus IPs (only in RV32IM's tree) ---------------------------------
+  # The Quartus wrappers hold a power of two (size_bytes); the BOOT_MEMORY region fills its IP, and the instruction memory and data memory
+  # regions leave the tail of the next power of two (32 KB for the 28 KB instruction memory, 256 KB for the 160 KB data memory) unused.
+
+  # --- the test programs' header (only in RV32IM's tree) ----------------------------------
+  - {name: Tests header RV_DATA_BASE, file: ../tools/riscv_build/include/rv32_platform.h, optional: true, pattern: '#define RV_DATA_BASE\s+(0x[0-9A-Fa-f]+)', expect: DATA.base}
+  - {name: Tests header RV_DATA_END, file: ../tools/riscv_build/include/rv32_platform.h, optional: true, pattern: '#define RV_DATA_END\s+(0x[0-9A-Fa-f]+)', expect: DATA.end}
+  - {name: Tests header RV32_STDOUT_BASE, file: ../tools/riscv_build/include/rv32_platform.h, optional: true, pattern: '#define RV32_STDOUT_BASE\s+(0x[0-9A-Fa-f]+)', expect: stdout.base}
+  - {name: Tests header RV32_MOTOR_BASE, file: ../tools/riscv_build/include/rv32_platform.h, optional: true, pattern: '#define RV32_MOTOR_BASE\s+(0x[0-9A-Fa-f]+)', expect: MOTOR.base}

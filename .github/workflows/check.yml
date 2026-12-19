@@ -44,7 +44,7 @@ jobs:
     needs: reuse
     if: ${{ fromJSON(needs.reuse.outputs.gates)['check'].skip != 'true' }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
         with:

@@ -25,7 +25,7 @@ The netlist is the list of logic gates and blocks that synthesis produces. In th
 | Folder | Contents |
 | :--- | :--- |
 | `boards/` | Boards, pins and FPGA families |
-| `src/` | SoC, interconnect, startup code and simulation top |
+| `src/` | SoC, interconnect, startup code, simulation top and test platforms |
 | `Common-Components/`, `Core/`, `Memory/`, `Peripherals/` | Submodules with common parts, core, memories and peripherals |
 
 The boards are DE0-CV, DE0-Nano, DE0-Nano-SoC, DE10-Lite, DE10-Nano, DE2-115 and Arduino MKR Vidor 4000.
