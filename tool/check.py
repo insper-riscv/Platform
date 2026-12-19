@@ -11,6 +11,7 @@ do Platform e dos quatro módulos lado a lado, sem o histórico do git,
 como o `new-project` os encontra.
 """
 
+import json
 import os
 import re
 import shutil
@@ -146,6 +147,38 @@ peripherals:
 # Plataformas de src/test que são compiladas e simuladas no layout de um
 # projeto que monta o Platform como submódulo.
 SIMULATED = ("modular", "internal-mem", "board/de0-cv")
+# Cada plataforma de src/test com um `runs.json` é uma categoria. O
+# programa roda em cada execução dele e lê uma palavra de cada janela de
+# periférico. Onde há interrupções, o SoC tem o CLINT e o PLIC, e o
+# programa também escreve e relê a prioridade de uma fonte do PLIC e
+# espera o mtime do CLINT andar.
+CATEGORY_HEAD = (
+    "#include <stdint.h>",
+    "#include <stdio.h>",
+    "#define REG(address) (*(volatile uint32_t *)(address))",
+    "int main(void)",
+    "{",
+)
+CATEGORY_INTERRUPTS = (
+    "    REG(0xF0000004u) = 5u;",
+    "    if (REG(0xF0000004u) != 5u) return 1;",
+    "    uint32_t before = REG(0xE000BFF8u);",
+    "    for (volatile int i = 0; i < 16; i++) {}",
+    "    if (REG(0xE000BFF8u) == before) return 2;",
+)
+CATEGORY_TAIL = (
+    "    (void)REG(0x80000000u);",
+    "    (void)REG(0x90000000u);",
+    "    (void)REG(0xA0000000u);",
+    "    (void)REG(0xB0000000u);",
+    "    (void)REG(0xC0000000u);",
+    "    (void)REG(0xD0000000u);",
+    '    printf("ola\\n");',
+    "    return 0;",
+    "}",
+)
+# Extensões que um perfil de `runs.json` acrescenta à plataforma.
+ADDED_BY_RUN = ("zicclsm", "zifencei")
 # Uma variante de cada destino e de cada protocolo do trace.
 DEBUG_VARIANTS = ("etrace", "ntrace", "pib", "atb")
 
@@ -769,6 +802,143 @@ def check_test_layout(work: Path) -> None:
             )
 
 
+def core_switches(package: Path) -> set[str]:
+    """Leia as constantes do núcleo ligadas num `config_pkg`.
+
+    Parameters
+    ----------
+    package : Path
+        O `config_pkg.vhd`.
+
+    Returns
+    -------
+    set of str
+        Os nomes `RVE`, `ISA_*` e `PRIV_*` com valor `true` ou um número
+        diferente de zero.
+    """
+    pattern = (
+        r"^ *constant +(RVE|ISA_\w+|PRIV_\w+)\b[^:]*:[^=]*:= *"
+        r"(?:true|[1-9]\d*) *;"
+    )
+    return set(re.findall(pattern, package.read_text(errors="replace"), re.M))
+
+
+def run_category(folder: Path, work: Path, name: str, index: int) -> None:
+    """Rode uma execução de uma categoria pelo caminho do consumidor.
+
+    Parameters
+    ----------
+    folder : Path
+        Pasta do repositório de testes.
+    work : Path
+        Pasta temporária dos projetos.
+    name : str
+        Pasta da categoria em `src/test/`.
+    index : int
+        Posição da execução no `runs.json`.
+
+    Raises
+    ------
+    CheckError
+        Se um comando falha ou o `config_pkg` compilado não tem o
+        conjunto de extensões da execução.
+    """
+    runs = TEST_PLATFORMS / name / "runs.json"
+    entry = json.loads(runs.read_text())[index]
+    profile: str = entry.get("profile", "")
+    options = ["--memory", entry["memory"]]
+    if profile:
+        options += ["--profile", profile]
+    label = entry.get("name", str(index))
+    print(f"==> categoria {name}: {label}", flush=True)
+    wanted = core_switches(TEST_PLATFORMS / name / "config_pkg.vhd")
+    checks = CATEGORY_INTERRUPTS if "PRIV_M_INTERRUPTS" in wanted else ()
+    write_program(folder, (*CATEGORY_HEAD, *checks, *CATEGORY_TAIL))
+    wanted |= {
+        f"ISA_{extension.upper()}"
+        for extension in ADDED_BY_RUN
+        if extension in profile.split("_")
+    }
+    source = f"Platform/src/test/{name}/config.yaml"
+    # O boot inclui o fragmento do Zifencei quando o boot_config.h o
+    # declara, então a execução que o acrescenta regrava os gerados. As
+    # demais usam os versionados: o generate-memory-map recusa
+    # instruções externas sem Zifencei (V-I2).
+    if "zifencei" in profile.split("_"):
+        run(
+            [
+                "riscv-tools",
+                "--root",
+                "Platform",
+                *options,
+                "generate-memory-map",
+                "--platform",
+                f"src/test/{name}/platform.yaml",
+            ],
+            cwd=folder,
+            log=work / "category.log",
+        )
+    run(
+        [
+            "riscv-tools",
+            "--root",
+            ".",
+            *options,
+            "platform",
+            "sync",
+            "--prefix",
+            "Platform",
+            "--source",
+            source,
+            "--output",
+            "platform-category.yaml",
+        ],
+        cwd=folder,
+        log=work / "category.log",
+    )
+    build = f"build-{name}-{index}"
+    config = folder / "config.category.yaml"
+    config.write_text(
+        "extends: platform-category.yaml\n"
+        f"paths:\n  build_dir: {build}\n"
+        "  c_dir: tests/c\n  asm_dir: tests/asm\n"
+        "  include_dir: tests/include\n"
+    )
+    for step in (("compile", "--emit", "hex"), ("sim",)):
+        run(
+            [
+                "riscv-tools",
+                "--root",
+                ".",
+                *options,
+                "--config",
+                config,
+                *step,
+            ],
+            cwd=folder,
+            log=work / "category.log",
+        )
+    compiled = list((folder / build).rglob("config_pkg.vhd"))
+    if not compiled or core_switches(compiled[0]) != wanted:
+        fail(f"{name}: o config_pkg de {label} não tem o conjunto declarado")
+
+
+def check_categories(work: Path) -> None:
+    """Confira cada execução de cada categoria de `src/test/`.
+
+    Parameters
+    ----------
+    work : Path
+        Pasta temporária dos projetos.
+    """
+    folder = work / "categorias"
+    tests_workspace(folder)
+    for runs in sorted(TEST_PLATFORMS.glob("*/runs.json")):
+        for index in range(len(json.loads(runs.read_text()))):
+            run_category(folder, work, runs.parent.name, index)
+            shutil.rmtree(folder / f"build-{runs.parent.name}-{index}")
+
+
 def tools_python() -> str:
     """Devolva o Python do `riscv-tools`, que traz o `pytest`.
 
@@ -846,6 +1016,7 @@ def main() -> int:
             check_test_maps(work)
             check_test_sources()
             check_test_layout(work)
+            check_categories(work)
             check_debug(work)
         except CheckError as error:
             return error.code
