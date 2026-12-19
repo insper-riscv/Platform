@@ -1,0 +1,143 @@
+# The memory map of the de2-115-n2 platform: the DE2-115 board at level N2, with every memory emulated inside the FPGA
+# (the BOOT_MEMORY, the instruction memory behind the instruction cache and the data memory behind the data cache, all in M9K blocks) and
+# the console on the JTAG UART. It is the bring-up of the board before its own chips (SDRAM, FLASH NOR) are used: the
+# size of the emulated memories stays under the ceiling of section 9 of the architecture document of the plan.
+#
+#   uv run riscv-tools --root . check-memory-map --platform src/test/board/de2-115-n2/platform.yaml
+platform: de2-115-n2
+# The board of the platform: `auto` asks for the identification by the JTAG; `boards` lists the boards it is built on.
+board: auto
+boards: [de2-115]
+# The component of paths.yaml whose closure of `requires` is the source list of the generated project.
+top: Platform/de2_115_n2_board
+# The profile of the platform: its base ISA and the extensions of the core.
+core:
+  xlen: 32
+  base: I
+  extensions:
+    - M
+    - Zicclsm
+    - Zicntr
+    - Zihpm
+    - Zifencei
+    - Zimop
+    - Zicond
+    - Zihintntl
+    - Zihintpause
+    - Interrupts
+    - Sscofpmf
+    - AccessFaults
+profiles: ../../../../Core/profiles/matrix.yaml
+
+# The memory model: the instruction memory is emulated with the latency of a serial chip and the data memory with a latency of two cycles,
+# both outside the core behind the caches (32768 bits, 4 KiB).
+memory:
+  boot:
+    base: 0x00000000
+    size: 4K
+  instructions:
+    - type: emulated
+      base: 0x00001000
+      size: 252K
+      on_bus: true
+      latency: {first: 24, next: 4}
+      sector_bytes: 4096
+      cache:
+        size_bits: 32768
+  data:
+    - type: emulated
+      base: 0x40000000
+      size: 128K
+      on_bus: true
+      latency: {first: 2, next: 1}
+      cache:
+        size_bits: 32768
+
+# Words at the top of data memory: the contract between the boot memory, the program and the host.
+reserved:
+  stdout:   {base: 0x4001FBE0, size: 1K+8}
+  tohost:   {base: 0x4001FFE8, size: 8}
+  fromhost: {base: 0x4001FFF0, size: 8}
+
+boot:
+  entry: 0x00001000
+  wait_restart: 0x00000100
+
+# The two banks of the instruction memory for the program update: each starts with the 256-byte header page of the image
+# (riscv-tools flash-image). Bank A [0x1000, 0x20000) and bank B [0x20000, 0x40000) are aligned to the 4 KiB sector.
+instr_banks:
+  region: INSTR
+  banks:
+    - {name: A, base: 0x00001000, size: 124K}
+    - {name: B, base: 0x00020000, size: 128K}
+
+# An access to the padding of a peripheral window (what its registers do not take) is an access fault when true;
+# the map package of the platform carries it as STRICT_PERIPH.
+strict_periph: true
+
+# The peripheral windows of the external interconnect (base and size of the registers of each): the FLASH controller of the program update, the
+# JTAG UART, the seven-segment display, the CLINT and the PLIC.
+peripherals:
+  FLASH_CTRL:
+    base: 0xB0000000
+    size: 32
+  UART:
+    base: 0xC0000000
+    size: 1K
+  DISPLAY:
+    base: 0xD0000000
+    size: 1K
+  CLINT:
+    base: 0xE0000000
+    size: 64K
+  PLIC:
+    base: 0xF0000000
+    size: 4M
+
+# The machine interrupts: MTIP and MSIP come from the CLINT, MEIP from the PLIC, all in the clock domain of the core.
+interrupts:
+  mtime_hz: 1000000
+  plic: {priority_bits: 3}
+  sources:
+    - {name: UART_JTAG, id: 2}
+    - {name: FLASH,     id: 6}
+
+# The clocks of the PLL (`riscv-tools board generate`). The core is delayed 8250 ps against the fetch clock (the phase measured at
+# 50 MHz in docs/pt-br/platform/timing/MARCOS.md): the instruction memories read on the fetch clock, one cycle ahead of the core.
+# There is no `mem` clock: no memory chip of the board is used.
+clocks:
+  core:  {mhz: 50, phase_ps: 8250}
+  fetch: {mhz: 50, phase_ps: 0}
+
+# The console is the JTAG UART (Virtual JTAG); the roles of inputs and outputs the platform wires.
+console: jtag
+io:
+  leds:     {count: 18, need: required}
+  switches: {count: 18, need: optional}
+  keys:     {count: 4,  need: optional}
+  display:  {count: 8,  need: optional}
+
+# The files written from this map by `riscv-tools generate-memory-map` (`make generate`).
+generate:
+  specs: {path: src/test/board/de2-115-n2/runtime/rv32im-fpga.specs, instr: INSTR, data: DATA, data_limit: stdout}
+  bank_specs:
+    - {path: src/test/board/de2-115-n2/runtime/rv32im-fpga-bank-a.specs, instr: BANK_A_PAYLOAD, data: DATA, data_limit: stdout}
+    - {path: src/test/board/de2-115-n2/runtime/rv32im-fpga-bank-b.specs, instr: BANK_B_PAYLOAD, data: DATA, data_limit: stdout}
+  banks_h: {path: src/test/board/de2-115-n2/runtime/instr_banks.h}
+  boot_ld: {path: src/test/board/de2-115-n2/runtime/boot_memory.ld}
+  boot_config_h: {path: src/test/board/de2-115-n2/runtime/boot_config.h}
+  runtime: {path: src/test/board/de2-115-n2/runtime/memory_map.h, data: DATA}
+  vhdl:
+    path: src/test/board/de2-115-n2/de2_115_n2_map_pkg.vhd
+    package: de2_115_n2_map_pkg
+    instr: INSTR
+    data: DATA
+  # The constants of the platform for the whole design (ISA, address width, memory map in bytes, peripherals):
+  # this file takes the place of the default config_pkg of the Common-Components in the source lists.
+  config_pkg: {path: src/test/board/de2-115-n2/config_pkg.vhd}
+
+# What the config.yaml of the platform reads from this map (`memory_map: platform.yaml`).
+config:
+  instr: INSTR
+  data: DATA
+  addr_widths: [boot_memory, instr, data]
