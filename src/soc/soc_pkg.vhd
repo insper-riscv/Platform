@@ -11,6 +11,8 @@
 --   | soc_fetch_req_t e rsp_t | soc_tile         | ponte de busca (soc_memory)  |
 --   | soc_mem_req_t e rsp_t   | soc_tile         | soc_memory e chips externos  |
 --   | soc_irq_t               | soc_interrupts   | soc_tile                     |
+--   | soc_dbg_req_t e rsp_t   | soc_debug        | soc_tile (Debug Module e hart) |
+--   | soc_trace_rdata_t       | soc_trace        | periféricos                  |
 -- =============================================================================
 
 library ieee;
@@ -120,6 +122,72 @@ package soc_pkg is
         -- mtime do CLINT (zero sem CLINT).
         mtime    : std_logic_vector(63 downto 0);
     end record soc_irq_t;
+
+    -- Pedidos do Debug Module ao hart.
+    type soc_dbg_req_t is record
+        -- Pedido de parada, de nível.
+        haltreq      : std_logic;
+        -- Pedido de retomada, de nível.
+        resumereq    : std_logic;
+        -- Pedido de parada logo depois do reset.
+        resethaltreq : std_logic;
+        -- Reconhece o reset do hart.
+        ackhavereset : std_logic;
+        -- Há uma instrução oferecida ao hart parado.
+        instr_valid  : std_logic;
+        -- A instrução oferecida.
+        instr        : std_logic_vector(31 downto 0);
+        -- Valor de data0 do Debug Module.
+        data         : std_logic_vector(31 downto 0);
+    end record soc_dbg_req_t;
+
+    -- Respostas do hart ao Debug Module.
+    type soc_dbg_rsp_t is record
+        -- O hart está parado.
+        halted      : std_logic;
+        -- O hart está rodando.
+        running     : std_logic;
+        -- Pulso: a retomada foi atendida.
+        resumeack   : std_logic;
+        -- O hart passou por um reset não reconhecido.
+        havereset   : std_logic;
+        -- A instrução é aceita neste ciclo.
+        instr_ready : std_logic;
+        -- Pulso: a instrução aceita terminou.
+        instr_done  : std_logic;
+        -- Com instr_done: a instrução terminou em exceção.
+        instr_err   : std_logic;
+        -- Valor que o hart escreve em data0.
+        data        : std_logic_vector(31 downto 0);
+        -- Pulso de escrita de data0.
+        data_we     : std_logic;
+    end record soc_dbg_rsp_t;
+
+    -- Palavra lida de cada componente de trace, zero num componente ausente.
+    type soc_trace_rdata_t is record
+        -- Codificador.
+        encoder : word_st;
+        -- Destino em RAM.
+        ram     : word_st;
+        -- Funil.
+        funnel  : word_st;
+        -- Destino nos pinos.
+        pib     : word_st;
+        -- Ponte ATB.
+        atb     : word_st;
+    end record soc_trace_rdata_t;
+
+    -- Debug Module sem pedidos.
+    constant SOC_DBG_REQ_IDLE : soc_dbg_req_t := (
+        haltreq => '0', resumereq => '0', resethaltreq => '0', ackhavereset => '0', instr_valid => '0',
+        instr => (others => '0'), data => (others => '0')
+    );
+
+    -- Componentes de trace ausentes.
+    constant SOC_TRACE_RDATA_IDLE : soc_trace_rdata_t := (
+        encoder => (others => '0'), ram => (others => '0'), funnel => (others => '0'), pib => (others => '0'),
+        atb => (others => '0')
+    );
 
     -- Pedido parado: tudo em zero.
     constant SOC_MEM_REQ_IDLE : soc_mem_req_t := (

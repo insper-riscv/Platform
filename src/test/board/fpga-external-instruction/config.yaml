@@ -231,11 +231,30 @@ sim:
     - Peripherals/src/UART/jtag/jtag_uart.vhd
     - Peripherals/src/UART/console/console.vhd
     - Peripherals/src/flash-controller/soc/flash_controller.vhd
+    - Peripherals/src/debug/dtm/dtm_consts.vhd
+    - Peripherals/src/debug/dtm/jtag_tap.vhd
+    - Peripherals/src/debug/dtm/dtm_registers.vhd
+    - Peripherals/src/debug/dtm/dmi_cdc.vhd
+    - Peripherals/src/debug/dm/dm_consts.vhd
+    - Peripherals/src/debug/dm/dm_abstract.vhd
+    - Peripherals/src/debug/dm/debug_module.vhd
+    - Peripherals/src/debug/debug_scan.vhd
+    - Peripherals/src/debug/jtag_debug.vhd
+    - Peripherals/src/trace/soc/trace_gate.vhd
+    - Peripherals/src/trace/soc/trace_sync_insert.vhd
+    - Peripherals/src/trace/soc/trace_ram_sink.vhd
+    - Peripherals/src/trace/soc/trace_funnel.vhd
+    - Peripherals/src/trace/soc/trace_pib_fifo.vhd
+    - Peripherals/src/trace/soc/trace_pib_serializer.vhd
+    - Peripherals/src/trace/soc/trace_pib.vhd
+    - Peripherals/src/trace/soc/trace_atb_bridge.vhd
     - src/soc/soc_pkg.vhd
     - src/soc/soc_tile.vhd
     - src/soc/soc_memory.vhd
     - src/soc/soc_interrupts.vhd
     - src/soc/soc_peripherals.vhd
+    - src/soc/soc_debug.vhd
+    - src/soc/soc_trace.vhd
     - src/soc/soc.vhd
     - src/simulation/clk_gen_3way.vhd
     - Memory/src/latency/SoC/latency_counter.vhd

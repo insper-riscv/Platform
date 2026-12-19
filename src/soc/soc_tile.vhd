@@ -16,6 +16,7 @@ use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 use work.utils_pkg.all;
 use work.config_pkg.all;
+use work.rhti_pkg.all;
 use work.interconnect_pkg.all;
 use work.soc_pkg.all;
 
@@ -113,6 +114,16 @@ entity soc_tile is
         i_dmem_rdata   : in    word_st;
         -- Interrupções de máquina e mtime.
         i_irq          : in    soc_irq_t;
+        -- Pedidos do Debug Module ao hart.
+        i_dbg          : in    soc_dbg_req_t := SOC_DBG_REQ_IDLE;
+        -- Respostas do hart ao Debug Module.
+        o_dbg          : out   soc_dbg_rsp_t;
+        -- Interface de instruções da RHTI para o codificador de trace.
+        o_rhti         : out   rhti_instr_t;
+        -- Interface de dados da RHTI.
+        o_rhti_data    : out   rhti_data_t;
+        -- Parada pedida pelo codificador de trace.
+        i_trace_stall  : in    std_logic := '0';
         -- Interrupção não mascarável do núcleo (Smrnmi), de nível, já no domínio de clock do núcleo.
         i_nmi          : in    std_logic := '0';
         -- Janela de periféricos: endereço, dado e habilitação de bytes.
@@ -290,6 +301,25 @@ begin
         )
         port map (
             i_nmi              => i_nmi,
+            i_trace_stall      => i_trace_stall,
+            o_rhti             => o_rhti,
+            o_rhti_data        => o_rhti_data,
+            i_dbg_haltreq      => i_dbg.haltreq,
+            i_dbg_resumereq    => i_dbg.resumereq,
+            i_dbg_resethaltreq => i_dbg.resethaltreq,
+            i_dbg_ackhavereset => i_dbg.ackhavereset,
+            i_dbg_instr_valid  => i_dbg.instr_valid,
+            i_dbg_instr        => i_dbg.instr,
+            i_dbg_data         => i_dbg.data,
+            o_dbg_halted       => o_dbg.halted,
+            o_dbg_running      => o_dbg.running,
+            o_dbg_resumeack    => o_dbg.resumeack,
+            o_dbg_havereset    => o_dbg.havereset,
+            o_dbg_instr_ready  => o_dbg.instr_ready,
+            o_dbg_instr_done   => o_dbg.instr_done,
+            o_dbg_instr_err    => o_dbg.instr_err,
+            o_dbg_data         => o_dbg.data,
+            o_dbg_data_we      => o_dbg.data_we,
             o_trap             => open,
             o_retire           => o_retire,
             o_trap_cause       => open,

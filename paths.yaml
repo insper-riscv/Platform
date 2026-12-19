@@ -19,13 +19,15 @@ provides:
       - src/interconnect/axi_slave_periph_bank.vhd
       - src/interconnect/ext_axi_interconnect.vhd
   soc:
-    requires: [ext_interconnect, Common-Components/utils, Common-Components/synchronizer, Core/core, Memory/dcache, Memory/icache, Memory/flash_arbiter, Memory/mem_region_router, Memory/ifetch_bridge, Peripherals/CLINT, Peripherals/PLIC, Peripherals/TIMER, Peripherals/GPIO, Peripherals/display, Peripherals/console, Peripherals/flash-controller]
+    requires: [ext_interconnect, Common-Components/utils, Common-Components/synchronizer, Core/core, Memory/dcache, Memory/icache, Memory/flash_arbiter, Memory/mem_region_router, Memory/ifetch_bridge, Peripherals/CLINT, Peripherals/PLIC, Peripherals/TIMER, Peripherals/GPIO, Peripherals/display, Peripherals/console, Peripherals/flash-controller, Peripherals/debug, Peripherals/trace, Core/trace]
     sources:
       - src/soc/soc_pkg.vhd
       - src/soc/soc_tile.vhd
       - src/soc/soc_memory.vhd
       - src/soc/soc_interrupts.vhd
       - src/soc/soc_peripherals.vhd
+      - src/soc/soc_debug.vhd
+      - src/soc/soc_trace.vhd
       - src/soc/soc.vhd
   clk_gen_3way:
     requires: []
@@ -122,6 +124,11 @@ provides:
     sources:
       - src/test/modular/config_pkg.vhd
       - src/test/modular/modular_map_pkg.vhd
+  debug_map:
+    requires: [Common-Components/utils]
+    sources:
+      - src/test/DEBUG/config_pkg.vhd
+      - src/test/DEBUG/debug_map_pkg.vhd
   fpga_integrated_map:
     requires: [Common-Components/utils]
     sources:

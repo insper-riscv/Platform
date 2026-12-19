@@ -29,6 +29,9 @@
 -- Todos os tamanhos são genéricos em potência de dois (bytes para as memórias, bits para as
 -- caches). Os valores padrão são os da simulação do ACT4: instruções e dados de 1 MB e caches de 4 kbit.
 --
+-- A depuração (DBG_JTAG = PINS) entra pelos pinos de JTAG, e o trace sai pelos pinos de PIB ou pela ponte ATB; cada
+-- componente de trace tem a janela dele nos generics trace_*_index, com o índice da tabela de periféricos.
+--
 -- Os papéis de E/S têm a largura por generic: switches_width, keys_width e display_digits (zero omite o
 -- papel). A polaridade dos pinos é resolvida aqui, por generic: o SoC e os periféricos veem o programa
 -- ativo em '1'.
@@ -48,6 +51,7 @@ use work.config_pkg.addr_st;
 use work.config_pkg.word_st;
 use work.config_pkg.XLEN;
 use work.config_pkg.ADDR_BITS;
+use work.config_pkg.DBG_TRACE_PIB_WIDTH;
 use work.interconnect_pkg.all;
 use work.soc_pkg.all;
 
@@ -107,6 +111,18 @@ entity modular_sim_top is
         clint_index              : natural                  := default_window_index(addr_array_t(PERIPH_BASES), 6);
         -- Índice do PLIC na tabela de periféricos: o da janela de base 0xF0000000.
         plic_index               : natural                  := default_window_index(addr_array_t(PERIPH_BASES), 7);
+        -- Há um funil de trace entre o codificador e o destino (com DBG_TRACE).
+        soc_trace_funnel         : boolean                  := false;
+        -- Índice da janela do codificador de trace.
+        trace_te_index           : natural                  := 0;
+        -- Índice da janela do destino de trace em RAM.
+        trace_ram_index          : natural                  := 0;
+        -- Índice da janela do funil de trace.
+        trace_funnel_index       : natural                  := 0;
+        -- Índice da janela do destino de trace nos pinos.
+        trace_pib_index          : natural                  := 0;
+        -- Índice da janela da ponte ATB.
+        trace_atb_index          : natural                  := 0;
         -- Fonte do PLIC da UART via pinos; zero a deixa sem linha.
         uart_pins_irq_id         : natural                  := LINE_UART;
         -- Fonte do PLIC da UART via JTAG; zero a deixa sem linha.
@@ -210,7 +226,31 @@ entity modular_sim_top is
         -- Interrupção não mascarável do núcleo (Smrnmi), de nível.
         i_nmi            : in    std_logic                     := '0';
         -- Linha serial de transmissão da UART via pinos.
-        o_uart_tx        : out   std_logic
+        o_uart_tx        : out   std_logic;
+        -- JTAG da depuração: clock de teste.
+        i_jtag_tck       : in    std_logic                     := '0';
+        -- JTAG da depuração: seleção de modo de teste.
+        i_jtag_tms       : in    std_logic                     := '1';
+        -- JTAG da depuração: dado serial de entrada.
+        i_jtag_tdi       : in    std_logic                     := '0';
+        -- JTAG da depuração: reset de teste, ativo em '0'.
+        i_jtag_trst_n    : in    std_logic                     := '1';
+        -- JTAG da depuração: dado serial de saída.
+        o_jtag_tdo       : out   std_logic;
+        -- Trace nos pinos: relógio.
+        o_trc_clk        : out   std_logic;
+        -- Trace nos pinos: dados.
+        o_trc_data       : out   std_logic_vector(maximum(DBG_TRACE_PIB_WIDTH, 1) - 1 downto 0);
+        -- Ponte ATB: ATVALID.
+        o_atvalid        : out   std_logic;
+        -- Ponte ATB: ATREADY.
+        i_atready        : in    std_logic                     := '1';
+        -- Ponte ATB: ATDATA.
+        o_atdata         : out   std_logic_vector(31 downto 0);
+        -- Ponte ATB: ATBYTES.
+        o_atbytes        : out   std_logic_vector(1 downto 0);
+        -- Ponte ATB: ATID.
+        o_atid           : out   std_logic_vector(6 downto 0)
     );
 end entity modular_sim_top;
 
@@ -402,9 +442,27 @@ begin
             uart_pins_irq_id       => uart_pins_irq_id,
             uart_jtag_irq_id       => uart_jtag_irq_id,
             switches_irq_id        => switches_irq_id,
-            keys_irq_id            => keys_irq_id
+            keys_irq_id            => keys_irq_id,
+            soc_trace_funnel       => soc_trace_funnel,
+            trace_te_index         => trace_te_index,
+            trace_ram_index        => trace_ram_index,
+            trace_funnel_index     => trace_funnel_index,
+            trace_pib_index        => trace_pib_index,
+            trace_atb_index        => trace_atb_index
         )
         port map (
+            i_jtag_tck        => i_jtag_tck,
+            i_jtag_tms        => i_jtag_tms,
+            i_jtag_tdi        => i_jtag_tdi,
+            i_jtag_trst_n     => i_jtag_trst_n,
+            o_jtag_tdo        => o_jtag_tdo,
+            o_trc_clk         => o_trc_clk,
+            o_trc_data        => o_trc_data,
+            o_atvalid         => o_atvalid,
+            i_atready         => i_atready,
+            o_atdata          => o_atdata,
+            o_atbytes         => o_atbytes,
+            o_atid            => o_atid,
             i_clk_core        => pll_clk_idexmem,
             i_clk_fetch       => pll_clk_if,
             i_rst             => i_rst,
