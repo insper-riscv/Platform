@@ -158,6 +158,7 @@ boot_start:
 #include "../../Core/src/Zicntr/boot.inc"
 #include "../../Core/src/Zihpm/boot.inc"
 #include "../../Core/src/Sscofpmf/boot.inc"
+#include "../../Core/src/Zcmt/boot.inc"
 #include "../../Core/src/Smrnmi/boot.inc"
 #include "../../Core/src/Zifencei/boot.inc"
 #else
@@ -165,6 +166,7 @@ boot_start:
 #include "../../../Core/src/Zicntr/boot.inc"
 #include "../../../Core/src/Zihpm/boot.inc"
 #include "../../../Core/src/Sscofpmf/boot.inc"
+#include "../../../Core/src/Zcmt/boot.inc"
 #include "../../../Core/src/Smrnmi/boot.inc"
 #include "../../../Core/src/Zifencei/boot.inc"
 #endif

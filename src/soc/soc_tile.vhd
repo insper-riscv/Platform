@@ -44,17 +44,17 @@ entity soc_tile is
         -- Existe cache de instruções.
         mem_l1i                 : boolean;
         -- Tamanho da cache de instruções em bits.
-        icache_size_bits        : positive;
+        mem_l1i_size_bits       : positive;
         -- Tamanho da cache de dados em bits.
-        dcache_size_bits        : positive;
+        mem_l1d_size_bits       : positive;
         -- Palavras da fila de escrita da cache de dados.
-        dcache_write_buffer     : natural;
+        mem_l1d_write_buffer    : natural;
         -- Tamanho em KiB da memória interna da cache de dados.
-        dcache_scratch_kib      : natural range 0 to 256;
+        mem_l1d_scratch_kib     : natural range 0 to 256;
         -- Base em KiB da memória interna da cache de dados.
-        dcache_scratch_base_kib : natural;
+        mem_l1d_scratch_base_kib : natural;
         -- Clocks de um acerto da cache de dados.
-        dcache_hit_latency      : natural range 1 to 2;
+        mem_l1d_hit_latency     : natural range 1 to 2;
         -- Largura da janela de endereços das caches, em bits.
         cache_window_bits       : natural range 26 to 29;
         -- Quantidade de contadores de eventos do Zihpm.
@@ -62,13 +62,13 @@ entity soc_tile is
         -- Largura, em bits, de cada contador de eventos do Zihpm.
         hpm_width            : natural range 0 to 64;
         -- A cache de instruções escolhe a região pelo endereço registrado.
-        fast_icache_select      : boolean;
+        fast_mem_l1i_select     : boolean;
         -- As memórias de instrução leem o endereço do PC do ciclo seguinte.
         early_fetch_addr        : boolean;
         -- Uma página da memória de dados nunca é guardada na cache de dados.
         mem_l1d_bypass          : boolean;
         -- Essa página, bits ADDR_BITS-1:12 do endereço.
-        bypass_page             : std_logic_vector(ADDR_BITS - 13 downto 0);
+        mem_l1d_bypass_page     : std_logic_vector(ADDR_BITS - 13 downto 0);
         -- Endereço do tratador da interrupção não mascarável do núcleo (ISA_SMRNMI), alinhado a 4 bytes.
         nmi_vector              : word_st                       := std_logic_vector(to_unsigned(4, XLEN));
         -- Endereço do tratador das exceções tomadas com mnstatus.NMIE em '0' (ISA_SMRNMI), alinhado a 4 bytes.
@@ -206,8 +206,8 @@ architecture behaviour of soc_tile is
     -- O acesso externo do núcleo cai numa memória do barramento (a de instruções ou a de dados), classificado e
     -- registrado pelo núcleo.
     signal sdram_is_mem  : std_logic;
-    -- Endereço efetivo do acesso que está em EX, que a cache de dados lê um ciclo antes do acesso (dcache_hit_latency =
-    -- 1).
+    -- Endereço efetivo do acesso que está em EX, que a cache de dados lê um ciclo antes do acesso
+    -- (mem_l1d_hit_latency = 1).
     signal ex_ea_nx      : addr_st;
     -- Dado lido do barramento externo devolvido ao núcleo.
     signal sdram_rdata   : word_st   := (others => '0');
@@ -401,7 +401,7 @@ begin
         ext_error <= sdram_rden or sdram_wren;
     end generate gen_no_interconnect;
 
-    dc_bypass <= '1' when mem_l1d_bypass and m_addr(ADDR_BITS - 1 downto 12) = bypass_page else '0';
+    dc_bypass <= '1' when mem_l1d_bypass and m_addr(ADDR_BITS - 1 downto 12) = mem_l1d_bypass_page else '0';
 
     -- Com cache de dados, ela fica entre a interconexão e a memória.
 
@@ -410,13 +410,13 @@ begin
 
         inst_dcache : entity work.dcache
             generic map (
-                size_bits        => dcache_size_bits,
+                size_bits        => mem_l1d_size_bits,
                 window_bits      => cache_window_bits,
                 write_through    => true,
-                write_buffer     => dcache_write_buffer,
-                scratch_kib      => dcache_scratch_kib,
-                scratch_base_kib => dcache_scratch_base_kib,
-                hit_latency      => dcache_hit_latency,
+                write_buffer     => mem_l1d_write_buffer,
+                scratch_kib      => mem_l1d_scratch_kib,
+                scratch_base_kib => mem_l1d_scratch_base_kib,
+                hit_latency      => mem_l1d_hit_latency,
                 instr_base_kib   => boot_kib,
                 instr_end_kib    => instr_end_kib
             )
@@ -479,12 +479,12 @@ begin
 
         inst_icache : entity work.icache
             generic map (
-                size_bits      => icache_size_bits,
+                size_bits      => mem_l1i_size_bits,
                 window_bits    => cache_window_bits,
                 instr_base_kib => boot_kib,
                 instr_end_kib  => instr_end_kib,
-                sel_from_kib   => ic_select_from(fast_icache_select, boot_kib),
-                check_addr     => not fast_icache_select
+                sel_from_kib   => ic_select_from(fast_mem_l1i_select, boot_kib),
+                check_addr     => not fast_mem_l1i_select
             )
             port map (
                 i_clk          => i_clk_fetch,

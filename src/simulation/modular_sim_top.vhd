@@ -35,8 +35,8 @@
 --
 -- A porta de depuração lê uma palavra do chip de RAM, pelo índice a partir do seu início, sem
 -- passar pelas caches: é como o testbench vê o HTIF tohost quando ele está no chip. Quando os dados são
--- do núcleo, o testbench observa as saídas o_dmem_*, que são o barramento de dados da memória do núcleo; quando
--- é via porta, observa o barramento externo do núcleo (sdram_*).
+-- do núcleo, o testbench observa os sinais data_*, o barramento de dados da memória do núcleo; quando
+-- é via porta, observa o barramento de dados do chip externo (os sinais data_ext_*).
 -- =============================================================================
 
 library ieee;
@@ -85,9 +85,9 @@ entity modular_sim_top is
         -- MEM_L1D do config_pkg, e outro valor é recusado na elaboração.
         mem_l1d                  : boolean                  := work.config_pkg.MEM_L1D;
         -- Tamanho da cache de instruções em bits, uma potência de dois (4096 é 4 kbit).
-        icache_size_bits         : positive                 := 4096;
+        mem_l1i_size_bits        : positive                 := 4096;
         -- Tamanho da cache de dados em bits, uma potência de dois (4096 é 4 kbit).
-        dcache_size_bits         : positive                 := 4096;
+        mem_l1d_size_bits        : positive                 := 4096;
         -- Largura da janela de endereços das caches, em bits: a tag guarda os bits abaixo dela (26 é 64 MiB, 27 é 128
         -- MiB).
         cache_window_bits        : natural range 26 to 29   := MEM_L1I_WINDOW_BITS;
@@ -250,23 +250,23 @@ architecture behaviour of modular_sim_top is
     signal flash_data2      : word_st := (others => '0');
 
     -- memória de dados interna do núcleo.
-    signal ram_addr     : addr_st;
+    signal data_addr    : addr_st;
     -- Dado de escrita na memória de dados do núcleo.
-    signal ram_wdata    : word_st;
+    signal data_wdata   : word_st;
     -- Dado lido da memória de dados entregue ao núcleo.
-    signal ram_rdata    : word_st := (others => '0');
+    signal data_rdata   : word_st := (others => '0');
     -- Habilitação geral da memória de dados do núcleo (estágio MEM).
-    signal ram_en       : std_logic;
+    signal data_en      : std_logic;
     -- Habilitação de escrita da memória de dados do núcleo ('1' = escreve).
-    signal ram_wren     : std_logic;
+    signal data_wren    : std_logic;
     -- Habilitação de leitura da memória de dados do núcleo ('1' = lê).
-    signal ram_rden     : std_logic;
+    signal data_rden    : std_logic;
     -- Habilitação de bytes da escrita na memória de dados do núcleo.
-    signal ram_byteena  : std_logic_vector(3 downto 0);
+    signal data_byteena : std_logic_vector(3 downto 0);
     -- Leitura dos dados habilitada pelo núcleo e pelo enable geral ('1' = lê).
-    signal ram_re_gated : std_logic;
+    signal data_re_gated : std_logic;
     -- Escrita nos dados habilitada pelo núcleo e pelo enable geral ('1' = escreve).
-    signal ram_we_gated : std_logic;
+    signal data_we_gated : std_logic;
 
     -- Chip de FLASH: endereço de byte do acesso.
     signal fc_addr                        : addr_st;
@@ -290,41 +290,41 @@ architecture behaviour of modular_sim_top is
     signal flash_mem_data : word_st;
 
     -- Chip de RAM, porta de dados: endereço de byte do acesso.
-    signal rc_d_addr  : addr_st;
+    signal data_ext_addr : addr_st;
     -- Chip de RAM, porta de dados: dado de escrita.
-    signal rc_d_wdata : word_st;
+    signal data_ext_wdata : word_st;
     -- Chip de RAM, porta de dados: habilitação de bytes da escrita.
-    signal rc_d_be    : std_logic_vector(3 downto 0);
+    signal data_ext_byteena : std_logic_vector(3 downto 0);
     -- Chip de RAM, porta de dados: habilitação de leitura ('1' = lê).
-    signal rc_d_rden  : std_logic;
+    signal data_ext_rden : std_logic;
     -- Chip de RAM, porta de dados: habilitação de escrita ('1' = escreve).
-    signal rc_d_wren  : std_logic;
+    signal data_ext_wren : std_logic;
     -- Chip de RAM, porta de dados: pedido de linha inteira de cache ('1' = acesso em linha).
-    signal rc_d_line  : std_logic;
+    signal data_ext_line : std_logic;
     -- Chip de RAM, porta de dados: avanço para a próxima palavra da linha ('1' = avança).
-    signal rc_d_adv   : std_logic;
+    signal data_ext_advance : std_logic;
     -- Chip de RAM, porta de dados: linha a escrever, barramento largo de 96 bits.
-    signal rc_d_wdx   : std_logic_vector(3 * XLEN - 1 downto 0);
+    signal data_ext_wdata_x : std_logic_vector(3 * XLEN - 1 downto 0);
     -- Chip de RAM, porta de dados: acesso concluído ('1' = pronto).
-    signal rc_d_ready : std_logic                     := '0';
+    signal data_ext_ready : std_logic                 := '0';
     -- Chip de RAM, porta de dados: palavra lida.
-    signal rc_d_rdata : word_st := (others => '0');
+    signal data_ext_rdata : word_st := (others => '0');
     -- Chip de RAM, porta de dados: linha lida, barramento largo de 96 bits.
-    signal rc_d_rdx   : std_logic_vector(3 * XLEN - 1 downto 0) := (others => '0');
+    signal data_ext_rdata_x : std_logic_vector(3 * XLEN - 1 downto 0) := (others => '0');
     -- Chip de RAM, porta de instruções: endereço de byte do acesso.
-    signal rc_i_addr  : addr_st;
+    signal instr_ext_addr : addr_st;
     -- Chip de RAM, porta de instruções: habilitação de leitura ('1' = lê).
-    signal rc_i_rden  : std_logic;
+    signal instr_ext_rden : std_logic;
     -- Chip de RAM, porta de instruções: pedido de linha inteira de cache ('1' = acesso em linha).
-    signal rc_i_line  : std_logic;
+    signal instr_ext_line : std_logic;
     -- Chip de RAM, porta de instruções: avanço para a próxima palavra da linha ('1' = avança).
-    signal rc_i_adv   : std_logic;
+    signal instr_ext_advance : std_logic;
     -- Chip de RAM, porta de instruções: acesso concluído ('1' = pronto).
-    signal rc_i_ready : std_logic                     := '0';
+    signal instr_ext_ready : std_logic                := '0';
     -- Chip de RAM, porta de instruções: palavra lida.
-    signal rc_i_rdata : word_st := (others => '0');
+    signal instr_ext_rdata : word_st := (others => '0');
     -- Chip de RAM, porta de instruções: linha lida, barramento largo de 96 bits.
-    signal rc_i_rdx   : std_logic_vector(3 * XLEN - 1 downto 0) := (others => '0');
+    signal instr_ext_rdata_x : std_logic_vector(3 * XLEN - 1 downto 0) := (others => '0');
 
 begin
 
@@ -341,8 +341,8 @@ begin
     flash_data_offset <= std_logic_vector(unsigned(flash_addr2)
         - shift_left(to_unsigned(instr_storage_origin_kib, ADDR_BITS - 2), 8));
 
-    ram_re_gated <= ram_rden and ram_en;
-    ram_we_gated <= ram_wren and ram_en;
+    data_re_gated <= data_rden and data_en;
+    data_we_gated <= data_wren and data_en;
 
     inst_pll : entity work.clk_gen_3way
         port map (
@@ -366,8 +366,8 @@ begin
             periph_masks           => addr_array_t(PERIPH_MASKS),
             strict_periph          => STRICT_PERIPH,
             mem_l1i                => mem_l1i,
-            icache_size_bits       => icache_size_bits,
-            dcache_size_bits       => dcache_size_bits,
+            mem_l1i_size_bits      => mem_l1i_size_bits,
+            mem_l1d_size_bits      => mem_l1d_size_bits,
             cache_window_bits      => cache_window_bits,
             hpm_counters           => hpm_counters,
             hpm_width              => hpm_width,
@@ -416,13 +416,13 @@ begin
             o_imem_addr2      => flash_addr2,
             o_imem_rden2      => flash_rden2,
             i_imem_data2      => flash_data2,
-            o_dmem_en         => ram_en,
-            o_dmem_wren       => ram_wren,
-            o_dmem_rden       => ram_rden,
-            o_dmem_addr       => ram_addr,
-            o_dmem_wdata      => ram_wdata,
-            o_dmem_byteena    => ram_byteena,
-            i_dmem_rdata      => ram_rdata,
+            o_dmem_en         => data_en,
+            o_dmem_wren       => data_wren,
+            o_dmem_rden       => data_rden,
+            o_dmem_addr       => data_addr,
+            o_dmem_wdata      => data_wdata,
+            o_dmem_byteena    => data_byteena,
+            i_dmem_rdata      => data_rdata,
             o_imem_addr       => fc_addr,
             o_imem_rden       => fc_rden,
             o_imem_line       => fc_line,
@@ -431,24 +431,24 @@ begin
             i_imem_busy       => fc_busy,
             i_imem_rdata      => fc_rdata,
             i_imem_rdata_x    => fc_rdx,
-            o_dmemd_addr      => rc_d_addr,
-            o_dmemd_wdata     => rc_d_wdata,
-            o_dmemd_byteena   => rc_d_be,
-            o_dmemd_rden      => rc_d_rden,
-            o_dmemd_wren      => rc_d_wren,
-            o_dmemd_line      => rc_d_line,
-            o_dmemd_advance   => rc_d_adv,
-            o_dmemd_wdata_x   => rc_d_wdx,
-            i_dmemd_ready     => rc_d_ready,
-            i_dmemd_rdata     => rc_d_rdata,
-            i_dmemd_rdata_x   => rc_d_rdx,
-            o_dmemi_addr      => rc_i_addr,
-            o_dmemi_rden      => rc_i_rden,
-            o_dmemi_line      => rc_i_line,
-            o_dmemi_advance   => rc_i_adv,
-            i_dmemi_ready     => rc_i_ready,
-            i_dmemi_rdata     => rc_i_rdata,
-            i_dmemi_rdata_x   => rc_i_rdx,
+            o_dmemd_addr      => data_ext_addr,
+            o_dmemd_wdata     => data_ext_wdata,
+            o_dmemd_byteena   => data_ext_byteena,
+            o_dmemd_rden      => data_ext_rden,
+            o_dmemd_wren      => data_ext_wren,
+            o_dmemd_line      => data_ext_line,
+            o_dmemd_advance   => data_ext_advance,
+            o_dmemd_wdata_x   => data_ext_wdata_x,
+            i_dmemd_ready     => data_ext_ready,
+            i_dmemd_rdata     => data_ext_rdata,
+            i_dmemd_rdata_x   => data_ext_rdata_x,
+            o_dmemi_addr      => instr_ext_addr,
+            o_dmemi_rden      => instr_ext_rden,
+            o_dmemi_line      => instr_ext_line,
+            o_dmemi_advance   => instr_ext_advance,
+            i_dmemi_ready     => instr_ext_ready,
+            i_dmemi_rdata     => instr_ext_rdata,
+            i_dmemi_rdata_x   => instr_ext_rdata_x,
             io_switches       => io_sw,
             io_keys           => io_key,
             o_display_hex     => o_display_hex,
@@ -466,11 +466,11 @@ begin
             o_uart_tx         => o_uart_tx
         );
 
-    o_dmem_en      <= ram_en;
-    o_dmem_wren    <= ram_wren;
-    o_dmem_addr    <= ram_addr;
-    o_dmem_wdata   <= ram_wdata;
-    o_dmem_byteena <= ram_byteena;
+    o_dmem_en      <= data_en;
+    o_dmem_wren    <= data_wren;
+    o_dmem_addr    <= data_addr;
+    o_dmem_wdata   <= data_wdata;
+    o_dmem_byteena <= data_byteena;
 
     inst_boot_memory : entity work.rom_simulation
         generic map (
@@ -515,14 +515,14 @@ begin
                 size_bytes => data_size_bytes, init_file => data_file
             )
             port map (
-                i_addr     => ram_addr(ADDR_BITS - 1 downto 2),
-                i_mask     => ram_byteena,
+                i_addr     => data_addr(ADDR_BITS - 1 downto 2),
+                i_mask     => data_byteena,
                 i_clk      => pll_clk_idexmem,
-                i_data_in  => ram_wdata,
-                i_re_ram   => ram_re_gated,
-                i_we_ram   => ram_we_gated,
-                i_en_ram   => ram_en,
-                o_data_out => ram_rdata
+                i_data_in  => data_wdata,
+                i_re_ram   => data_re_gated,
+                i_we_ram   => data_we_gated,
+                i_en_ram   => data_en,
+                o_data_out => data_rdata
             );
 
     end generate gen_ram_internal;
@@ -581,25 +581,25 @@ begin
             port map (
                 i_clk           => pll_clk_idexmem,
                 i_rst           => i_rst,
-                i_addr          => rc_d_addr,
-                i_wdata         => rc_d_wdata,
-                i_byteena       => rc_d_be,
-                i_rden          => rc_d_rden,
-                i_wren          => rc_d_wren,
-                i_mem_advance   => rc_d_adv,
-                o_ready         => rc_d_ready,
-                o_rdata         => rc_d_rdata,
-                i_line          => rc_d_line,
-                i_wdata_x       => rc_d_wdx,
+                i_addr          => data_ext_addr,
+                i_wdata         => data_ext_wdata,
+                i_byteena       => data_ext_byteena,
+                i_rden          => data_ext_rden,
+                i_wren          => data_ext_wren,
+                i_mem_advance   => data_ext_advance,
+                o_ready         => data_ext_ready,
+                o_rdata         => data_ext_rdata,
+                i_line          => data_ext_line,
+                i_wdata_x       => data_ext_wdata_x,
                 i_byteena_x     => (others => '1'),
-                o_rdata_x       => rc_d_rdx,
-                i_ins_addr      => rc_i_addr,
-                i_ins_rden      => rc_i_rden,
-                i_ins_advance   => rc_i_adv,
-                o_ins_ready     => rc_i_ready,
-                o_ins_rdata     => rc_i_rdata,
-                i_ins_line      => rc_i_line,
-                o_ins_rdata_x   => rc_i_rdx,
+                o_rdata_x       => data_ext_rdata_x,
+                i_ins_addr      => instr_ext_addr,
+                i_ins_rden      => instr_ext_rden,
+                i_ins_advance   => instr_ext_advance,
+                o_ins_ready     => instr_ext_ready,
+                o_ins_rdata     => instr_ext_rdata,
+                i_ins_line      => instr_ext_line,
+                o_ins_rdata_x   => instr_ext_rdata_x,
                 o_init_done     => open,
                 i_dbg_word_addr => i_dbg_word_addr,
                 o_dbg_word_data => o_dbg_word_data
