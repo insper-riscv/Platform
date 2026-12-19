@@ -1,0 +1,139 @@
+# The memory map of the DE10-Lite platform: the full profile of the DE0-CV on the Terasic DE10-Lite (MAX 10, 10M50DA, 49,760 LEs
+# and 182 M9K blocks). The BOOT_MEMORY is inside the core, the instruction memory is emulated in the M9K blocks (124 KiB, right after the
+# BOOT_MEMORY, so that the store is 128 KiB) and the data memory is the 64 MB SDRAM of the board, both behind the instruction and the data
+# caches.
+#
+#   uv run riscv-tools --root . check-memory-map --platform src/test/board/de10-lite/platform.yaml
+platform: de10-lite
+# The board of the platform: `auto` asks for the identification by the JTAG; `boards` lists the boards it is built on.
+board: auto
+boards: [de10-lite]
+# The component of paths.yaml whose closure of `requires` is the source list of the generated project.
+top: Platform/de10_lite_board
+# The profile of the platform and its specification.
+core:
+  xlen: 32
+  base: I
+  extensions:
+    - M
+    - Zicclsm
+    - Zicntr
+    - Zihpm
+    - Zifencei
+    - Zimop
+    - Zicond
+    - Zihintntl
+    - Zihintpause
+    - Interrupts
+    - Sscofpmf
+    - AccessFaults
+profiles: ../../../../Core/profiles/matrix.yaml
+
+# The instruction memory is emulated in the M9K blocks with the latency of a serial chip and the SDRAM is the device of the board.
+memory:
+  boot:
+    base: 0x00000000
+    size: 4K
+  instructions:
+    - type: emulated
+      base: 0x00001000
+      size: 124K
+      on_bus: true
+      latency: {first: 24, next: 4}
+      sector_bytes: 4096
+      cache:
+        size_bits: 32768
+  data:
+    - type: sdram
+      base: 0x40000000
+      size: 64M
+      on_bus: true
+      cache:
+        size_bits: 32768
+
+# Words at the top of data memory: the contract between the boot memory, the program and the host.
+reserved:
+  stdout:   {base: 0x43FFFBE0, size: 1K+8}
+  tohost:   {base: 0x43FFFFE8, size: 8}
+  fromhost: {base: 0x43FFFFF0, size: 8}
+
+boot:
+  entry: 0x00001000
+  wait_restart: 0x00000100
+
+# The two banks of the instruction memory for the program update, each starting with the 256-byte header page of the image and aligned to the 4 KiB sector.
+instr_banks:
+  region: INSTR
+  banks:
+    - {name: A, base: 0x00001000, size: 60K}
+    - {name: B, base: 0x00010000, size: 64K}
+
+# An access to the padding of a peripheral window (what its registers do not take) is an access fault when true;
+# the map package of the platform carries it as STRICT_PERIPH.
+strict_periph: true
+
+# The peripheral windows of the external interconnect (base and size of the registers of each).
+peripherals:
+  FLASH_CTRL:
+    base: 0xB0000000
+    size: 32
+  UART:
+    base: 0xC0000000
+    size: 1K
+  DISPLAY:
+    base: 0xD0000000
+    size: 1K
+  CLINT:
+    base: 0xE0000000
+    size: 64K
+  PLIC:
+    base: 0xF0000000
+    size: 4M
+
+# The machine interrupts: MTIP and MSIP come from the CLINT, MEIP from the PLIC, all in the clock domain of the core.
+interrupts:
+  mtime_hz: 1000000
+  plic: {priority_bits: 3}
+  sources:
+    - {name: UART_JTAG, id: 2}
+    - {name: FLASH,     id: 6}
+
+# The clocks of the PLL, the single source of the generated PLL. The core is delayed 8250 ps against the fetch clock (the phase measured
+# at 50 MHz in docs/pt-br/platform/timing/MARCOS.md): the instruction memories read on the fetch clock, one cycle ahead of the core. `mem` is the clock of the SDRAM controller.
+clocks:
+  core:  {mhz: 50, phase_ps: 8250}
+  fetch: {mhz: 50, phase_ps: 0}
+  mem:  {mhz: 100}
+
+# The console is the JTAG UART (Virtual JTAG); the roles of inputs and outputs the platform wires.
+console: jtag
+io:
+  leds:     {count: 10, need: required}
+  switches: {count: 10, need: optional}
+  keys:     {count: 2,  need: optional}
+  display:  {count: 6,  need: optional}
+
+# The files written from this map by `riscv-tools generate-memory-map` (`make generate`).
+generate:
+  specs: {path: src/test/board/de10-lite/runtime/rv32im-fpga.specs, instr: INSTR, data: DATA, data_limit: stdout}
+  bank_specs:
+    - {path: src/test/board/de10-lite/runtime/rv32im-fpga-bank-a.specs, instr: BANK_A_PAYLOAD, data: DATA, data_limit: stdout}
+    - {path: src/test/board/de10-lite/runtime/rv32im-fpga-bank-b.specs, instr: BANK_B_PAYLOAD, data: DATA, data_limit: stdout}
+  banks_h: {path: src/test/board/de10-lite/runtime/instr_banks.h}
+  boot_ld: {path: src/test/board/de10-lite/runtime/boot_memory.ld}
+  boot_config_h: {path: src/test/board/de10-lite/runtime/boot_config.h}
+  runtime: {path: src/test/board/de10-lite/runtime/memory_map.h, data: DATA}
+  vhdl:
+    path: src/test/board/de10-lite/de10_lite_map_pkg.vhd
+    package: de10_lite_map_pkg
+    instr: INSTR
+    data: DATA
+  # The constants of the platform for the whole design (ISA, address width, memory map in bytes, peripherals):
+  # this file takes the place of the default config_pkg of the Common-Components in the source lists.
+  config_pkg: {path: src/test/board/de10-lite/config_pkg.vhd}
+
+# What the config.yaml of the platform reads from this map (`memory_map: platform.yaml`).
+config:
+  instr: INSTR
+  data: DATA
+  addr_widths: [boot_memory, instr]

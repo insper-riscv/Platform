@@ -1,0 +1,41 @@
+# The de2-115-n2 platform: the DE2-115 board (Cyclone IV E) at level N2, with the BOOT_MEMORY, the instruction memory and the data memory
+# emulated in M9K blocks and the console on the JTAG UART. Only what differs from internal-mem is written here.
+extends: ../../internal-mem/config.yaml
+
+# The tests are linked for bank A (from the end of its header page) and packed as its image.
+toolchain:
+  specs: src/test/board/de2-115-n2/runtime/rv32im-fpga-bank-a.specs
+
+flash_image: {bank: A, version: 1}
+
+# The addresses and the sizes come from the map of the platform (platform.yaml).
+memory_map: platform.yaml
+
+paths:
+  sources:
+    - src/test/board/de2-115-n2/runtime/_exit.c
+    - src/test/board/de2-115-n2/runtime/stdio.c
+  boot_memory: src/test/board/de2-115-n2/runtime/boot_memory.S
+  boot_memory_linker_script: src/test/board/de2-115-n2/runtime/boot_memory.ld
+
+emulator:
+  sources:
+    - src/test/board/de2-115-n2/runtime/spike_exit.S
+
+quartus:
+  # The project is written by `board generate` from platform.yaml and the board package (boards/de2-115), and `program`
+  # writes it before compiling: nothing under build/ is versioned.
+  generate: {platform: src/test/board/de2-115-n2/platform.yaml, out: build, boards_dir: boards,chips_dir: Memory/chips}
+  project_dir: build/de2-115-n2-de2-115
+  project_name: de2_115_n2_de2_115
+  sof_file: output_files/de2_115_n2_de2_115.sof
+  instr_mif_target: init.mif
+  boot_memory_mif_target: boot_memory_init.mif
+  # The data memory is a block of the FPGA with an In-System Memory Content Editor node (the only one of the project), so it is
+  # instance 0; the instruction memory is rewritten through the instruction memory loader (Virtual JTAG instance 0 halts the core while it writes
+  # port B), and the JTAG UART is Virtual JTAG instance 1.
+  data_backend: ismce
+  data_mem_instance: 0
+  instr_mem_instances: []
+  instr_write_method: jtag_loader
+  display_digits: 8
