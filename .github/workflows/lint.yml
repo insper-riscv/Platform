@@ -32,6 +32,11 @@ jobs:
       - name: Guides (riscv-tools check-guides)
         run: riscv-tools --root . check-guides --lang markdown,bash
 
+      - name: Old names (riscv-tools check-names)
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          riscv-tools --root . check-names
+
   # The style of the VHDL (header, ports, docstrings, naming, VSG) of the 8 files of src/.
   vhdl:
     name: "VHDL: Lint"
@@ -68,7 +73,9 @@ jobs:
         run: cargo fmt --check
 
       - name: Lints of the library for the target of the core (clippy -D warnings)
-        run: cargo clippy --locked --target riscv32im-unknown-none-elf -- -D warnings
+        env:
+          RUSTC_BOOTSTRAP: "1"
+        run: cargo clippy --locked -Zbuild-std=core,alloc --target riscv32im-unknown-none-elf -- -D warnings
 
       - name: Lints of the library and of the tests on the host (clippy -D warnings)
         run: cargo clippy --locked --all-targets -- -D warnings

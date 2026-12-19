@@ -25,7 +25,7 @@ A netlist é a lista de portas lógicas e blocos que a síntese produz. No alvo 
 | Pasta | Conteúdo |
 | :--- | :--- |
 | `boards/` | Placas, pinos e famílias de FPGA |
-| `src/` | SoC, interconector, código de inicialização e topo de simulação |
+| `src/` | SoC, interconector, código de inicialização, topo de simulação e plataformas de teste |
 | `Common-Components/`, `Core/`, `Memory/`, `Peripherals/` | Submódulos com peças comuns, núcleo, memórias e periféricos |
 
 As placas são DE0-CV, DE0-Nano, DE0-Nano-SoC, DE10-Lite, DE10-Nano, DE2-115 e Arduino MKR Vidor 4000.

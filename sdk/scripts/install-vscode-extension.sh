@@ -39,5 +39,4 @@ if [[ -z "${vsix}" ]]; then
     exit 0
   fi
 fi
-"${run[@]}" --install-extension "${vsix}" --force \
-  --do-not-include-pack-dependencies 9>&-
+"${run[@]}" --install-extension "${vsix}" --force 9>&-

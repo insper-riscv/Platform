@@ -1,0 +1,133 @@
+# Every RV32 extension of the core at once on RV32E (debug and trace are in src/test/DEBUG). The run with both memories outside adds Zifencei.
+#
+#   riscv-tools --root . generate-memory-map --platform src/test/FULL_E/platform.yaml
+#
+# The map, the peripherals and the interrupt lines are the ones of src/test/modular, whose program runtime, map
+# package and source list this platform uses (config.yaml); the core, the default memories and the boot are its own.
+# runs.json lists the memory choices and profiles that this platform is run with.
+platform: full-e
+core:
+  xlen: 32
+  base: E
+  extensions:
+    - M
+    - Zicsr
+    - Zicntr
+    - Zihpm
+    - Zicclsm
+    - Zimop
+    - Zicond
+    - Zihintntl
+    - Zihintpause
+    - Ztso
+    - Interrupts
+    - AccessFaults
+    - Sscofpmf
+    - B
+    - Zbc
+    - Zbkc
+    - Zbkb
+    - Zbkx
+    - C
+    - Zca
+    - Zcb
+    - Zcmp
+    - Zcmt
+    - Zcmop
+    - Zilsd
+    - Zclsd
+    - U
+    - Smrnmi
+    - Smepmp
+  parameters:
+    PRIV_PMP_ENTRIES: 16
+profiles: ../../../Core/profiles/matrix.yaml
+
+# The default memory choice: both memories inside the chip, no cache. The sizes of the caches are in bits.
+memory:
+  boot:
+    base: 0x00000000
+    size: 4K
+  instructions:
+    - type: onchip
+      base: 0x00001000
+      size: 1M-4K
+      on_bus: false
+  data:
+    - type: onchip
+      base: 0x00100000
+      size: 1M
+      on_bus: false
+
+# Words at the top of data memory, as in the other platforms: where the host and the program meet (the boot memory clears
+# them at every reset, the program writes tohost at its end).
+reserved:
+  stdout:   {base: 0x001FFBE0, size: 1K+8}
+  tohost:   {base: 0x001FFFE8, size: 8}
+  fromhost: {base: 0x001FFFF0, size: 8}
+
+boot:
+  entry: 0x00001000
+  wait_restart: 0x00000100
+
+# An access to the padding of a peripheral window (what its registers do not take) is an access fault when true;
+# the map package of the platform carries it as STRICT_PERIPH.
+strict_periph: true
+
+# The window of the peripherals (0x80000000 and above), in the four models: the general-purpose timer, the slide
+# switches and the push buttons (GPIO), the UART on two pins, the UART on the JTAG cable, the display, the CLINT (64 KiB
+# window) and the PLIC (4 MiB window). The outputs of the CLINT and the PLIC are the MTIP, MSIP and MEIP of the core, which
+# only takes them with Zicsr, which the default profile has.
+peripherals:
+  TIMER:
+    base: 0x80000000
+    size: 32
+  SWITCHES:
+    base: 0x90000000
+    size: 64
+  KEYS:
+    base: 0xA0000000
+    size: 64
+  UART:
+    base: 0xB0000000
+    size: 1K
+  UART_JTAG:
+    base: 0xC0000000
+    size: 1K
+  DISPLAY:
+    base: 0xD0000000
+    size: 1K
+  CLINT:
+    base: 0xE0000000
+    size: 64K
+  PLIC:
+    base: 0xF0000000
+    size: 4M
+
+# The mtime of the CLINT counts at mtime_hz, one tick per clock cycle of the core in the simulation, and is
+# mirrored by the CSR time of Zicntr (o_mtime of the CLINT into i_mtime of the core).
+interrupts:
+  clock_hz: 10000000
+  mtime_hz: 10000000
+  # The PLIC: three-bit priorities, and the line of each peripheral (the numbers of the LINE_* constants of
+  # modular_sim_top, which `make check-irq-sources` compares).
+  plic: {priority_bits: 3}
+  sources:
+    - {name: UART,      id: 1}
+    - {name: UART_JTAG, id: 2}
+    - {name: SWITCHES,  id: 3}
+    - {name: KEYS,      id: 4}
+    - {name: TIMER,     id: 5}
+    - {name: FLASH,     id: 6}
+
+# The constants of the platform for the whole design; the simulation compiles them in place of the modular ones.
+generate:
+  boot_ld: {path: src/test/FULL_E/runtime/boot_memory.ld}
+  boot_config_h: {path: src/test/FULL_E/runtime/boot_config.h}
+  runtime: {path: src/test/FULL_E/runtime/memory_map.h, data: DATA}
+  config_pkg: {path: src/test/FULL_E/config_pkg.vhd}
+
+config:
+  instr: INSTR
+  data: DATA
+  addr_widths: []

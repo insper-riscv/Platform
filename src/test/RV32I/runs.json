@@ -1,0 +1,6 @@
+[
+  {"name": "internal", "memory": "instr=int,data=int,icache=off,dcache=off"},
+  {"name": "external-data", "memory": "instr=int,data=ext,icache=off,dcache=on"},
+  {"name": "external-instructions", "memory": "instr=ext,data=int,icache=on,dcache=off"},
+  {"name": "external", "memory": "instr=ext,data=ext,icache=on,dcache=on", "profile": "rv32imb_zicclsm_zicntr_zihpm_zifencei_zimop_zicond_zbc_zbkb_zbkx_zcb_zcmop"}
+]

@@ -1,0 +1,6 @@
+[
+  {"name": "internal", "memory": "instr=int,data=int,icache=off,dcache=off"},
+  {"name": "external-data", "memory": "instr=int,data=ext,icache=off,dcache=on"},
+  {"name": "external-instructions", "memory": "instr=ext,data=int,icache=on,dcache=off"},
+  {"name": "external", "memory": "instr=ext,data=ext,icache=on,dcache=on"}
+]

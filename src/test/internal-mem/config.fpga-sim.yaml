@@ -1,0 +1,245 @@
+# Simulation profile: the REAL hardware top (core_fpga_test), with the
+# real Quartus memory IP (altsyncram) running on Intel's own simulation
+# models, instead of config.yaml's simulation top, whose memories are
+# plain VHDL arrays (ROM_simulation/RAM_simulation).
+#
+#   QUARTUS_ROOTDIR=/opt/altera_lite/25.1std/quartus \
+#     riscv-tools --config tools/riscv_build/config.fpga-sim.yaml compile --emit mif
+#   QUARTUS_ROOTDIR=... \
+#     riscv-tools --config tools/riscv_build/config.fpga-sim.yaml sim
+#
+# Only `sim:` differs from config.yaml (see docs/SIMULACAO_TOPO_FPGA.md).
+# Needs Quartus' altera_mf simulation library (QUARTUS_ROOTDIR/eda/sim_lib),
+# so it runs where Quartus is installed, not on a hosted runner.
+extends: config.yaml
+
+sim:
+  toplevel: core_fpga_test
+  # The images the hardware loads, from `compile --emit mif`.
+  image: mif
+  # altera_mf needs -fsynopsys (ieee.std_logic_unsigned) and -fexplicit.
+  ghdl_flags: ["-fsynopsys", "-frelaxed", "-fexplicit"]
+  libraries:
+    altera_mf:
+      - $QUARTUS_ROOTDIR/eda/sim_lib/altera_mf_components.vhd
+      - $QUARTUS_ROOTDIR/eda/sim_lib/altera_mf.vhd
+  # The hardware top has no VHDL generics: the memory IP reads its
+  # initial content from the files named below.
+  parameters: null
+  # altsyncram's init_file is "./init.mif" (instruction memory) and
+  # "./boot_memory_init.mif" (BOOT_MEMORY), read from the simulator's working
+  # directory at time zero; the same names the Quartus flow uses.
+  run_files:
+    init.mif: "{mif_path}"
+    boot_memory_init.mif: "{boot_memory_mif_path}"
+  test_module: testbench.test_c_program
+  # What test_c_program.py drives: the hardware top's ports, not the
+  # simulation top's i_clk/i_rst.
+  env:
+    SIM_CLOCK: i_clock_50
+    SIM_CLOCK_PERIOD_NS: "20"
+    SIM_RESET: i_fpga_reset_n
+    SIM_RESET_ACTIVE: "0"
+    # The data memory and the core run on the PLL's second output, so the write
+    # bus is sampled on that clock, once per core cycle.
+    SIM_SAMPLE_CLOCK: pll_clk_idexmem
+    # config.yaml counts ticks of the simulation top's base clock, three per
+    # core cycle; here one tick is one core cycle.
+    # uart-errors fills both 16-byte queues and exchanges 32 raw bytes at
+    # 115200 baud, so its coordinated protocol needs about 8 ms.
+    SIM_TIMEOUT_CYCLES: "500000"
+  # In dependency order. The core is the same as config.yaml's, the
+  # memories are the Quartus IP wrappers of the hardware project, the
+  # PLL is a behavioral stand-in (its real model is SystemVerilog) and
+  # the top is the hardware top itself, unchanged.
+  # Lista gerada por `make generate-sources` (scripts/generate_sources.py) a partir do provides; não edite à mão.
+  vhdl_sources:
+    - src/test/internal-mem/pll/pll_sim.vhd
+    - Common-Components/src/utils_pkg.vhd
+    - src/test/internal-mem/rtl/config_pkg.vhd
+    - src/test/internal-mem/rtl/internal_mem_map_pkg.vhd
+    - src/interconnect/interconnect_pkg.vhd
+    - src/test/internal-mem/rtl/Blinky.vhd
+    - Core/src/shared/pipeline_types.vhd
+    - Core/src/shared/decode_pkg.vhd
+    - Core/src/shared/byte_mask_consts.vhd
+    - Core/src/shared/opcode_consts.vhd
+    - Core/src/shared/funct3_consts.vhd
+    - Core/src/shared/funct7_consts.vhd
+    - Core/src/shared/alu_consts.vhd
+    - Core/src/shared/ext_imm_consts.vhd
+    - Core/src/shared/ext_dmem_consts.vhd
+    - Core/src/shared/wb_sel_consts.vhd
+    - Core/src/shared/pc_src_consts.vhd
+    - Core/src/shared/mem_map_consts.vhd
+    - Core/src/shared/word_consts.vhd
+    - Core/src/Zba/zba_consts.vhd
+    - Core/src/Zbb/zbb_consts.vhd
+    - Core/src/Zbs/zbs_consts.vhd
+    - Core/src/Zbkb/zbkb_consts.vhd
+    - Core/src/Zbc/zbc_consts.vhd
+    - Core/src/Zbkx/zbkx_consts.vhd
+    - Core/src/shared/fwd_consts.vhd
+    - Core/src/Zicond/zicond_consts.vhd
+    - Core/src/M/muldiv_consts.vhd
+    - Core/src/Zicsr/trap_consts.vhd
+    - Core/src/Zicsr/csr_addr_consts.vhd
+    - Core/src/Zicsr/csr_event_consts.vhd
+    - Core/src/Zimop/zimop_consts.vhd
+    - Core/src/Zicsr/csr_value_consts.vhd
+    - Core/src/Zicsr/irq_consts.vhd
+    - Core/src/Zihintntl/zihintntl_consts.vhd
+    - Core/src/Zihintpause/zihintpause_consts.vhd
+    - Core/src/M/dadda_pkg.vhd
+    - Core/src/Zca/zca_consts.vhd
+    - Core/src/Zilsd/zilsd_consts.vhd
+    - Core/src/Smpmp/pmp_consts.vhd
+    - Core/src/Zcmt/zcmt_consts.vhd
+    - Core/src/Sdext/sdext_pkg.vhd
+    - Core/src/Sdtrig/sdtrig_pkg.vhd
+    - Common-Components/src/adder.vhd
+    - Common-Components/src/generic_register.vhd
+    - Common-Components/src/flip_flop.vhd
+    - Common-Components/src/clearable_register.vhd
+    - Common-Components/src/mux_2x1.vhd
+    - Common-Components/src/mux_4x1.vhd
+    - Common-Components/src/mux_8x1.vhd
+    - Common-Components/src/mux_tree.vhd
+    - Common-Components/src/mux_16x1.vhd
+    - Common-Components/src/mux_32x1.vhd
+    - Common-Components/src/mux_64x1.vhd
+    - Common-Components/src/onehot_decoder.vhd
+    - Core/src/shared/reg_file.vhd
+    - Core/src/shared/control_unit.vhd
+    - Core/src/shared/bubble_mux.vhd
+    - Core/src/shared/forwarding_match.vhd
+    - Core/src/shared/forwarding_unit.vhd
+    - Core/src/shared/hazard_detection_unit.vhd
+    - Core/src/shared/pc_fetch.vhd
+    - Core/src/shared/reg_if_id.vhd
+    - Core/src/shared/reg_id_ex.vhd
+    - Core/src/shared/reg_ex_mem.vhd
+    - Core/src/shared/reg_mem_wb.vhd
+    - Core/src/I-E/alu.vhd
+    - Core/src/I-E/extender_imm.vhd
+    - Core/src/I-E/extender_dmem.vhd
+    - Core/src/I-E/store_manager.vhd
+    - Core/src/M/m_decode.vhd
+    - Core/src/M/booth_multiplier_rv32.vhd
+    - Core/src/M/mul_pipe_ctrl.vhd
+    - Core/src/M/dsp_multiplier_rv32.vhd
+    - Core/src/M/muldiv_fusion.vhd
+    - Core/src/M/dadda_level.vhd
+    - Core/src/M/dots_cut.vhd
+    - Core/src/M/iterative_divider.vhd
+    - Core/src/M/partial_products.vhd
+    - Core/src/M/tree_multiplier.vhd
+    - Core/src/M/multdiv.vhd
+    - Core/src/Zicclsm/misaligned_unit.vhd
+    - Core/src/Zicond/zicond_decode.vhd
+    - Core/src/Zicond/zicond_unit.vhd
+    - Common-Components/src/counter64.vhd
+    - Core/src/Zicntr/tick_divider.vhd
+    - Core/src/Zicntr/csr_counter_bank.vhd
+    - Core/src/Zihpm/hpm_counter_bank.vhd
+    - Core/src/Zihpm/csr_hpm_bank.vhd
+    - Core/src/Zca/fetch_aligner.vhd
+    - Core/src/Zca/zca_encode.vhd
+    - Core/src/Zca/zc_decompressor.vhd
+    - Core/src/Zcmt/csr_jvt_bank.vhd
+    - Core/src/Zcmt/zcmt_sequencer.vhd
+    - Core/src/Sdext/csr_debug_bank.vhd
+    - Core/src/Sdext/debug_ctrl.vhd
+    - Core/src/Sdext/debug_instr_filter.vhd
+    - Core/src/Sdtrig/csr_trigger_bank.vhd
+    - Core/src/Sdtrig/trigger_unit.vhd
+    - Core/src/Smrnmi/csr_rnmi_bank.vhd
+    - Core/src/U/csr_umode_bank.vhd
+    - Core/src/Smepmp/pmp_mml.vhd
+    - Core/src/Smepmp/csr_mseccfg_bank.vhd
+    - Core/src/Smpmp/csr_pmp_bank.vhd
+    - Core/src/Smpmp/pmp_check.vhd
+    - Core/src/Smpmp/pmp_fetch.vhd
+    - Core/src/Zicsr/csr_decode.vhd
+    - Core/src/Zicsr/csr_mmode_bank.vhd
+    - Core/src/Zicsr/csr_inhibit_bank.vhd
+    - Core/src/Zicsr/csr_file.vhd
+    - Core/src/Zicsr/trap_unit.vhd
+    - Core/src/Zifencei/fencei_decode.vhd
+    - Core/src/Zifencei/fencei_unit.vhd
+    - Core/src/Zimop/zimop_decode.vhd
+    - Core/src/Zihintntl/zihintntl_decode.vhd
+    - Core/src/Zihintpause/zihintpause_decode.vhd
+    - Core/src/Zba/zba_decode.vhd
+    - Core/src/Zba/zba_unit.vhd
+    - Core/src/Zbb/zbb_decode.vhd
+    - Core/src/Zbb/zbb_unit.vhd
+    - Core/src/Zbs/zbs_decode.vhd
+    - Core/src/Zbs/zbs_unit.vhd
+    - Core/src/Zbkb/zbkb_decode.vhd
+    - Core/src/Zbkb/zbkb_unit.vhd
+    - Core/src/Zbc/zbc_decode.vhd
+    - Core/src/Zbc/zbc_unit.vhd
+    - Core/src/Zbkx/zbkx_decode.vhd
+    - Core/src/Zbkx/zbkx_unit.vhd
+    - Common-Components/src/rhti_pkg.vhd
+    - Common-Components/src/trace_stream_pkg.vhd
+    - Common-Components/src/trace_control_pkg.vhd
+    - Core/src/trace/trace_pkg.vhd
+    - Core/src/trace/trace_pipe.vhd
+    - Core/src/trace/trace_retire.vhd
+    - Core/src/trace/trace_pair.vhd
+    - Core/src/trace/rhti_itype.vhd
+    - Core/src/trace/rhti_unit.vhd
+    - Core/src/trace/etrace_pkg.vhd
+    - Core/src/trace/trace_encoder_pkg.vhd
+    - Core/src/trace/trace_registers.vhd
+    - Core/src/trace/trace_filter.vhd
+    - Core/src/trace/trace_return_stack.vhd
+    - Core/src/trace/trace_branch_predictor.vhd
+    - Core/src/trace/trace_jump_cache.vhd
+    - Core/src/trace/etrace_control.vhd
+    - Core/src/trace/etrace_payload.vhd
+    - Core/src/trace/etrace_packer.vhd
+    - Core/src/trace/trace_queue.vhd
+    - Core/src/trace/etrace_data.vhd
+    - Core/src/trace/ntrace_pkg.vhd
+    - Core/src/trace/ntrace_packer.vhd
+    - Core/src/trace/ntrace_control.vhd
+    - Core/src/trace/trace_arbiter.vhd
+    - Core/src/trace/trace_encoder.vhd
+    - Core/src/Zcmp/zcmp_sequencer.vhd
+    - Core/src/Zilsd/zilsd_sequencer.vhd
+    - Core/src/core/stage_if.vhd
+    - Core/src/core/decode_hub.vhd
+    - Core/src/core/stage_id.vhd
+    - Core/src/core/bitmanip_units.vhd
+    - Core/src/core/bitmanip_ex.vhd
+    - Core/src/core/fetch_access.vhd
+    - Core/src/core/stage_ex.vhd
+    - Core/src/core/stage_mem.vhd
+    - Core/src/core/stage_wb.vhd
+    - Core/src/core/core.vhd
+    - Memory/src/block_ram/altera/block_ram.vhd
+    - Memory/src/RAM/FPGA/Cyclone-V/ram.vhd
+    - Memory/src/ROM/Cyclone-V/boot_memory.vhd
+    - Memory/src/ROM/Cyclone-V/flash.vhd
+    - Common-Components/src/synchronizer.vhd
+    - Memory/src/ROM/SoC/flash_jtag_core.vhd
+    - Memory/src/ROM/SoC/flash_loader.vhd
+    - Common-Components/src/altera/virtual_jtag.vhd
+    - Memory/src/ROM/Cyclone-V/flash_jtag_shell.vhd
+    - Peripherals/src/GPIO/soc/gpio_pads.vhd
+    - Peripherals/src/GPIO/soc/gpio_pkg.vhd
+    - Peripherals/src/GPIO/soc/gpio_operation_decoder.vhd
+    - Peripherals/src/GPIO/soc/gpio_cell.vhd
+    - Peripherals/src/GPIO/soc/gpio_group.vhd
+    - Peripherals/src/GPIO/soc/gpio.vhd
+    - Peripherals/src/UART/serial/vendor/opencores_uart2bus/uart2BusTop_pkg.vhd
+    - Peripherals/src/UART/serial/vendor/opencores_uart2bus/baudGen.vhd
+    - Peripherals/src/UART/serial/vendor/opencores_uart2bus/uartRx.vhd
+    - Peripherals/src/UART/serial/vendor/opencores_uart2bus/uartTx.vhd
+    - Peripherals/src/UART/serial/vendor/opencores_uart2bus/uartTop.vhd
+    - Peripherals/src/UART/serial/uart_fifo.vhd
+    - Peripherals/src/UART/serial/uart.vhd
+    - src/test/internal-mem/quartus/core_fpga_test.vhd
