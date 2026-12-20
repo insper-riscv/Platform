@@ -1,0 +1,181 @@
+# The de0-cv platform with the debug and trace pins of a MIPI20 connector: the Debug Module on the JTAG pins and the
+# E-Trace on the 4 data pins of the PIB. Only the trace and debug differ from src/test/board/de0-cv/platform.yaml.
+#
+#   uv run riscv-tools --root . board generate --platform src/test/board/de0-cv-trace/platform.yaml --out build/de0-cv-trace \
+#     --boards-dir boards --chips-dir Memory/chips --no-boot-image
+#
+platform: de0-cv-trace
+# The board of the platform: `auto` asks for the identification by the JTAG; `boards` lists the boards it is built on.
+board: auto
+boards: [de0-cv]
+# The component of paths.yaml whose closure of `requires` is the source list of the generated project.
+top: Platform/de0_cv_trace_board
+# The core of the platform: the width of the ISA, its base (I: 32 registers, E: 16) and the extensions it implements.
+# `--profile NAME` of riscv-tools replaces them for one run (a matrix of tests); `profiles` is the specification.
+core:
+  xlen: 32
+  base: I
+  extensions:
+    - M
+    - Zicclsm
+    - Zicntr
+    - Zihpm
+    - Zifencei
+    - Zimop
+    - Zicond
+    - Zihintntl
+    - Zihintpause
+    - Interrupts
+    - Sscofpmf
+    - AccessFaults
+    - U
+    - Sdext
+  parameters:
+    DBG_MODULE: true
+    DBG_JTAG: PINS
+    DBG_TRACE: true
+    DBG_TRACE_SINK: PIB
+    DBG_TRACE_PIB_WIDTH: 4
+    DBG_TRACE_CONNECTOR: MIPI20
+profiles: ../../../../Core/profiles/matrix.yaml
+
+# The memory model: the one SDRAM chip of the board is split in two windows of the same controller, the instruction memory (the
+# instructions, in the first bytes of the chip: its address in the chip is the address of the SoC) and the data memory (the
+# data, right after the instruction memory in the chip). The sizes are the ones of this file (here 32 MiB each, the chip has 64 MiB),
+# any other division that fits the chip is valid. Both are outside the core behind the instruction and the data
+# caches (`size_bits` 32768, 4 KiB each). The core only reads the instruction memory; the host writes it through the JTAG debug port
+# of the SDRAM. The package takes MEM_INSTR_ON_BUS, MEM_DATA_ON_BUS and the caches from here.
+memory:
+  boot:
+    base: 0x00000000
+    size: 4K
+  instructions:
+    - type: sdram
+      base: 0x00001000
+      size: 0x1FFF000
+      offset: 0x1000
+      on_bus: true
+      cache:
+        size_bits: 32768
+  data:
+    - type: sdram
+      base: 0x40000000
+      size: 32M
+      offset: 32M
+      on_bus: true
+      # Code also runs from the data memory, so the instruction fetch reaches it.
+      fetch: true
+      cache:
+        size_bits: 32768
+
+# Words at the top of data memory: the contract between the boot memory, the program and
+# the host (platform/boot_memory.S clears them at every reset).
+reserved:
+  stdout:   {base: 0x41FFFBE0, size: 1K+8}
+  tohost:   {base: 0x41FFFFE8, size: 8}
+  fromhost: {base: 0x41FFFFF0, size: 8}
+
+boot:
+  entry: 0x00001000
+  wait_restart: 0x00000100
+
+# The two banks of the instruction memory for the program update (the host writes them through the JTAG, the core never does): each starts
+# with the 256-byte header page of the image (riscv-tools flash-image), so its program is linked from the bank base + 0x100.
+# Bank A [0x1000, 0x1000000) and bank B [0x1000000, 0x2000000) split the instruction memory in two.
+instr_banks:
+  region: INSTR
+  banks:
+    - {name: A, base: 0x00001000, size: 0xFFF000}
+    - {name: B, base: 0x01000000, size: 16M}
+
+# An access to the padding of a peripheral window (what its registers do not take) is an access fault when true;
+# the map package of the platform carries it as STRICT_PERIPH.
+strict_periph: true
+
+# The peripheral windows of the external interconnect (base and size of the registers of each): the
+# JTAG UART and the seven-segment display of the board top, the CLINT (a 64 KiB window: msip, mtimecmp and mtime) and the
+# PLIC (a 4 MiB window), the controller of the external interrupt lines, whose output is the MEIP of the core. There is no
+# FLASH controller: the instruction memory is the SDRAM and only the JTAG writes it.
+peripherals:
+  UART:
+    base: 0xC0000000
+    size: 1K
+  DISPLAY:
+    base: 0xD0000000
+    size: 1K
+  CLINT:
+    base: 0xE0000000
+    size: 64K
+  PLIC:
+    base: 0xF0000000
+    size: 4M
+  TRACE_ENCODER:
+    base: 0xE1000000
+    size: 4K
+  TRACE_PIB:
+    base: 0xE1003000
+    size: 4K
+
+# The machine interrupts: MTIP and MSIP come from the CLINT, MEIP from the PLIC, all in the clock domain of the core
+# (76.923077 MHz here), so no synchronizer is needed. The mtime of the CLINT counts at mtime_hz (77 cycles per tick) and is
+# mirrored by the CSR time of Zicntr, which the core serves (o_mtime of the CLINT into i_mtime of the core).
+interrupts:
+  # `clock_hz` is left out: it is `clocks.core` (76.923077 MHz) rounded to a whole number of cycles per tick, 77 MHz, so the
+  # mtime counts 0.1 % slower than mtime_hz.
+  mtime_hz: 1000000
+  # The PLIC: three-bit priorities, and the line wired in this platform: the JTAG UART (board and simulation).
+  plic: {priority_bits: 3}
+  sources:
+    - {name: UART_JTAG, id: 2}
+
+# The clocks of the PLL, the single source of the generated PLL (`riscv-tools board generate`) and of the periods the
+# generated files convert with. `mem` is the clock of the SDRAM controller (the DRAM_CLK pin has the same frequency, its
+# phase comes from the board), at 100 MHz against the core, a 1.3 to 1 ratio, so its pin paths have 10 ns instead of 7 ns.
+# `core` and `fetch` run at 76.923077 MHz (1000 MHz / 13): the highest frequency whose five seeds close the setup at 85 C and
+# the hold at 0 C in every domain (docs/pt-br/platform/timing/FRENTE-F-ONDA2.md); `interrupts.clock_hz` rounds it to a
+# whole number of cycles per tick. The phase of the core (7500 ps) against the fetch clock was measured by the Quartus timing
+# of the 5 seeds: it splits the 20 ns of the loop through the instruction cache between its two crossings
+# (docs/pt-br/platform/timing/MARCOS.md).
+clocks:
+  core:  {mhz: 76.923077, phase_ps: 7500}
+  fetch: {mhz: 76.923077, phase_ps: 0}
+  mem:   {mhz: 100}
+
+# The console is the JTAG UART (Virtual JTAG); the roles of inputs and outputs the platform wires.
+console: jtag
+# The pins of the MIPI20 adapter on the GPIO_0 header: the JTAG, which the connector carries, and the trace clock and data.
+debug_pins:
+  jtag: {tck: "GPIO_0[0]", tms: "GPIO_0[1]", tdi: "GPIO_0[2]", tdo: "GPIO_0[3]"}
+  trace: {clk: "GPIO_0[5]", data: "GPIO_0[9:6]"}
+io:
+  leds:     {count: 10, need: required}
+  switches: {count: 10, need: optional}
+  keys:     {count: 4,  need: optional}
+  display:  {count: 6,  need: optional}
+
+# The files written from this map by `riscv-tools generate-memory-map` (`make generate`): the linker
+# flags of the test programs and the linker script of the boot memory. `make memory-map` checks they are up to date.
+generate:
+  specs: {path: src/test/board/de0-cv-trace/runtime/rv32im-fpga.specs, instr: INSTR, data: DATA, data_limit: stdout}
+  bank_specs:
+    - {path: src/test/board/de0-cv-trace/runtime/rv32im-fpga-bank-a.specs, instr: BANK_A_PAYLOAD, data: DATA, data_limit: stdout}
+    - {path: src/test/board/de0-cv-trace/runtime/rv32im-fpga-bank-b.specs, instr: BANK_B_PAYLOAD, data: DATA, data_limit: stdout}
+  banks_h: {path: src/test/board/de0-cv-trace/runtime/instr_banks.h}
+  boot_ld: {path: src/test/board/de0-cv-trace/runtime/boot_memory.ld}
+  boot_config_h: {path: src/test/board/de0-cv-trace/runtime/boot_config.h}
+  runtime: {path: src/test/board/de0-cv-trace/runtime/memory_map.h, data: DATA}
+  vhdl:
+    path: src/test/board/de0-cv-trace/de0_cv_trace_map_pkg.vhd
+    package: de0_cv_trace_map_pkg
+    instr: INSTR
+    data: DATA
+  # The constants of the platform for the whole design (ISA, address width, memory map in bytes, peripherals):
+  # this file takes the place of the default config_pkg of the Common-Components in the source lists.
+  config_pkg: {path: src/test/board/de0-cv-trace/config_pkg.vhd}
+
+# What the config.yaml of the platform reads from this map (`memory_map: platform.yaml`). The instruction memory and the data memory are the
+# SDRAM, so only the BOOT_MEMORY is a simulation array with an address width.
+config:
+  instr: INSTR
+  data: DATA
+  addr_widths: [boot_memory]

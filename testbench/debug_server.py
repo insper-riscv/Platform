@@ -26,7 +26,7 @@ PROGRAM_BASE = int(os.environ.get("DEBUG_PROGRAM_BASE", "0x100000"), 0)
 # Onde o trace que sai do SoC é gravado: os pinos do PIB ou a ponte ATB.
 SINK = os.environ.get("DEBUG_SINK", "")
 CAPTURE = os.environ.get("DEBUG_CAPTURE", "")
-_PIB_WIDTH = 4
+_PIB_WIDTH = int(os.environ.get("DEBUG_PIB_WIDTH", "4"))
 _IDLE_US = 2
 _EDGE_NS = 30
 

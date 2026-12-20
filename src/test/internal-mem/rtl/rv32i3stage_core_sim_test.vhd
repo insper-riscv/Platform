@@ -61,6 +61,8 @@ entity rv32i3stage_core_sim_test is
         i_clk     : in    std_logic;
         -- Reset da simulação, ativo em '1'.
         i_rst     : in    std_logic := '0';
+        -- Interrupção não mascarável do núcleo (Smrnmi), de nível e no clock do núcleo, da bancada.
+        i_nmi     : in    std_logic := '0';
         -- Entrada serial da UART (repouso em '1').
         i_uart_rx : in    std_logic := '1';
         -- Saída serial da UART (repouso em '1').
@@ -209,6 +211,7 @@ begin
             hpm_width    => hpm_width
         )
         port map (
+            i_nmi        => i_nmi,
             o_trap       => core_trap,
             o_retire     => core_retire,
             o_trap_cause => core_trap_cause,

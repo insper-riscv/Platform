@@ -1,0 +1,169 @@
+# The de2-115 platform with the debug and trace pins of a MICTOR38 connector: the Debug Module on the JTAG pins and the
+# E-Trace on the 16 data pins of the PIB. Only the trace and debug differ from src/test/board/de2-115/platform.yaml.
+#
+#   uv run riscv-tools --root . board generate --platform src/test/board/de2-115-trace/platform.yaml --out build/de2-115-trace \
+#     --boards-dir boards --chips-dir Memory/chips --no-boot-image
+#
+platform: the DE2-115 board at level N4, with the FLASH NOR of the board behind the
+# instruction cache (8 MB, 8-bit bus, 64 KiB sectors) and the 128 MB SDRAM (two 16-bit chips side by side) behind the data
+# cache and the instruction cache. The BOOT_MEMORY is inside the core and the console is the JTAG UART.
+#
+#   uv run riscv-tools --root . check-memory-map --platform src/test/board/de2-115-trace/platform.yaml
+platform: de2-115-trace
+# The board of the platform: `auto` asks for the identification by the JTAG; `boards` lists the boards it is built on.
+board: auto
+boards: [de2-115]
+# The component of paths.yaml whose closure of `requires` is the source list of the generated project.
+top: Platform/de2_115_trace_board
+# The profile of the platform: its base ISA and the extensions of the core.
+core:
+  xlen: 32
+  base: I
+  extensions:
+    - M
+    - Zicclsm
+    - Zicntr
+    - Zihpm
+    - Zifencei
+    - Zimop
+    - Zicond
+    - Zihintntl
+    - Zihintpause
+    - Interrupts
+    - Sscofpmf
+    - AccessFaults
+    - U
+    - Sdext
+  parameters:
+    DBG_MODULE: true
+    DBG_JTAG: PINS
+    DBG_TRACE: true
+    DBG_TRACE_SINK: PIB
+    DBG_TRACE_PIB_WIDTH: 16
+    DBG_TRACE_CONNECTOR: MICTOR38
+profiles: ../../../../Core/profiles/matrix.yaml
+
+# The memory model: the instruction memory is the NOR chip of the board and the data memory is the 128 MB SDRAM, both outside the core behind the
+# instruction and the data caches (32768 bits, 4 KiB, the size of the cache entities).
+memory:
+  boot:
+    base: 0x00000000
+    size: 4K
+  instructions:
+    - type: flash
+      base: 0x00001000
+      size: 1024K
+      on_bus: true
+      cache:
+        size_bits: 32768
+  data:
+    - type: sdram
+      # The NOR programmer runs from the data memory (the boot memory starts it there), so the instruction fetch reaches it.
+      fetch: true
+      base: 0x40000000
+      size: 128M
+      on_bus: true
+      cache:
+        size_bits: 32768
+
+# Words at the top of data memory: the contract between the boot memory, the program and the host.
+reserved:
+  stdout:   {base: 0x47FFFBE0, size: 1K+8}
+  tohost:   {base: 0x47FFFFE8, size: 8}
+  fromhost: {base: 0x47FFFFF0, size: 8}
+
+boot:
+  entry: 0x00001000
+  wait_restart: 0x00000100
+
+# The two banks of the instruction memory for the program update: each starts with the 256-byte header page of the image
+# (riscv-tools flash-image). The NOR sector is 64 KiB and the offset 0 of the chip is the start of the instruction memory region, so bank A
+# [0x1000, 0x81000) and bank B [0x81000, 0x101000) start at offsets 0 and 0x80000, multiples of the sector.
+instr_banks:
+  region: INSTR
+  banks:
+    - {name: A, base: 0x00001000, size: 512K}
+    - {name: B, base: 0x00081000, size: 512K}
+
+# An access to the padding of a peripheral window (what its registers do not take) is an access fault when true;
+# the map package of the platform carries it as STRICT_PERIPH.
+strict_periph: true
+
+# The peripheral windows of the external interconnect (base and size of the registers of each): the FLASH controller of the program update, the
+# JTAG UART, the seven-segment display, the CLINT and the PLIC.
+peripherals:
+  FLASH_CTRL:
+    base: 0xB0000000
+    size: 32
+  UART:
+    base: 0xC0000000
+    size: 1K
+  DISPLAY:
+    base: 0xD0000000
+    size: 1K
+  CLINT:
+    base: 0xE0000000
+    size: 64K
+  PLIC:
+    base: 0xF0000000
+    size: 4M
+  TRACE_ENCODER:
+    base: 0xE1000000
+    size: 4K
+  TRACE_PIB:
+    base: 0xE1003000
+    size: 4K
+
+# The machine interrupts: MTIP and MSIP come from the CLINT, MEIP from the PLIC, all in the clock domain of the core.
+interrupts:
+  mtime_hz: 1000000
+  plic: {priority_bits: 3}
+  sources:
+    - {name: UART_JTAG, id: 2}
+    - {name: FLASH,     id: 6}
+
+# The clocks of the PLL (`riscv-tools board generate`). The core is delayed 8250 ps against the fetch clock (the phase measured at
+# 50 MHz in docs/pt-br/platform/timing/MARCOS.md): the instruction memories read on the fetch clock, one cycle ahead of the core.
+# `mem` is the clock of the SDRAM controller (the DRAM_CLK pin has the same frequency, its phase comes from the board).
+clocks:
+  core:  {mhz: 50, phase_ps: 8250}
+  fetch: {mhz: 50, phase_ps: 0}
+  mem:   {mhz: 100}
+
+# The console is the JTAG UART (Virtual JTAG); the roles of inputs and outputs the platform wires.
+console: jtag
+# The pins of the Mictor-38 adapter on the HSMC connector: the trace clock and the 16 data lines, and the JTAG of the
+# debugger beside them.
+debug_pins:
+  jtag: {tck: "HSMC_D[0]", tms: "HSMC_D[1]", tdi: "HSMC_D[2]", tdo: "HSMC_D[3]"}
+  trace: {clk: "HSMC_CLKOUT0", data: "HSMC_TX_D_P[15:0]"}
+io:
+  leds:     {count: 18, need: required}
+  switches: {count: 18, need: optional}
+  keys:     {count: 4,  need: optional}
+  display:  {count: 8,  need: optional}
+
+# The files written from this map by `riscv-tools generate-memory-map` (`make generate`).
+generate:
+  specs: {path: src/test/board/de2-115-trace/runtime/rv32im-fpga.specs, instr: INSTR, data: DATA, data_limit: stdout}
+  bank_specs:
+    - {path: src/test/board/de2-115-trace/runtime/rv32im-fpga-bank-a.specs, instr: BANK_A_PAYLOAD, data: DATA, data_limit: stdout}
+    - {path: src/test/board/de2-115-trace/runtime/rv32im-fpga-bank-b.specs, instr: BANK_B_PAYLOAD, data: DATA, data_limit: stdout}
+  banks_h: {path: src/test/board/de2-115-trace/runtime/instr_banks.h}
+  boot_ld: {path: src/test/board/de2-115-trace/runtime/boot_memory.ld}
+  boot_config_h: {path: src/test/board/de2-115-trace/runtime/boot_config.h}
+  runtime: {path: src/test/board/de2-115-trace/runtime/memory_map.h, data: DATA}
+  vhdl:
+    path: src/test/board/de2-115-trace/de2_115_trace_map_pkg.vhd
+    package: de2_115_trace_map_pkg
+    instr: INSTR
+    data: DATA
+  # The constants of the platform for the whole design (ISA, address width, memory map in bytes, peripherals):
+  # this file takes the place of the default config_pkg of the Common-Components in the source lists.
+  config_pkg: {path: src/test/board/de2-115-trace/config_pkg.vhd}
+
+# What the config.yaml of the platform reads from this map (`memory_map: platform.yaml`).
+config:
+  instr: INSTR
+  data: DATA
+  addr_widths: [boot_memory]

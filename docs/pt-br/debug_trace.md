@@ -34,25 +34,40 @@ O funil nasce desligado e descarta o fluxo até ser ligado. O `riscv-tools trace
 
 ## 3. Plataforma de Teste
 
-A pasta `src/test/DEBUG` é o topo modular com as duas memórias no barramento, `Sdext`, quatro gatilhos, JTAG nos pinos e E-Trace para a RAM. O programa dela é carregado pelo GDB na memória de dados.
+A pasta `src/test/DEBUG` é o topo modular com as duas memórias no barramento, `Sdext`, quatro gatilhos, JTAG nos pinos e E-Trace para a RAM. O programa dela é carregado pelo GDB na memória de dados e tem partes em C, C++, Rust e Assembly, com um trecho no modo usuário em instruções de 16 bits.
 
 Os relógios do topo de simulação ficam parados enquanto o reset de entrada está ativo. A sessão começa com `monitor reset halt`, que reinicia a lógica com o relógio em andamento.
+
+As pastas `src/test/board/de0-cv-trace` e `src/test/board/de2-115-trace` declaram em `debug_pins` os pinos dos conectores `MIPI20` e `Mictor-38`. O `board generate` aplica a elas as regras da placa e do conector.
 
 ## 4. Como Testar
 
 Os comandos rodam na imagem `dev_tools`, na raiz do repositório.
 
-1. Uma sessão do GDB com o trace conferido contra as instruções retiradas, em cada variante de destino e protocolo.
+1. Uma sessão do GDB por variante de destino, protocolo e opções do trace.
 
 ```bash
 python -m testbench.debug_flow
 ```
 
-2. Os testes de depuração da RISC-V International.
+2. Os testes de depuração da RISC-V International, repartidos entre os processadores.
 
 ```bash
 python -m testbench.debug_riscv_tests
 ```
+
+Cada sessão do primeiro comando faz estas conferências.
+
+| Conferência | Variantes |
+| :--- | :--- |
+| As respostas do GDB | Todas |
+| O caminho decodificado é um trecho do que o hart retirou e chega às linhas marcadas com `// [traced]` | Todas |
+| O `etrace-decode` dá o mesmo caminho | `etrace`, `pib`, `atb` e `mictor` |
+| O `nexrv` dá o mesmo caminho | As de N-Trace |
+| O hart configura, liga, lê e desliga o trace sem o depurador nos registradores | As de destino `RAM` |
+| O padrão de calibração chega antes do trace | As de destino `PIB`, com 4 ou 16 pinos |
+
+A variante `etrace-options` liga o preditor de desvios, o cache de destinos e o trace de dados, que o `etrace-decode` não tem.
 
 ---
 

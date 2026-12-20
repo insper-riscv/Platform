@@ -6,7 +6,8 @@
 """Cria projetos a partir deste checkout e confere cada alvo.
 
 Roda na imagem `dev_tools`, na raiz do repositório e com os
-submódulos baixados: `tool/check.py`. Cada projeto nasce de uma cópia
+submódulos baixados: `tool/check.py`, ou só uma parte, com `targets` ou
+`debug`. Cada projeto nasce de uma cópia
 do Platform e dos quatro módulos lado a lado, sem o histórico do git,
 como o `new-project` os encontra.
 """
@@ -179,8 +180,11 @@ CATEGORY_TAIL = (
 )
 # Extensões que um perfil de `runs.json` acrescenta à plataforma.
 ADDED_BY_RUN = ("zicclsm", "zifencei")
-# Uma variante de cada destino e de cada protocolo do trace.
-DEBUG_VARIANTS = ("etrace", "ntrace", "pib", "atb")
+# Plataformas cujos pinos de depuração e de trace o `board generate`
+# confere com as regras da placa e do conector.
+TRACE_PLATFORMS = ("de0-cv-trace", "de2-115-trace")
+# As partes do script: os alvos e o SDK, e a depuração com o trace.
+GROUPS = ("targets", "debug")
 
 
 class CheckError(Exception):
@@ -587,19 +591,97 @@ def check_asic(work: Path) -> None:
     )
 
 
-def check_debug(work: Path) -> None:
-    """Depure no SoC com o GDB e confira o trace de cada destino.
+def check_trace_pins(work: Path) -> None:
+    """Gere o projeto com os pinos de `MIPI20` e de `Mictor-38`.
 
     Parameters
     ----------
     work : Path
         Pasta temporária dos projetos.
     """
+    for name in TRACE_PLATFORMS:
+        print(f"==> pinos de trace: {name}", flush=True)
+        out = work / name
+        run(
+            ["riscv-tools", "--root", ".", "board", "generate"]
+            + ["--platform", f"src/test/board/{name}/platform.yaml"]
+            + ["--out", out, "--boards-dir", "boards"]
+            + ["--chips-dir", "Memory/chips", "--no-boot-image"],
+            cwd=ROOT,
+            log=work / "pins.log",
+        )
+        projects = [path.read_text() for path in out.rglob("*.qsf")]
+        for port in ("DBG_TCK", "DBG_TDO", "TRC_CLK", "TRC_DATA"):
+            if not any(f"-to {port}" in text for text in projects):
+                fail(f"{name}: o projeto não tem pino para {port}")
+
+
+def start_riscv_tests(work: Path) -> subprocess.Popen[bytes]:
+    """Comece os testes de depuração da RISC-V International.
+
+    Levam muito mais que o resto, então rodam ao lado das demais
+    conferências, num processador a menos que os da máquina.
+
+    Parameters
+    ----------
+    work : Path
+        Pasta temporária dos projetos.
+
+    Returns
+    -------
+    subprocess.Popen
+        O processo, com a saída em `riscv-tests.log`.
+    """
+    jobs = max(1, (os.cpu_count() or 2) - 1)
+    with (work / "riscv-tests.log").open("wb") as log:
+        return subprocess.Popen(
+            [tools_python(), "-m", "testbench.debug_riscv_tests"]
+            + ["--jobs", str(jobs), "--out", str(work / "riscv-tests")],
+            cwd=ROOT,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+        )
+
+
+def check_debug(work: Path, suite: subprocess.Popen[bytes]) -> None:
+    """Confira a depuração e o trace no SoC.
+
+    Espera os testes da RISC-V International e depois depura com o GDB e
+    confere o trace de cada destino e protocolo.
+
+    Parameters
+    ----------
+    work : Path
+        Pasta temporária dos projetos.
+    suite : subprocess.Popen
+        Os testes começados por `start_riscv_tests`.
+
+    Raises
+    ------
+    CheckError
+        Se um teste da suíte falha.
+    """
+    print("==> depuração: riscv-tests/debug", flush=True)
+    code = suite.wait()
+    report = (work / "riscv-tests.log").read_text(errors="replace")
+    print(report, end="", flush=True)
+    if code != 0:
+        for log in sorted((work / "riscv-tests").glob("part*/logs/*.log")):
+            text = log.read_text(errors="replace")
+            if re.search(r"^Result: (fail|exception)", text, re.MULTILINE):
+                print(f"===== {log.name}", text[-4000:], sep="\n")
+        raise CheckError(code)
     print("==> depuração e trace", flush=True)
-    command: list[str | Path] = [tools_python(), "-m", "testbench.debug_flow"]
-    for variant in DEBUG_VARIANTS:
-        command += ["--variant", variant]
-    run([*command, "--out", work / "debug"], cwd=ROOT)
+    run(
+        [
+            tools_python(),
+            "-m",
+            "testbench.debug_flow",
+            "--out",
+            work / "debug",
+        ],
+        cwd=ROOT,
+    )
 
 
 def output(command: Sequence[str | Path]) -> str:
@@ -988,14 +1070,45 @@ def check_sdk(work: Path) -> None:
         print("==> sdk: rust não conferido, faltam cargo e clang")
 
 
-def main() -> int:
+def check_targets(work: Path) -> None:
+    """Confira cada alvo, o SDK e as plataformas de teste.
+
+    Parameters
+    ----------
+    work : Path
+        Pasta temporária dos projetos.
+    """
+    check_extensions()
+    check_boards(work)
+    check_simulation(work)
+    check_phase1(work)
+    check_narrow_address(work)
+    check_asic(work)
+    check_sdk(work)
+    check_test_maps(work)
+    check_trace_pins(work)
+    check_test_sources()
+    check_test_layout(work)
+    check_categories(work)
+
+
+def main(argv: list[str] | None = None) -> int:
     """Confira os submódulos e rode a verificação de cada alvo.
+
+    Parameters
+    ----------
+    argv : list of str, optional
+        As partes a rodar, de `GROUPS`; sem elas, todas.
 
     Returns
     -------
     int
         Zero se tudo passou, ou o código do comando que falhou.
     """
+    wanted = (sys.argv[1:] if argv is None else argv) or list(GROUPS)
+    if set(wanted) - set(GROUPS):
+        print(f"partes: {', '.join(GROUPS)}", file=sys.stderr)
+        return 2
     for module in MODULES:
         if not (ROOT / module / "paths.yaml").is_file():
             print(
@@ -1005,21 +1118,18 @@ def main() -> int:
             return 1
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)
+        suite = start_riscv_tests(work) if "debug" in wanted else None
         try:
-            check_extensions()
-            check_boards(work)
-            check_simulation(work)
-            check_phase1(work)
-            check_narrow_address(work)
-            check_asic(work)
-            check_sdk(work)
-            check_test_maps(work)
-            check_test_sources()
-            check_test_layout(work)
-            check_categories(work)
-            check_debug(work)
+            if "targets" in wanted:
+                check_targets(work)
+            if suite is not None:
+                check_debug(work, suite)
         except CheckError as error:
             return error.code
+        finally:
+            if suite is not None and suite.poll() is None:
+                suite.terminate()
+                suite.wait()
     print("==> tudo passou")
     return 0
 

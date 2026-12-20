@@ -34,25 +34,40 @@ The funnel starts off and drops the stream until it is turned on. `riscv-tools t
 
 ## 3. Test Platform
 
-The folder `src/test/DEBUG` is the modular top with both memories on the bus, `Sdext`, four triggers, JTAG on the pins and E-Trace to the RAM. GDB loads its program into the data memory.
+The `src/test/DEBUG` folder is the modular top with both memories on the bus, `Sdext`, four triggers, JTAG on the pins and E-Trace to the RAM. Its program is loaded by GDB into the data memory and has parts in C, C++, Rust and Assembly, with a stretch in user mode in 16-bit instructions.
 
-The clocks of the simulation top stop while the reset input is active. The session starts with `monitor reset halt`, which resets the logic with the clock running.
+The clocks of the simulation top stay stopped while the reset input is active. The session starts with `monitor reset halt`, which resets the logic with the clock running.
+
+The `src/test/board/de0-cv-trace` and `src/test/board/de2-115-trace` folders declare in `debug_pins` the pins of the `MIPI20` and `Mictor-38` connectors. `board generate` applies the rules of the board and of the connector to them.
 
 ## 4. How to Test
 
 The commands run in the `dev_tools` image, at the root of the repository.
 
-1. A GDB session with the trace checked against the retired instructions, in every variant of sink and protocol.
+1. One GDB session per variant of sink, protocol and trace options.
 
 ```bash
 python -m testbench.debug_flow
 ```
 
-2. The debug tests of RISC-V International.
+2. The debug tests of RISC-V International, split among the processors.
 
 ```bash
 python -m testbench.debug_riscv_tests
 ```
+
+Each session of the first command makes these checks.
+
+| Check | Variants |
+| :--- | :--- |
+| The GDB answers | All |
+| The decoded path is a stretch of what the hart retired and reaches the lines marked with `// [traced]` | All |
+| `etrace-decode` gives the same path | `etrace`, `pib`, `atb` and `mictor` |
+| `nexrv` gives the same path | The N-Trace ones |
+| The hart configures, starts, reads and stops the trace without the debugger on the registers | The ones with the `RAM` sink |
+| The calibration pattern arrives before the trace | The ones with the `PIB` sink, with 4 or 16 pins |
+
+The `etrace-options` variant turns on the branch predictor, the jump target cache and data trace, which `etrace-decode` does not have.
 
 ---
 

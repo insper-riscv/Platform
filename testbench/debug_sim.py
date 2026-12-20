@@ -22,8 +22,9 @@ sys.path.append(str(ROOT / "Peripherals"))
 TOPLEVEL = "modular_sim_top"
 # jal x0, 0.
 _LOOP = "0000006F\n"
-# A posição de cada janela de trace em `peripherals` da plataforma.
-_GENERICS: dict[str, object] = {
+# A posição de cada janela de trace em `peripherals` da plataforma, para
+# cada teste do topo dela.
+GENERICS: dict[str, object] = {
     "soc_trace_funnel": True,
     "trace_te_index": 2,
     "trace_funnel_index": 3,
@@ -41,6 +42,11 @@ _PIB = (
     "DBG_TRACE_PIB_WIDTH=4",
     "DBG_TRACE_CONNECTOR=MIPI20",
 )
+_MICTOR = (
+    "DBG_TRACE_SINK=PIB",
+    "DBG_TRACE_PIB_WIDTH=16",
+    "DBG_TRACE_CONNECTOR=MICTOR38",
+)
 _OPTIONS = ("DBG_TRACE_RETURN_MODE=FULL", "DBG_TRACE_RETURN_STACK=3")
 VARIANTS: dict[str, tuple[str, ...]] = {
     "etrace": (),
@@ -54,6 +60,8 @@ VARIANTS: dict[str, tuple[str, ...]] = {
     "ntrace-options": ("DBG_TRACE_FORMAT=NTRACE", *_OPTIONS),
     "pib": _PIB,
     "pib-ntrace": ("DBG_TRACE_FORMAT=NTRACE", *_PIB),
+    "mictor": _MICTOR,
+    "mictor-ntrace": ("DBG_TRACE_FORMAT=NTRACE", *_MICTOR),
     "atb": ("DBG_TRACE_SINK=ATB",),
 }
 _PACKAGE = "src/test/DEBUG/config_pkg.vhd"
@@ -89,7 +97,7 @@ def simulate(step: str, out: Path, variant: str = "etrace") -> None:
     out.mkdir(parents=True, exist_ok=True)
     loop = out / "loop.hex"
     loop.write_text(_LOOP)
-    generics = _GENERICS | {
+    generics = GENERICS | {
         "boot_memory_file": str(loop),
         "instr_file": str(loop),
     }

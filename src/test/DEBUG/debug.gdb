@@ -1,9 +1,7 @@
-# The session of testbench/debug_flow.py, which sets $sim_out before sourcing it. Each `echo CHECK` line starts a block
+# The session of testbench/debug_flow.py, which connects to OpenOCD before sourcing it. Each `echo CHECK` line starts a block
 # that the flow compares.
 set confirm off
 set pagination off
-set remotetimeout 600
-target extended-remote 127.0.0.1:3333
 # The clock of the simulation stops while the reset input is active, so the first reset the synchronous logic sees is
 # the one the debugger asks for (ndmreset).
 echo CHECK reset\n
